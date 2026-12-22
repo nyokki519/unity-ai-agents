@@ -1,7 +1,7 @@
 ## Discord HTTP Interactions foundation（2026-12-23 JST・作業ブランチ）
 - 作業ブランチ `feat/discord-interactions-foundation` にDiscord HTTP Interactionsの基盤を追加。新規 `src/discord-interactions.ts` はEd25519署名検証、±300秒のtimestamp検証、64,000 byte上限、JSON検証、Discord PING/PONG、ephemeral `/ping` 応答を実装。Bot token/Gateway/新規依存なし。
 - `src/worker.ts` で `POST /api/discord/interactions` のみを新handlerへ分岐。既存CloudConsole/Durable Object API、cron、既存Worker bindingsは変更していない。公開鍵未設定時は503でfail closed。
-- テスト7ケースを追加。隔離Node 22実行ハーネスで同等7ケースが7/7成功、Discord handler単体のstrict TypeScript check成功。リポジトリ全体のVitest/typecheck/build/Worker dry-run/native smokeはこの環境から未実行。
+- テスト9ケースを追加。隔離Node 22実行ハーネスで同等9ケースが9/9成功、Discord handler単体のstrict TypeScript check成功。リポジトリ全体のVitest/typecheck/build/Worker dry-run/native smokeはこの環境から未実行。
 - Discord Application、公開鍵設定、Slash Command登録、Cloudflare本番デプロイは未実施。Unity MIX/Analytics/Supabaseのコード・DB・本番環境は未変更。次はフルリポジトリ検証とレビュー、その後にDiscordアプリ設定・endpoint handshakeを行う。
 
 ## 表示改善・運用履歴・月次レポート（2026-10-22 JST・最新）
