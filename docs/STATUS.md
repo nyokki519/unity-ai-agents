@@ -1,3 +1,9 @@
+## Discord HTTP Interactions foundation（2026-12-23 JST・作業ブランチ）
+- 作業ブランチ `feat/discord-interactions-foundation` にDiscord HTTP Interactionsの基盤を追加。新規 `src/discord-interactions.ts` はEd25519署名検証、±300秒のtimestamp検証、64,000 byte上限、JSON検証、Discord PING/PONG、ephemeral `/ping` 応答を実装。Bot token/Gateway/新規依存なし。
+- `src/worker.ts` で `POST /api/discord/interactions` のみを新handlerへ分岐。既存CloudConsole/Durable Object API、cron、既存Worker bindingsは変更していない。公開鍵未設定時は503でfail closed。
+- テスト7ケースを追加。隔離Node 22実行ハーネスで同等7ケースが7/7成功、Discord handler単体のstrict TypeScript check成功。リポジトリ全体のVitest/typecheck/build/Worker dry-run/native smokeはこの環境から未実行。
+- Discord Application、公開鍵設定、Slash Command登録、Cloudflare本番デプロイは未実施。Unity MIX/Analytics/Supabaseのコード・DB・本番環境は未変更。次はフルリポジトリ検証とレビュー、その後にDiscordアプリ設定・endpoint handshakeを行う。
+
 ## 表示改善・運用履歴・月次レポート（2026-10-22 JST・最新）
 - 公開確認: Worker version376cbedc-3dc2-447e-a5df-e4d5837a2b84が100% active。既存secret binding metadata/AI/同一DO namespace/Origin/Free変数/Cron40 22 * * *をAPIで保持確認。実画面のログイン後状態/実AI生成結果はこの環境から未確認。
 - 日次サマリーを状態/主要数値/次の確認/参照日時に整理。事実とAI提案を分離し、詳細を折りたたみ、390pxのスマホ表示・大きい数値・未取得と0を確認。表示方針をAGENTS.md/docs/DESIGN.mdへ記録。
