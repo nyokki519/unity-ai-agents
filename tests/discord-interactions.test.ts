@@ -7,8 +7,8 @@ async function fixture(){
  const pair=await crypto.subtle.generateKey({name:'Ed25519'},true,['sign','verify']);
  const publicKey=hex(await crypto.subtle.exportKey('raw',pair.publicKey));
  const now=1_798_000_000;
- async function signedRequest(payload:unknown,options:{timestamp?:number;signature?:string}={}){
-  const body=JSON.stringify(payload),timestamp=String(options.timestamp??now);
+ async function signedBody(body:string,options:{timestamp?:number;signature?:string}={}){
+  const timestamp=String(options.timestamp??now);
   const signature=hex(await crypto.subtle.sign({name:'Ed25519'},pair.privateKey,encoder.encode(timestamp+body)));
   return new Request('https://unity.example/api/discord/interactions',{method:'POST',headers:{
    'content-type':'application/json',
@@ -16,7 +16,10 @@ async function fixture(){
    'x-signature-timestamp':timestamp,
   },body});
  }
- return {publicKey,now,signedRequest};
+ async function signedRequest(payload:unknown,options:{timestamp?:number;signature?:string}={}){
+  return signedBody(JSON.stringify(payload),options);
+ }
+ return {publicKey,now,signedRequest,signedBody};
 }
 
 describe('Discord HTTP interactions',()=>{
@@ -58,10 +61,8 @@ describe('Discord HTTP interactions',()=>{
  it('rejects malformed JSON and unsupported interaction types',async()=>{
   const f=await fixture();
   const body='{"type":';
-  const timestamp=String(f.now);
-  const signature=hex(await crypto.subtle.sign({name:'Ed25519'},(await crypto.subtle.generateKey({name:'Ed25519'},true,['sign','verify'])).privateKey,encoder.encode(timestamp+body)));
-  const malformed=new Request('https://unity.example/api/discord/interactions',{method:'POST',headers:{'content-type':'application/json','x-signature-ed25519':signature,'x-signature-timestamp':timestamp},body});
-  expect((await handleDiscordInteraction(malformed,f.publicKey,f.now)).status).toBe(401);
+  const malformed=await f.signedBody(body);
+  expect((await handleDiscordInteraction(malformed,f.publicKey,f.now)).status).toBe(400);
   expect((await handleDiscordInteraction(await f.signedRequest({type:99}),f.publicKey,f.now)).status).toBe(400);
  });
 });
