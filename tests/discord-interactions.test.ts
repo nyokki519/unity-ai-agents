@@ -16,10 +16,16 @@ async function fixture(){
    'x-signature-timestamp':timestamp,
   },body});
  }
+ async function signedBytes(bytes:Uint8Array,options:{timestamp?:number;signature?:string}={}){
+  const timestamp=String(options.timestamp??now),prefix=encoder.encode(timestamp),message=new Uint8Array(prefix.length+bytes.length);
+  message.set(prefix);message.set(bytes,prefix.length);
+  const signature=hex(await crypto.subtle.sign({name:'Ed25519'},pair.privateKey,message));
+  return new Request('https://unity.example/api/discord/interactions',{method:'POST',headers:{'content-type':'application/json','x-signature-ed25519':options.signature??signature,'x-signature-timestamp':timestamp},body:bytes});
+ }
  async function signedRequest(payload:unknown,options:{timestamp?:number;signature?:string}={}){
   return signedBody(JSON.stringify(payload),options);
  }
- return {publicKey,now,signedRequest,signedBody};
+ return {publicKey,now,signedRequest,signedBody,signedBytes};
 }
 
 describe('Discord HTTP interactions',()=>{
@@ -46,10 +52,22 @@ describe('Discord HTTP interactions',()=>{
   expect((await handleDiscordInteraction(unsigned,f.publicKey,f.now)).status).toBe(401);
   expect((await handleDiscordInteraction(await f.signedRequest({type:1},{signature:'00'.repeat(64)}),f.publicKey,f.now)).status).toBe(401);
  });
- it('rejects stale timestamps',async()=>{
+ it('rejects stale and future timestamps',async()=>{
   const f=await fixture();
-  const response=await handleDiscordInteraction(await f.signedRequest({type:1},{timestamp:f.now-301}),f.publicKey,f.now);
-  expect(response.status).toBe(401);
+  expect((await handleDiscordInteraction(await f.signedRequest({type:1},{timestamp:f.now-301}),f.publicKey,f.now)).status).toBe(401);
+  expect((await handleDiscordInteraction(await f.signedRequest({type:1},{timestamp:f.now+301}),f.publicKey,f.now)).status).toBe(401);
+ });
+ it('rejects non-POST and non-JSON requests',async()=>{
+  const f=await fixture();
+  const get=new Request('https://unity.example/api/discord/interactions',{method:'GET'});
+  expect((await handleDiscordInteraction(get,f.publicKey,f.now)).status).toBe(405);
+  const signed=await f.signedRequest({type:1}),headers=new Headers(signed.headers);headers.set('content-type','text/plain');
+  const nonJson=new Request(signed.url,{method:'POST',headers,body:'{"type":1}'});
+  expect((await handleDiscordInteraction(nonJson,f.publicKey,f.now)).status).toBe(415);
+ });
+ it('rejects invalid UTF-8 bodies',async()=>{
+  const f=await fixture();
+  expect((await handleDiscordInteraction(await f.signedBytes(Uint8Array.from([0xff])),f.publicKey,f.now)).status).toBe(400);
  });
  it('rejects oversized request bodies',async()=>{
   const f=await fixture();
