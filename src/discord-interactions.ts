@@ -7,7 +7,7 @@ const DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE = 4;
 const EPHEMERAL_FLAG = 64;
 
 function json(data: unknown, status = 200): Response {
- return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Strict-Transport-Security':'max-age=31536000','Referrer-Policy':'no-referrer'}});
 }
 
 function fromHex(value: string): Uint8Array {
@@ -49,7 +49,7 @@ export async function handleDiscordInteraction(
  if(contentType!=='application/json')return json({error:'content_type_invalid'},415);
  const signatureHex=request.headers.get('x-signature-ed25519')??'';
  const timestamp=request.headers.get('x-signature-timestamp')??'';
- if(!/^[0-9a-f]{128}$/i.test(signatureHex)||!/^\\d{1,12}$/.test(timestamp))return json({error:'signature_invalid'},401);
+ if(!/^[0-9a-f]{128}$/i.test(signatureHex)||!/^\d{1,12}$/.test(timestamp))return json({error:'signature_invalid'},401);
  const timestampSeconds=Number(timestamp);
  if(!Number.isSafeInteger(timestampSeconds)||Math.abs(nowSeconds-timestampSeconds)>MAX_TIMESTAMP_SKEW_SECONDS)return json({error:'timestamp_invalid'},401);
  let body:string;
