@@ -1,8 +1,10 @@
 import {CloudConsole,type CloudEnv,type StoragePort} from './cloud.js';
+import {handleDiscordInteraction} from './discord-interactions.js';
 interface Context {storage:StoragePort;blockConcurrencyWhile<T>(fn:()=>Promise<T>):Promise<T>}
 interface Env extends CloudEnv {
  CONSOLE:{idFromName(name:string):unknown;get(id:unknown):{fetch(req:Request):Promise<Response>}};
  ASSETS:{fetch(req:Request):Promise<Response>};
+ DISCORD_PUBLIC_KEY?:string;
 }
 /** One object per installation; no user-controlled namespace/object selection. */
 export class UnityConsole {
@@ -18,6 +20,7 @@ export default {
  },
  async fetch(request:Request,env:Env):Promise<Response>{
   const url=new URL(request.url);
+  if(url.pathname==='/api/discord/interactions')return handleDiscordInteraction(request,env.DISCORD_PUBLIC_KEY);
   if(request.method==='GET'&&['/','/app.js','/style.css'].includes(url.pathname)){
    const result=await env.ASSETS.fetch(request),response=new Response(result.body,result);
    response.headers.set('Cache-Control','no-store');response.headers.set('X-Content-Type-Options','nosniff');response.headers.set('Referrer-Policy','no-referrer');response.headers.set('Strict-Transport-Security','max-age=31536000');
