@@ -6,7 +6,7 @@ const hex=(bytes:ArrayBuffer)=>[...new Uint8Array(bytes)].map(value=>value.toStr
 async function signedPing(){
  const pair=await crypto.subtle.generateKey({name:'Ed25519'},true,['sign','verify']);
  const publicKey=hex(await crypto.subtle.exportKey('raw',pair.publicKey));
- const timestamp='1798000000',body='{"type":1}';
+ const timestamp=String(Math.floor(Date.now()/1000)),body='{"type":1}';
  const signature=hex(await crypto.subtle.sign({name:'Ed25519'},pair.privateKey,encoder.encode(timestamp+body)));
  return {publicKey,request:new Request('https://unity.example/api/discord/interactions',{method:'POST',headers:{'content-type':'application/json','x-signature-ed25519':signature,'x-signature-timestamp':timestamp},body})};
 }
