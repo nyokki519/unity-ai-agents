@@ -16,6 +16,12 @@ function fromHex(value: string): Uint8Array {
  return bytes;
 }
 
+function asArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+ const copy=new Uint8Array(bytes.byteLength);
+ copy.set(bytes);
+ return copy.buffer;
+}
+
 async function readBody(request: Request): Promise<string> {
  const contentLength=Number(request.headers.get('content-length')??0);
  if(Number.isFinite(contentLength)&&contentLength>MAX_BODY_BYTES)throw new Error('body_too_large');
@@ -59,8 +65,8 @@ export async function handleDiscordInteraction(
  }
  let verified=false;
  try{
-  const key=await crypto.subtle.importKey('raw',fromHex(publicKeyHex),{name:'Ed25519'},false,['verify']);
-  verified=await crypto.subtle.verify({name:'Ed25519'},key,fromHex(signatureHex),new TextEncoder().encode(timestamp+body));
+  const key=await crypto.subtle.importKey('raw',asArrayBuffer(fromHex(publicKeyHex)),{name:'Ed25519'},false,['verify']);
+  verified=await crypto.subtle.verify({name:'Ed25519'},key,asArrayBuffer(fromHex(signatureHex)),asArrayBuffer(new TextEncoder().encode(timestamp+body)));
  }catch{verified=false;}
  if(!verified)return json({error:'signature_invalid'},401);
  let payload:unknown;
