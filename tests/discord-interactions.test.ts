@@ -20,7 +20,8 @@ async function fixture(){
   const timestamp=String(options.timestamp??now),prefix=encoder.encode(timestamp),message=new Uint8Array(prefix.length+bytes.length);
   message.set(prefix);message.set(bytes,prefix.length);
   const signature=hex(await crypto.subtle.sign({name:'Ed25519'},pair.privateKey,message));
-  return new Request('https://unity.example/api/discord/interactions',{method:'POST',headers:{'content-type':'application/json','x-signature-ed25519':options.signature??signature,'x-signature-timestamp':timestamp},body:bytes});
+  const bodyBuffer=new Uint8Array(bytes.byteLength);bodyBuffer.set(bytes);
+  return new Request('https://unity.example/api/discord/interactions',{method:'POST',headers:{'content-type':'application/json','x-signature-ed25519':options.signature??signature,'x-signature-timestamp':timestamp},body:bodyBuffer.buffer});
  }
  async function signedRequest(payload:unknown,options:{timestamp?:number;signature?:string}={}){
   return signedBody(JSON.stringify(payload),options);
