@@ -1,0 +1,101 @@
+name: Publish Unity first-visit guides
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-unity-first-visit-guides.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-discord-first-visit-guides
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Publish once to empty public onboarding channels
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          GUILD_ID: "1585593468904931341"
+        run: |
+          node --input-type=module <<'NODE'
+          const token = process.env.DISCORD_BOT_TOKEN;
+          const guildId = process.env.GUILD_ID;
+          if (!token || token.length < 20) throw new Error('Missing DISCORD_BOT_TOKEN repository secret.');
+          if (!/^\d{17,20}$/.test(guildId ?? '')) throw new Error('Guild ID is invalid.');
+          const base = 'https://discord.com/api/v10';
+          const headers = { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' };
+          async function api(path, options = {}) {
+            const response = await fetch(base + path, { ...options, headers: { ...headers, ...(options.headers ?? {}) } });
+            const body = await response.text();
+            let data; try { data = body ? JSON.parse(body) : null; } catch { data = body; }
+            if (!response.ok) throw new Error(`Discord API ${options.method ?? 'GET'} ${path} failed: HTTP ${response.status} ${JSON.stringify(data).slice(0, 400)}`);
+            return data;
+          }
+          const channels = await api(`/guilds/${guildId}/channels`);
+          const byName = name => channels.find(c => c.name === name && c.type === 0);
+          const rules = byName('ルール・ガイド');
+          const intro = byName('自己紹介');
+          const events = byName('イベント情報');
+          const questions = byName('質問・お問い合わせ');
+          if (!rules || !intro || !events || !questions) throw new Error('A linked onboarding channel is missing.');
+          const guides = [
+            {
+              name: 'はじめに',
+              content: [
+                '🌱 **Unityへようこそ！**',
+                '',
+                'Unityは、カフェや趣味を楽しみながら、一生ものの仲間とつながる普通のコミュニティです。',
+                '初参加・ひとり参加も歓迎。読むだけ・見るだけでも大丈夫です。',
+                '',
+                '**まずはここから**',
+                '1. <#' + rules.id + '> でルールを確認',
+                '2. `/guide` でサーバーの使い方を見る',
+                '3. 気が向いたら <#' + intro.id + '> で `/intro` を使って自己紹介',
+                '4. <#' + events.id + '> でイベントをチェック',
+                '',
+                '質問や困りごとは <#' + questions.id + '> へどうぞ。',
+                '参加や発言を急がなくてOK。自分のペースで楽しんでね！',
+                '',
+                'コマンド：`/help` ・ `/intro` ・ `/guide` ・ `/rules` ・ `/ping`'
+              ].join('\n')
+            },
+            {
+              name: 'ルール・ガイド',
+              content: [
+                '📘 **Unityのルール**',
+                '',
+                '1. 相手を尊重し、誹謗中傷・嫌がらせ・差別をしない。',
+                '2. Unityはカフェや趣味を楽しむ普通のコミュニティです。勧誘・営業目的の利用はご遠慮ください。',
+                '3. 無断DM、しつこい誘い、無断の宣伝・営業をしない。',
+                '4. 他の人の名前・連絡先・写真などを、本人の許可なく外部へ共有しない。',
+                '5. イベントの申込・支払・キャンセルは公式案内に従う。Discord上の会話だけで参加確定にはなりません。',
+                '6. 困ったことがあれば公開の場で責め合わず、運営へ個別に相談する。',
+                '7. 参加や発言を強制しない。自分のペースで楽しむ。',
+                '',
+                '安心して長くつながれる場所を、みんなでつくっていきましょう。',
+                'いつでも `/rules` でこの内容を確認できます。'
+              ].join('\n')
+            }
+          ];
+          for (const guide of guides) {
+            const channel = byName(guide.name);
+            if (!channel) throw new Error('Required text channel not found: ' + guide.name);
+            if (channel.last_message_id) {
+              console.log('SKIPPED ' + guide.name + ': channel already has a latest message; no history was read or changed.');
+              continue;
+            }
+            const message = await api('/channels/' + channel.id + '/messages', {
+              method: 'POST',
+              body: JSON.stringify({ content: guide.content, allowed_mentions: { parse: [] } })
+            });
+            if (!message?.id || message.channel_id !== channel.id) throw new Error('Discord did not confirm the guide message in ' + guide.name);
+            console.log('PUBLISHED ' + guide.name + ': message ' + message.id);
+          }
+          console.log('Completed. Existing non-empty channels were left untouched. No messages were read, edited, deleted, or pinned.');
+          NODE
