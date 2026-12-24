@@ -37,6 +37,12 @@ describe('improvement effect tracking',()=>{
   const result=await addExperimentFollowup(storage,item.id,{value:1,source:'post'});
   expect(effectSummary(result)).toMatchObject({delta:1,percentChange:null,improved:true});
  });
+ it('caps the serialized experiment record below the Durable Object value limit',async()=>{
+  const storage=new MemoryStorage(),base=await createExperiment(storage,input);
+  const records=Array.from({length:10},(_,i)=>({...base,id:'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),idempotencyKey:'large-record-'+String(i).padStart(3,'0'),baseline:{...base.baseline,source:'b'.repeat(500)},followups:Array.from({length:20},(_,j)=>({value:j,source:'f'.repeat(500),recordedAt:base.createdAt}))}));
+  storage.data.set('experiments-v1',records);
+  await expect(createExperiment(storage,{...input,idempotencyKey:'overflow-check'})).rejects.toThrow('experiment_capacity_exceeded');
+ });
  it('supports decrease targets and rejects missing or invalid records',async()=>{
   const storage=new MemoryStorage(),item=await createExperiment(storage,{...input,idempotencyKey:'effect-test-down',direction:'decrease'});
   await markExperimentImplemented(storage,item.id);
