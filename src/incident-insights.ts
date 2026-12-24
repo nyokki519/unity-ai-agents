@@ -38,6 +38,6 @@ export function buildIncidentInsights(items:IncidentRecord[],now=new Date()){
   issues:[...byKey.values()].sort((a,b)=>b.recurrences-a.recurrences||b.incidents-a.incidents||a.key.localeCompare(b.key)),
   responseCount,actions:[...actions.values()].filter(x=>x.total>0),
   minimumSampleForBreakdown:3,
-  disclaimer:'直近30日間の保存済み最大100件を集計した記述統計です。対応と結果の関連は因果効果を示しません。記録されていない対応・未記録期間は集計できず、サンプルが3件未満の対応別内訳は参考値です。'
+  disclaimer:'直近30日以内に最終確認された最大100件を集計した記述統計です。再発観測回数は各対象記録の保存期間全体の累計で、30日内の発生回数ではありません。対応と結果の関連は因果効果を示しません。記録されていない対応・未記録期間は集計できず、サンプルが3件未満の対応別内訳は参考値です。'
  };
 }
