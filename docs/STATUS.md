@@ -1,3 +1,11 @@
+## Discord first-visit onboarding rollout (2026-12-24 JST)
+- PR #9 merged: `/help` now lists all six registered commands. Verification run 51573325508 passed tests, typecheck, build, Cloudflare dry-run, and smoke test.
+- PR #10 added a read-only Discord server audit. Its first run exposed a double-escaped guild-ID regex; PR #11 fixed it. Audit run 51574703400 succeeded.
+- Audit confirmed all 10 planned roles and 23 planned channels exist. STAFF category denies @everyone visibility and grants view to 運営/モデレーター. Bot has Manage Channels, Manage Roles, View Channels, and Send Messages; it does not have Manage Messages. All created roles have zero permissions. Custom bot-driven role assignment remains deferred until role hierarchy is verified.
+- PR #12 merged the first-visit guide workflow and native Onboarding configuration plan. Publish run 51575092243 succeeded: a welcome guide was posted to the empty #はじめに channel and the seven rules to the empty #ルール・ガイド channel. Existing non-empty channels are skipped; no history was read, and no existing messages were edited, deleted, or pinned.
+- Remaining manual configuration: Discord native Community Onboarding questions/default channels in server settings. No Gateway migration, privileged intents, new paid service, automatic DM, or Unity MIX/Analytics/Supabase change.
+- Cloudflare production version for the post-PR #9 Worker commit has not been independently verified from the connected tools.
+
 ## Discord help command completeness (2026-12-24 JST)
 - Updated `/help` to list all six registered commands, including `/help` itself and `/serverid`; the previous live reply omitted two registered commands.
 - Expanded the signed-interaction test to assert every supported command is present. No permission, data collection, Gateway, or external-service changes.
