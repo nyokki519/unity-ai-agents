@@ -39,3 +39,14 @@ export async function finishAutonomyCycle(storage:AutonomyStorage,runId:string,s
   AutonomyRecord.parse(next);await s.put(AUTONOMY_KEY,next);return !stopped;
  });
 }
+
+export async function failAutonomyCycle(storage:AutonomyStorage,runId:string,stopCount:number,now=new Date()){
+ const at=now.toISOString();
+ return storage.transaction(async s=>{
+  const current=await readAutonomy(s,now);
+  if(!current.lease||current.lease.runId!==runId||current.cycle.runId!==runId)return false;
+  const stopped=current.lease.stopCount!==stopCount;
+  const next={...current,lease:null,cycle:{...current.cycle,status:stopped?'skipped' as const:'failed' as const,finishedAt:at,reason:stopped?'stopped_during_cycle' as const:'cycle_failed' as const,candidates:0},updatedAt:at};
+  AutonomyRecord.parse(next);await s.put(AUTONOMY_KEY,next);return !stopped;
+ });
+}
