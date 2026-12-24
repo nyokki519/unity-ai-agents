@@ -1,3 +1,11 @@
+## Actionable system diagnostics (2026-12-25 JST・production deployed)
+- PR #36 merged as `0068d93fd85a6bdf24e117d045f0e6d0e152d329`. CI run `51622342728` passed: tests, typecheck, build, Wrangler dry-run, and Worker/SQLite smoke.
+- Fixed the diagnostics refresh control so it reloads authenticated state instead of doing nothing.
+- Added a clipboard-ready, sanitized incident summary and explicit per-system next actions: GET-only Worker/Discord readiness checks, navigation to Analytics/GitHub integration detail, bounded read-only GitHub rescan, and navigation to automation/task records.
+- Analytics sync is intentionally not launched from diagnostics because its existing workflow can create up to three review tasks. The UI explains this boundary.
+- No schema/storage changes, secret/configuration/permission changes, automatic retry, task mutation, notifications, or paid services.
+- Production deployment run `51622474743` succeeded. Existing secret synchronization succeeded; Worker deploy and readiness checks passed. Live `/api/health` returned `cloud_ready`, `/api/discord/health` returned `discord_ready`, and production `/app.js` contains the new controls.
+
 ## Read-only system diagnostics and recovery guidance (2026-12-25 JST・production deployed)
 - Adds a new dashboard tab that summarizes Worker reachability, Discord configuration readiness, Analytics/GitHub saved-read freshness and read errors, scheduled automation/Workers AI records, and failed/stalled tasks.
 - Each diagnostic shows severity, a likely cause, and safe manual next steps. Unknown or never-observed integrations are not reported as healthy.
