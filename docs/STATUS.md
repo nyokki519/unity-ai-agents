@@ -1,3 +1,10 @@
+## Improvement effect tracking (2026-12-25 JST・PR検証中)
+- Added a separate bounded `experiments-v1` Durable Object record; existing task-state JSON/schema and task records are unchanged.
+- Each experiment links to an existing task and stores its hypothesis, metric/unit, improvement direction, baseline value/source/time, explicit implementation timestamp, and up to 20 follow-up readings.
+- The summary compares the baseline with the latest reading using absolute and percentage change (percentage is undefined for a zero baseline). It does not claim causality; source and observation window are manually recorded.
+- Authenticated APIs and a dashboard tab support baseline creation, implementation recording, and follow-up measurements. No automatic action, external write, AI call, notification, or paid service.
+- PR verification and production deployment are pending.
+
 ## AI proposal-to-task linkage (2026-12-25 JST・production verified)
 - PR #30 adds a review-task action to each stored daily AI proposal. The task idempotency key is based on proposal UTC day and index; repeated clicks reuse the same task.
 - The proposal, rationale, unverified expected effect, effort, risk, and verification condition are copied into the task. The dashboard shows linked task status and a shortcut.
