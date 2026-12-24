@@ -1,3 +1,12 @@
+## Diagnostic incident history and recurrence tracking (2026-12-25 JST・CI/deploy pending)
+- Adds a separate `system-incidents-v1` Durable Object record; existing task state, task schema, Analytics snapshots, and audit records are unchanged.
+- Authenticated dashboard state reads record diagnostic metadata only: diagnostic key, severity/status, first/last observed time, recurrence count, bounded status transitions, and automatic resolution time when the same diagnostic returns healthy.
+- Repeated page loads are deduplicated; recurrence count advances only after a one-hour observation interval or an immediate severity/status transition. A recovered issue that returns later creates a new incident.
+- History is capped at 100 incidents and 20 transitions per incident. Old records are never automatically pruned; at capacity, new incidents are held and the UI reports the limit.
+- Diagnostic summaries, task instructions, participant data, integration payloads, credentials, and free-text recovery notes are not stored. No manual close action, external probes, notifications, automatic repair, paid services, or existing-system writes.
+- Added tests for deduplication, recurrence, severity transitions, recovery, metadata-only storage, and full-capacity behavior.
+- The history is observational and only starts accumulating after this version is deployed and authenticated dashboard state is read. Historical incidents are not backfilled.
+
 ## Actionable system diagnostics (2026-12-25 JST・production deployed)
 - PR #36 merged as `0068d93fd85a6bdf24e117d045f0e6d0e152d329`. CI run `51622342728` passed: tests, typecheck, build, Wrangler dry-run, and Worker/SQLite smoke.
 - Fixed the diagnostics refresh control so it reloads authenticated state instead of doing nothing.
