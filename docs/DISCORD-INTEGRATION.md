@@ -1,22 +1,22 @@
 # Unity Discord Integration
 
 ## Purpose
-Extend the existing \`unity-ai-agents\` Cloudflare Worker into the secure Discord entry point for Unity's community. Keep Discord as the community interface while preserving Unity MIX, Unity Analytics, and Supabase as separate existing systems.
+Extend the existing `unity-ai-agents` Cloudflare Worker into the secure Discord entry point for Unity's community. Keep Discord as the community interface while preserving Unity MIX, Unity Analytics, and Supabase as separate existing systems.
 
 ## Current implementation
-- \`POST /api/discord/interactions\` verifies Ed25519 signatures over the raw body and timestamp.
+- `POST /api/discord/interactions` verifies Ed25519 signatures over the raw body and timestamp.
 - Rejects bodies over 64,000 bytes, stale timestamps (±300 seconds), invalid JSON, and unsupported interaction types.
-- PING returns PONG; \`/ping\` returns an ephemeral connection check.
-- \`/intro\` privately shows a self-introduction template; it does not collect or store the member's answers.
-- \`/guide\` privately shows basic server guidance.
-- Missing/invalid \`DISCORD_PUBLIC_KEY\` fails closed with HTTP 503.
+- PING returns PONG; `/ping` returns an ephemeral connection check.
+- `/intro` privately shows a self-introduction template; it does not collect or store the member's answers.
+- `/guide` privately shows basic server guidance.
+- Missing/invalid `DISCORD_PUBLIC_KEY` fails closed with HTTP 503.
 - The handler does not need a Bot token or Gateway connection. Command registration requires a Bot token.
 
 ## Slash-command registration
-The manual GitHub Actions workflow at \`.github/workflows/register-discord-commands.yml\` registers or updates \`/ping\`, \`/intro\`, and \`/guide\`. It preserves unrelated existing global commands.
+The manual GitHub Actions workflow at `.github/workflows/register-discord-commands.yml` registers or updates `/ping`, `/intro`, and `/guide`. It preserves unrelated existing global commands.
 
 Required setup:
-1. Add \`DISCORD_BOT_TOKEN\` as a GitHub Actions repository secret.
+1. Add `DISCORD_BOT_TOKEN` as a GitHub Actions repository secret.
 2. Run Actions → Register Unity Discord commands → Run workflow.
 3. Test each command in the Unity server after Discord command propagation.
 
