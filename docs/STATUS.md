@@ -406,3 +406,4 @@ api.github.comの許可は反映され、gh api userでnyokki519を確認した�
 - 認証済み `/api/state` に `incidentRecommendations` を追加し、システム診断画面に優先順位リストを表示。
 - 固定ルールのみ。AI呼出し、タスク自動作成/実行、設定変更、通知、外部通信、新規保存領域、追加課金はなし。
 - テスト: 重大優先、再発/未解決の昇格、正常復帰後の再発レビュー、通常監視、機密自由記述を含めないこと。
+- PR #41 merged as `89edce2004ce0f1320ed219a1d09d427638defc9`. Free-only verification run `51687603023` passed (tests, TypeScript, build, Wrangler dry-run, Worker/SQLite smoke). Production deployment run `51687686777` succeeded, including existing secret sync and readiness checks. Live `/api/health`=`cloud_ready`, `/api/discord/health`=`discord_ready`; production `/app.js` confirmed the prioritized recommendations panel, P0–P3 labels, next-action text, and `incidentRecommendations` binding.
