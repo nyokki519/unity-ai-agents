@@ -1,6 +1,6 @@
 'use strict';
 let csrf='',state=null,tab='ダッシュボード',busy=false,dashboardDetailsOpen=false,monthlyDetailsOpen=false,selectedReportMonth='';
-const tabs=['ダッシュボード','エージェント','タスク','効果測定','実行履歴','承認待ち','連携状況','監査ログ','設定'];
+const tabs=['ダッシュボード','システム診断','エージェント','タスク','効果測定','実行履歴','承認待ち','連携状況','監査ログ','設定'];
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const labels={queued:'実行待ち',running:'実行中',awaiting_inference:'ChatGPT / Codex引継ぎ待ち',awaiting_approval:'重要操作・承認待ち',blocked:'未対応 / 保留',paused:'中断',succeeded:'完了',failed:'失敗',held:'判断待ち',interrupted:'中断',approved:'承認記録済み',consumed:'トークン使用済み'};
@@ -90,6 +90,19 @@ function renderExperiments(){
  }
  if(!(state.experiments??[]).length)intro.append(el('p','まだ効果測定はありません。施策を実施する前に、基準値を保存しておくと比較できます。'));
 }
+function renderSystemDiagnostics(){
+ const data=state.systemDiagnostics;
+ if(!data){const c=card('システム診断');c.append(el('p','診断データを取得できません。状態を再取得してください。'));return;}
+ const names={healthy:'正常',warning:'要確認',critical:'重大',unknown:'未確認'};
+ const panel=card('システム全体の診断');
+ panel.append(el('p','全体判定: '+names[data.overall]),el('p','診断時刻: '+date(data.generatedAt)));
+ const refreshButton=el('button','診断を再取得');refreshButton.type='button';refreshButton.addEventListener('click',()=>perform(async()=>{}));panel.append(refreshButton);
+ for(const item of data.items){
+  const section=card(item.name,panel);
+  section.append(el('span',names[item.status]||item.status,'badge'),el('p',item.summary),el('h3','原因候補'),el('p',item.cause),el('h3','安全な次の対応'),el('p',item.action));
+ }
+ const note=card('診断の範囲と注意事項');note.append(el('p',data.disclaimer),el('p','この画面は保存済み記録と現在のWorker応答から状態を推定します。Discordコマンドの実動作、外部サービスへの実通信、CloudflareやGitHubの残り無料枠、保存容量の実測値は保証しません。'));
+}
 function render(){
  $('mode').textContent=state.stopped?'緊急停止中':state.usage.mode==='cloud_rules_only'?'クラウド・ルール実行':'ローカル・ルール実行';$('stop').textContent=state.stopped?'停止を解除':'緊急停止';
  const nav=$('tabs'),navScroll=nav.scrollLeft;nav.replaceChildren();for(const title of tabs){const b=el('button',title);b.setAttribute('aria-current',String(tab===title));b.addEventListener('click',()=>{tab=title;render();nav.querySelector('[aria-current=true]')?.focus({preventScroll:true});});nav.append(b);}nav.scrollLeft=navScroll;
@@ -128,6 +141,7 @@ function render(){
   const sections=[...$('content').children],more=el('details',undefined,'dashboard-details');more.append(el('summary','比較・AI提案・実行履歴の詳細'));for(const section of sections)if(!section.classList.contains('overview-card')&&!section.classList.contains('monthly-overview'))more.append(section);more.open=dashboardDetailsOpen;more.addEventListener('toggle',()=>{dashboardDetailsOpen=more.open;});$('content').append(more);
  }
  if(tab==='効果測定')renderExperiments();
+ if(tab==='システム診断')renderSystemDiagnostics();
  if(tab==='エージェント')for(const a of state.registry){const c=card(a.name+' Agent');c.append(el('p',a.description),el('p','使用可能: '+a.tools.join(', ')),el('small','必要時のみ。AIモデルの常駐プロセスではありません。'));details(c,'入出力と権限',JSON.stringify({input:a.input,output:a.output,permissions:a.permissions},null,2));}
  if(tab==='タスク'){
   const c=card('新しい指示'),form=el('form'),label=el('label','依頼内容'),input=el('textarea');input.required=true;input.maxLength=4000;input.placeholder='例: このシステムの稼働状態を確認 / 集客改善案を考えて';label.append(input);const select=el('select');for(const [value,text] of [['1','優先度 高'],['2','優先度 通常'],['3','優先度 低']]){const o=el('option',text);o.value=value;o.selected=value==='2';select.append(o);}const dueLabel=el('label','期限（任意）'),dueInput=el('input');dueInput.type='datetime-local';dueLabel.append(dueInput);const submit=el('button','指示を登録');form.append(label,select,dueLabel,submit);form.addEventListener('submit',e=>{e.preventDefault();perform(async()=>{const dueAt=dueInput.value?new Date(dueInput.value).toISOString():undefined;await request('/api/tasks',{instruction:input.value,priority:Number(select.value),idempotencyKey:crypto.randomUUID(),...(dueAt?{dueAt}:{})});input.value='';dueInput.value='';});});c.append(form,el('small','登録後、安全なルール処理は自動で進みます。AIへの引継ぎ・承認待ちでは停止します。秘密情報・個人情報は入力しないでください。'));const templateButton=el('button','集客確認テンプレートを入れる');templateButton.type='button';templateButton.addEventListener('click',()=>{if(busy)return;if(input.value.trim()){$('notice').textContent='入力中の依頼を残しています。テンプレートを使う場合は、内容を控えてから入力欄を空にしてください。';return;}$('notice').textContent='';input.value=state.marketingTemplate;input.focus();});c.append(templateButton);c.append(el('p','イベント情報・予約数・告知状況を整理する入力ひな形です。未確認のままでも登録できます。AIの検討は手動引継ぎで、外部操作は行いません。'));
