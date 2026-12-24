@@ -147,7 +147,7 @@ export class CloudConsole {
     if(claim.status!=='claimed')return json(claim);
     try{
      const snapshot=view(before),diagnostic=systemDiagnostics(before,await (async()=>{const value=await this.storage.get(DAILY_KEY);return value?DailyRecord.parse(value):null;})(),!!this.env.AI,false);
-     const candidates=Math.min(3,diagnostic.items.length+snapshot.taskOverview.overdue.count);
+     const candidates=Math.min(3,diagnostic.items.filter(item=>item.status!=='healthy').length+snapshot.taskOverview.overdue.count);
      const after=await this.store.read();
      const completed=await finishAutonomyCycle(this.storage,claim.runId,after.safety.stopCount,candidates);
      return json({status:completed?'succeeded':'skipped',reason:completed?'cycle_completed':'stopped_during_cycle',candidates:completed?candidates:0,mode:claim.mode});
