@@ -59,6 +59,22 @@ export class CloudConsole {
   if(mutation&&req.headers.get('Origin')!==origin)return json({error:'origin_rejected'},403);
   if(req.headers.get('Sec-Fetch-Site')==='cross-site')return json({error:'origin_rejected'},403);
   const path=url.pathname;
+  if(path==='/_internal/discord-ai-claim'){
+   if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
+   try{
+    const input=z.object({interactionId:z.string().regex(/^\d{17,20}$/)}).strict().parse(await readBody(req));
+    const day=new Date().toISOString().slice(0,10);
+    const allowed=await this.storage.transaction(async storage=>{
+     const current=await storage.get<{day:string;count:number;ids:string[]}>('discord-ai-budget');
+     if(current!==undefined&&(!current||typeof current.day!=='string'||!Number.isInteger(current.count)||!Array.isArray(current.ids)||current.ids.some(id=>typeof id!=='string')))return false;
+     const state=current?.day===day?current:{day,count:0,ids:[] as string[]};
+     if(state.ids.includes(input.interactionId)||state.count>=2)return false;
+     state.count+=1;state.ids=[...state.ids,input.interactionId].slice(-20);
+     await storage.put('discord-ai-budget',state);return true;
+    });
+    return json({allowed});
+   }catch{return json({error:'request_invalid'},400);}
+  }
   if(path==='/_internal/daily'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{const previous=await this.storage.get(DAILY_KEY);if(previous)await recordOperationDay(this.store,DailyRecord.parse(previous)).catch(()=>null);const daily=await runDaily(this.store,this.storage,this.env.UNITY_ANALYTICS_READ_TOKEN??'');if(['success','partial'].includes(daily.status))await runFreeAI(this.store,this.env.AI,this.env.UNITY_FREE_CLOUD_CONFIRMED==='true');const history=await recordOperationDay(this.store,daily).catch(()=>({status:'blocked'}));return json({...daily,history});}catch{return json({error:'daily_run_failed'},503);}}
   if(path==='/api/health'&&req.method==='GET')return json({status:'cloud_ready'});
   try{

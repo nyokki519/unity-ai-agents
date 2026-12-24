@@ -18,9 +18,25 @@ export default {
   const req=new Request(env.UNITY_PUBLIC_ORIGIN+'/_internal/daily',{method:'POST',headers:{Origin:env.UNITY_PUBLIC_ORIGIN,Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN}});
   const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(req);if(!response.ok)throw new Error('daily_run_failed');
  },
- async fetch(request:Request,env:Env):Promise<Response>{
+ async fetch(request:Request,env:Env,ctx?:{waitUntil(promise:Promise<unknown>):void}):Promise<Response>{
   const url=new URL(request.url);
-  if(url.pathname==='/api/discord/interactions')return handleDiscordInteraction(request,env.DISCORD_PUBLIC_KEY);
+  if(url.pathname==='/api/discord/interactions')return handleDiscordInteraction(request,env.DISCORD_PUBLIC_KEY,undefined,{
+   ai:env.AI,
+   freeConfirmed:env.UNITY_FREE_CLOUD_CONFIRMED==='true',
+   waitUntil:ctx?promise=>ctx.waitUntil(promise):undefined,
+   claimAsk:async interactionId=>{
+    if(!env.UNITY_ADMIN_TOKEN||!env.UNITY_PUBLIC_ORIGIN||env.UNITY_FREE_CLOUD_CONFIRMED!=='true')return false;
+    const origin=env.UNITY_PUBLIC_ORIGIN;
+    const internal=new Request(origin+'/_internal/discord-ai-claim',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({interactionId})});
+    const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(internal);
+    if(!response.ok)return false;
+    const result=await response.json() as {allowed?:unknown};return result.allowed===true;
+   },
+   completeAsk:async(token,applicationId,content)=>{
+    const response=await fetch('https://discord.com/api/v10/webhooks/'+applicationId+'/'+token+'/messages/@original',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,allowed_mentions:{parse:[]}})});
+    if(!response.ok)throw new Error('discord_followup_failed');
+   }
+  });
   if(request.method==='GET'&&['/','/app.js','/style.css'].includes(url.pathname)){
    const result=await env.ASSETS.fetch(request),response=new Response(result.body,result);
    response.headers.set('Cache-Control','no-store');response.headers.set('X-Content-Type-Options','nosniff');response.headers.set('Referrer-Policy','no-referrer');response.headers.set('Strict-Transport-Security','max-age=31536000');

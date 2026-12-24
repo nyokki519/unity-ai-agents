@@ -71,6 +71,15 @@ Self-service role assignment requires the server's role IDs, a deliberate role p
 ## Worker deployment automation
 - Added a guarded GitHub Actions deployment workflow for the existing `unity-ai-agents` Worker.
 - It runs only on main pushes that touch Worker source/config/dependencies or by manual dispatch.
-- It uses repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. If either is absent, the job explicitly skips deployment; it does not request or expose secret values.
+- It uses repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. If either is absent, deployment fails closed with a clear setup message; it does not request or expose secret values.
 - It deploys the existing Worker using the locked Wrangler dependency and existing `wrangler.jsonc` (including `keep_vars: true`); no new Worker, Durable Object migration, or paid service is created.
+- After a successful Worker deployment, the command-registration workflow runs automatically and registers the full managed command set. A failed/blocked deployment does not register commands ahead of the code.
 - GitHub CI success is not deployment proof; verify the deployment workflow result and then a Discord live command.
+
+
+## AI concierge
+- /ask question uses the existing Workers AI binding only after explicit invocation in the Unity guild. It is ephemeral and does not read channel history or DMs.
+- The existing Free model is fixed, output is capped at 256 tokens, and a Durable Object counter limits the server to 2 AI questions per UTC day. Existing daily analysis retains its separate 1/day cap.
+- No user question/answer text is persisted or logged. The quota stores only day/count/interaction IDs.
+- Current event data is not part of the model context; users are directed to #イベント情報 and the official registration page for dates, fees, capacity, cancellations, and participation status.
+- No automatic moderation, role assignment, DMs, booking, payments, or other side effects.

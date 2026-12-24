@@ -19,3 +19,15 @@ usage.aiCallsは予約済み試行数（失敗/timeout含む）として保存�
 
 ## 前回比較の入力
 同じ対象・既知イベント群で比較できた場合だけ差分を添付する。比較不可の前回値はnullとして、AIへ古い数値を渡さない。照合ハッシュ/イベントIDはAIへ渡さない。日次回数・入力/出力上限は変更しない。これは類似イベントの比較や効果の因果推定ではない。
+
+
+## Discord AI concierge (opt-in, guarded)
+- /ask question is an explicit, ephemeral command. It does not monitor channel messages, read DMs, or retain question text.
+- Only the Unity guild/application IDs are accepted. Questions are limited to 1000 characters. The command description warns users not to include personal data.
+- Uses the already-bound fixed Free Workers AI model @cf/meta/llama-3.1-8b-instruct-fp8-fast, with 256 output tokens maximum. No paid provider or fallback exists.
+- Durable Object storage enforces a server-wide maximum of 2 Discord AI questions per UTC day. The claim stores only the UTC day, count, and a small list of Discord interaction IDs for replay protection; it never stores question or answer text.
+- This limit is separate from the existing daily Analytics AI attempt. Total calls from this Worker can therefore be at most 3/day (1 scheduled analysis + 2 Discord asks). Other Workers may share the account-level Workers AI allowance; remaining account-wide Neurons are not observable here. If the provider rejects a call, the user receives a safe fallback; the quota is not automatically refunded/retried.
+- The handler immediately defers the Discord response, then completes the ephemeral response using the interaction webhook. No question text, token, or provider error is logged.
+- AI is restricted to approved static Unity community guidance. It must not invent event dates, fees, capacity, booking status, or cancellation terms; it routes current-event questions to #イベント情報 and official registration. No actions, role changes, moderation, DM, booking, payment, or external posting.
+- The Durable Object quota route is protected by the existing admin secret, fixed origin, Free-confirmation fence, and storage transaction. No new binding, migration, or database is introduced.
+- This feature is not considered live until the Worker deploy workflow succeeds and /ask is verified in Discord.
