@@ -124,4 +124,29 @@ describe('Discord HTTP interactions',()=>{
   expect(payload.data.content).toContain('自分のペース');
  });
 
+ it('answers the about command with the Unity community concept',async()=>{
+  const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'about'}}),f.publicKey,f.now);
+  expect(response.status).toBe(200);const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64}});expect(payload.data.content).toContain('一生ものの仲間と成長する');
+  expect(payload.data.content).toContain('初参加・ひとり参加も歓迎');
+ });
+ it('answers the FAQ command without inventing event-specific details',async()=>{
+  const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'faq'}}),f.publicKey,f.now);
+  expect(response.status).toBe(200);const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64}});expect(payload.data.content).toContain('公式申込ページ');
+  expect(payload.data.content).toContain('Discordでの発言だけでは参加確定になりません');
+ });
+ it('answers the channels command with the planned public channels',async()=>{
+  const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'channels'}}),f.publicKey,f.now);
+  expect(response.status).toBe(200);const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64}});expect(payload.data.content).toContain('#カフェ・グルメ');
+  expect(payload.data.content).toContain('#イベント情報');expect(payload.data.content).toContain('#Rules');
+ });
+ it('answers the contact command with a safe support route',async()=>{
+  const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'contact'}}),f.publicKey,f.now);
+  expect(response.status).toBe(200);const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64}});expect(payload.data.content).toContain('#質問・お問い合わせ');
+  expect(payload.data.content).toContain('自動収集することはありません');
+ });
+
 });
