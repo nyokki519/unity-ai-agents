@@ -122,7 +122,7 @@ export class CloudConsole {
     const state=await this.store.read();if(!state.tasks.some(t=>t.id===input.taskId))return json({error:'experiment_task_missing'},400);
     return json(await createExperiment(this.storage,input));
    }
-   const experimentMatch=path.match(/^\\/api\\/experiments\\/([0-9a-f-]{36})\\/(implemented|follow-up)$/);
+   const experimentMatch=path.match(/^\/api\/experiments\/([0-9a-f-]{36})\/(implemented|follow-up)$/);
    if(experimentMatch){
     const id=z.uuid().parse(experimentMatch[1]);
     if(experimentMatch[2]==='implemented')return json(await markExperimentImplemented(this.storage,id));
