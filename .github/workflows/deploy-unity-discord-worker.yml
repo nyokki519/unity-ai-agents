@@ -32,7 +32,8 @@ jobs:
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "SKIPPED: add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets to enable automatic deployment."
+            echo "ERROR: add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets to enable automatic deployment."
+            exit 1
           else
             echo "available=true" >> "$GITHUB_OUTPUT"
             echo "Cloudflare deployment credentials are configured."
