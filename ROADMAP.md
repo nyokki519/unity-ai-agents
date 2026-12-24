@@ -38,3 +38,8 @@
 ## 2026-12-25 自律運転制御基盤の実装着手
 
 `feat/autonomy-control-plane` で、versioned `autonomy-v1` 状態、disabled-by-default モード、期限付き実行リース、緊急停止フェンス、認証済み手動プレビューAPI、管理画面タブを実装。現段階は手動の読み取り専用プレビューのみ。AI推論・定期スケジュール追加・タスク自動作成/実行・外部書き込み・デプロイは未実装。
+
+
+## 2026-12-25 自律運転 plan モードの内部タスク生成
+
+`feat/autonomy-plan-task-generation` で、手動サイクルの `plan` モードが保存済み診断のwarning/criticalから最大3件の内部レビュータスクを日次冪等キーで登録するよう拡張。タスク作成は緊急停止カウンターを同一StateStore transaction内で検証し、タスクの自動実行・AI推論・外部通信・定期スケジュールは追加しない。CI検証はPRで実施予定。
