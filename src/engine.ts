@@ -14,7 +14,7 @@ const defaultHandler:Handler=async({state,action})=>{
 export class Engine{
  constructor(readonly store:StateStore,private handler:Handler=defaultHandler,private clock=()=>new Date(),private timeoutMs=1000){if(timeoutMs<10||timeoutMs>10_000)throw new Error('timeout_invalid');}
  async create(value:unknown){assertNoCredentials(value);const input=CreateTask.parse(value);if(input.repository!==REPOSITORY)throw new Error('repository_not_allowed');return this.store.transaction(state=>{
-  const fingerprint=digest(JSON.stringify({instruction:input.instruction,repository:input.repository,priority:input.priority,dependencies:input.dependencies}));
+  const fingerprint=digest(JSON.stringify({instruction:input.instruction,repository:input.repository,priority:input.priority,dependencies:input.dependencies,dueAt:input.dueAt??null}));
   const prior=state.requests.find(r=>r.key===input.idempotencyKey);if(prior){if(prior.fingerprint!==fingerprint)throw new Error('idempotency_conflict');const task=state.tasks.find(t=>t.id===prior.taskId);if(!task)throw new Error('state_invalid_or_unreadable');return task;}
   if(state.requests.length>=2000)throw new Error('request_capacity_exceeded');
   const active=state.tasks.find(t=>t.fingerprint===fingerprint&&!['succeeded','failed'].includes(t.status));if(active){state.requests.push({key:input.idempotencyKey,fingerprint,taskId:active.id});return active;}
