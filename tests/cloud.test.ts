@@ -47,6 +47,15 @@ describe('cloud console security and persistence',()=>{
   const state=await (await restarted.fetch(req('/api/state',undefined,headers))).json() as {experiments:{status:string;effect:{delta:number;improved:boolean}}[]};
   expect(state.experiments[0]).toMatchObject({status:'evaluated',effect:{delta:2,improved:true}});
  });
+ it('exposes only an authenticated aggregate summary to the Discord status bridge',async()=>{
+  const storage=new MemoryStorage(),app=new CloudConsole(storage,env);
+  expect((await app.fetch(req('/_internal/discord-agent-status'))).status).toBe(401);
+  const response=await app.fetch(req('/_internal/discord-agent-status',undefined,{Authorization:'Bearer '+token}));
+  expect(response.status).toBe(200);
+  const summary=await response.json() as {stopped:boolean;tasks:{open:number;failed:number;overdue:number;stalled:number};experiments:{total:number};daily:unknown;integrations:{analytics:boolean;github:boolean}};
+  expect(summary).toMatchObject({stopped:false,tasks:{open:0,failed:0,overdue:0,stalled:0},experiments:{total:0},daily:null,integrations:{analytics:false,github:false}});
+  expect(JSON.stringify(summary)).not.toContain('instruction');
+ });
  it('keeps login throttling across restarts and rejects oversized bodies',async()=>{
   const storage=new MemoryStorage();for(let i=0;i<5;i++)expect((await new CloudConsole(storage,env).fetch(req('/api/login',{token:'wrong'}))).status).toBe(401);
   expect((await new CloudConsole(storage,env).fetch(req('/api/login',{token}))).status).toBe(429);
