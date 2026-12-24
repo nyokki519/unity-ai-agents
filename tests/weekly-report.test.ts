@@ -22,7 +22,7 @@ it('posts one bounded AI report to the exact staff channel and deduplicates the 
  const f=fixture(),calls:string[]=[];
  globalThis.fetch=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
   const url=String(input);calls.push(url);
-  if(url.includes('/guilds/'))return new Response(JSON.stringify([{id:'123456789012345678',name:'モデレーション記録',type:0,guild_id:'1585593468904931341'}]),{status:200});
+  if(url.includes('/guilds/'))return new Response(JSON.stringify([{id:'123456789012345678',name:'モデレーション記録',type:0,guild_id:'1585593468904931341',permission_overwrites:[{id:'1585593468904931341',type:0,allow:'0',deny:'1024'}]}]),{status:200});
   const body=JSON.parse(String(init?.body));expect(body.allowed_mentions).toEqual({parse:[]});expect(body.enforce_nonce).toBe(true);expect(body.content).toContain('対象期間：2026-12-21〜2026-12-27');expect(body.content).toContain('前週データなし');
   return new Response(JSON.stringify({id:'987654321098765432'}),{status:200});
  }) as typeof fetch;
