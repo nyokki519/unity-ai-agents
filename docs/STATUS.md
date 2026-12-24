@@ -1,3 +1,10 @@
+## AI proposal-to-task linkage (2026-12-25 JST・CI検証済み・本番確認待ち)
+- PR #30 adds a review-task action to each stored daily AI proposal. The task idempotency key is based on proposal UTC day and index; repeated clicks reuse the same task.
+- The proposal, rationale, unverified expected effect, effort, risk, and verification condition are copied into the task. The dashboard shows linked task status and a shortcut.
+- Creating a task is a review request only. Existing handoff/approval boundaries remain; no publishing, participant messaging, booking, payment, or external operation is performed.
+- GitHub Actions run 51615781791 passed tests, typecheck, build, Cloudflare dry-run and smoke. PR #30 merged as `325233b4d003867feceebe1fd31a45d153e4c7bd`.
+- Production deploy/health verification for this latest commit is pending.
+
 ## Optional task deadlines (2026-12-25 JST・検証済み・本番反映待ち)
 - PR #29 adds an optional ISO dueAt field to task creation. Existing records without dueAt remain valid and are not backfilled.
 - The task dashboard derives overdue alerts for unfinished tasks only; completed tasks and tasks without explicit deadlines are excluded. Overdue alerts do not change task status or trigger notifications.
