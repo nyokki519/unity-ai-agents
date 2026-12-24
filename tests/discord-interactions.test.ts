@@ -109,7 +109,7 @@ describe('Discord HTTP interactions',()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'help'}}),f.publicKey,f.now);
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('/rules')}});
+  const payload=await response.json();\n  expect(payload).toMatchObject({type:4,data:{flags:64}});\n  for(const command of ['/help','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
  });
  it('answers the rules command privately with Unity-specific community boundaries',async()=>{
   const f=await fixture();
