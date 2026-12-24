@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'public/**'
       - 'wrangler.jsonc'
       - 'package.json'
       - 'package-lock.json'
