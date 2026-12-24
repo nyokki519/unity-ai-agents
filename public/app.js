@@ -172,7 +172,7 @@ function renderSystemDiagnostics(){
  if(!roadmap.length)roadmapPanel.append(el('p','まだ登録された改善項目はありません。上の提案から必要な項目を追加できます。'));
  for(const entry of roadmap){
   const item=el('section',undefined,'incident-entry');
-  item.append(el('h3',(priorityLabels[entry.priority]||entry.priority)+' · '+entry.title),el('p',entry.nextStep),el('p,'+'現在の状態: '+(statusLabels[entry.status]||entry.status)));
+  item.append(el('h3',(priorityLabels[entry.priority]||entry.priority)+' · '+entry.title),el('p',entry.nextStep),el('p','現在の状態: '+(statusLabels[entry.status]||entry.status)));
   const form=el('form',undefined,'incident-response-form'),statusSelect=el('select'),dateInput=el('input');
   for(const [value,label] of Object.entries(statusLabels)){const option=el('option',label);option.value=value;statusSelect.append(option);}
   statusSelect.value=entry.status;dateInput.type='date';dateInput.value=entry.dueDate||'';
