@@ -13,11 +13,13 @@ Extend the existing `unity-ai-agents` Cloudflare Worker into the secure Discord 
 - `POST /api/discord/interactions` verifies Ed25519 signatures over the raw body and timestamp.
 - Rejects bodies over 64,000 bytes, stale timestamps (±300 seconds), invalid JSON, and unsupported interaction types.
 - PING (type 1) returns PONG; `/ping` returns an ephemeral response.
+- `/intro` privately shows a self-introduction template; it does not collect or store the member's answers.
+- `/guide` privately shows basic server guidance.
 - Missing/invalid `DISCORD_PUBLIC_KEY` fails closed with HTTP 503.
 - The handler does not need a Bot token or Gateway connection. Command registration does require a Bot token.
 
 ## Slash-command registration
-A manual GitHub Actions workflow at `.github/workflows/register-discord-commands.yml` registers or updates only the global `/ping` command. It first reads existing global commands and preserves them, replacing only a command named `ping`.
+A manual GitHub Actions workflow at `.github/workflows/register-discord-commands.yml` registers or updates `/ping`, `/intro`, and `/guide`. It first reads existing global commands and preserves unrelated commands.
 
 Required one-time setup:
 1. In Discord Developer Portal → your Unity application → Bot, create/reset the Bot Token.
@@ -26,9 +28,16 @@ Required one-time setup:
 
 The workflow is manual-only, has read-only repository permissions, uses GitHub-hosted Ubuntu, and does not change Worker code or deploy anything. Global command propagation may take a short time.
 
+## Welcome messages and roles
+Discord HTTP Interactions do not receive member-join events. Automatic join messages and join-time role assignment require a separate Gateway/event integration. Until then, use Discord's built-in system welcome message or Community Onboarding settings.
+
+Self-service role assignment requires the server's role IDs, a deliberate role policy, and a bot permission review. Do not grant Administrator permission or infer roles from message content or personal attributes.
+
 ## Next phases
-1. Confirm Discord endpoint verification handshake in Developer Portal.
-2. Register and test `/ping`.
+1. Add a Gateway/event component for verified member-join welcome events, only if the operational and cost model is acceptable.
+2. Add explicit self-service role selection after the server roles and IDs are confirmed.
+3. Confirm Discord endpoint verification handshake in Developer Portal.
+4. Register and test `/ping`, `/intro`, and `/guide`.
 3. Add opt-in member linking using a short-lived, single-use linking code; never assume Discord ID equals Unity member ID.
 4. Add read-only event cards only after verifying an existing public/read-only Unity event API.
 5. Add opt-in AI concierge using approved Unity knowledge only.

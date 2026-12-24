@@ -1,3 +1,10 @@
+## Discord onboarding commands（2026-12-24 JST・検証待ち）
+- `feat/discord-onboarding-commands` で `/intro` と `/guide` を追加。両コマンドはephemeral応答で、自己紹介テンプレート/基本案内を表示するだけ。回答内容の収集・保存なし。
+- GitHub Actionsの手動登録workflowを `/ping`・`/intro`・`/guide` の3コマンド管理へ拡張。既存の無関係なglobal commandsは保持する設計。Bot tokenは既存の `DISCORD_BOT_TOKEN` repository secretのみ参照し、ログへ出さない。
+- 署名検証・timestamp・body上限・既存Worker routeは維持。handlerテスト2件を追加。welcome join eventとrole assignmentはHTTP Interactionsだけでは実現できないため未実装。Gatewayイベント連携とrole IDs/permission reviewが必要。Discord標準のwelcome settingsを暫定利用する。
+- PR #3のCI run 51559042670でVitest・typecheck・build・Cloudflare dry-run・native smokeが全step成功。コードはPRでレビュー済み（自動Codex reviewは利用上限で未完了）。本番Worker反映・Discord command registrationは未実施。Unity MIX/Analytics/Supabaseは未変更。
+- 次: PRをmainへ統合後、既存Cloudflare Workerへの通常更新としてデプロイ。続いてActionsから3コマンドを再登録し、Discordで `/intro`・`/guide` を実機確認。role設計とGateway join eventは別段階。
+
 ## Discord HTTP Interactions foundation（2026-12-23 JST・作業ブランチ）
 - 作業ブランチ `feat/discord-interactions-foundation` にDiscord HTTP Interactionsの基盤を追加。新規 `src/discord-interactions.ts` はEd25519署名検証、±300秒のtimestamp検証、64,000 byte上限、JSON検証、Discord PING/PONG、ephemeral `/ping` 応答を実装。Bot token/Gateway/新規依存なし。
 - `src/worker.ts` で `POST /api/discord/interactions` のみを新handlerへ分岐。既存CloudConsole/Durable Object API、cron、既存Worker bindingsは変更していない。公開鍵未設定時は503でfail closed。
