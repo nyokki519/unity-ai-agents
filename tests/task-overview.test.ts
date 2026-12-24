@@ -1,0 +1,30 @@
+import {it,expect} from 'vitest';
+import {emptyState} from '../src/model.js';
+import {taskOverview} from '../src/task-overview.js';
+
+const now=new Date('2026-12-25T00:00:00.000Z');
+function task(id:string,status:'queued'|'running'|'awaiting_inference'|'awaiting_approval'|'blocked'|'paused'|'succeeded'|'failed',createdAt:string,priority:1|2|3=2){
+ return {id,instruction:id,repository:'nyokki519/unity-ai-agents' as const,idempotencyKey:'test-key-'+id,fingerprint:'a'.repeat(64),priority,dependencies:[],steps:[{id:'00000000-0000-4000-8000-000000000001',agent:'Research' as const,action:'local.report' as const,status:'pending' as const}],status,createdAt,updatedAt:createdAt,attempts:0,retryAt:null,lease:null,leaseUntil:null,handoff:null,error:null};
+}
+it('summarizes task states and keeps failed/approval tasks actionable',()=>{
+ const s=emptyState();s.tasks=[
+  task('a','queued','2026-12-24T00:00:00.000Z',1),
+  task('b','awaiting_inference','2026-12-24T12:00:00.000Z',2),
+  task('c','awaiting_approval','2026-12-24T13:00:00.000Z',3),
+  task('d','failed','2026-12-24T14:00:00.000Z'),
+  task('e','succeeded','2026-12-24T15:00:00.000Z'),
+ ];
+ const result=taskOverview(s,now);
+ expect(result.total).toBe(5);expect(result.open).toBe(4);expect(result.completed).toBe(1);
+ expect(result.failed).toBe(1);expect(result.awaitingHuman).toBe(2);
+ expect(result.priority).toEqual({high:1,normal:2,low:1});
+ expect(result.oldestOpen).toEqual({createdAt:'2026-12-24T00:00:00.000Z',priority:1,status:'queued',ageHours:24});
+});
+it('handles empty queues and ignores future-dated tasks when finding the oldest',()=>{
+ const s=emptyState();expect(taskOverview(s,now).open).toBe(0);s.tasks=[task('future','paused','2026-12-26T00:00:00.000Z')];
+ expect(taskOverview(s,now).oldestOpen).toBeNull();expect(taskOverview(s,now).counts.paused).toBe(1);
+});
+it('does not mutate persisted tasks',()=>{
+ const s=emptyState();s.tasks=[task('a','failed','2026-12-24T00:00:00.000Z')];const before=structuredClone(s.tasks);
+ taskOverview(s,now);expect(s.tasks).toEqual(before);
+});
