@@ -28,3 +28,18 @@
 
 ## 2026-10-22の到達点
 主要数値と詳細を分けたスマホ表示、最大90日の永続運用記録、月選択/Markdown保存付き月次運用レポートを実装。次は実際の日次AI結果と蓄積した運用記録で品質を確認する。実AIの成功は未確認。売上/満足度など未接続の業務指標を推測して補わない。
+
+
+## Unity Autonomous AI v2 (2026-12-25)
+
+`docs/AUTONOMY_V2.md` defines the staged target architecture and the first safe implementation milestone. The first milestone is deliberately disabled by default and adds only a bounded deterministic control plane: no new AI calls, no new cron, no external writes, no automatic task execution, and no production deployment. Implement it in a separate code PR after reviewing current code and preserving the existing free-only policy and stop/approval boundaries.
+
+
+## 2026-12-25 自律運転制御基盤の実装着手
+
+`feat/autonomy-control-plane` で、versioned `autonomy-v1` 状態、disabled-by-default モード、期限付き実行リース、緊急停止フェンス、認証済み手動プレビューAPI、管理画面タブを実装。現段階は手動の読み取り専用プレビューのみ。AI推論・定期スケジュール追加・タスク自動作成/実行・外部書き込み・デプロイは未実装。
+
+
+## 2026-12-25 自律運転 plan モードの内部タスク生成
+
+`feat/autonomy-plan-task-generation` で、手動サイクルの `plan` モードが保存済み診断のwarning/criticalから最大3件の内部レビュータスクを日次冪等キーで登録するよう拡張。タスク作成は緊急停止カウンターを同一StateStore transaction内で検証し、タスクの自動実行・AI推論・外部通信・定期スケジュールは追加しない。CI検証はPRで実施予定。
