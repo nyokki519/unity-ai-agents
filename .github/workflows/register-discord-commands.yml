@@ -38,6 +38,10 @@ jobs:
             { name: 'help', description: 'Show Unity bot commands and help', type: 1 },
             { name: 'rules', description: 'Show Unity community rules', type: 1 },
             { name: 'serverid', description: 'Show this Discord server ID privately', type: 1 },
+            { name: 'about', description: 'Learn about the Unity community', type: 1 },
+            { name: 'faq', description: 'Read frequently asked questions', type: 1 },
+            { name: 'channels', description: 'Learn what each Unity channel is for', type: 1 },
+            { name: 'contact', description: 'Find the right place to ask for help', type: 1 },
           ];
           const managedNames = new Set(managed.map(command => command.name));
           const next = [...existing.filter(command => !managedNames.has(command.name)), ...managed];
