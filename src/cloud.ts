@@ -135,6 +135,16 @@ export class CloudConsole {
     const rawState=await this.store.read(),data=view(rawState),last=await this.storage.get(DAILY_KEY),daily=last?DailyRecord.parse(last):null,experiments=await readExperiments(this.storage),automation=automationHealth(rawState,daily,!!this.env.AI),discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===url.origin;const diagnostics=systemDiagnostics(rawState,daily,!!this.env.AI,discordReady),incidentHistory=await recordSystemIncidents(this.storage,diagnostics.items),incidentInsights=buildIncidentInsights(incidentHistory.items),incidentRecommendations=buildIncidentRecommendations(diagnostics.items,incidentHistory.items);return json({...data,experiments:experiments.map(item=>({...item,effect:effectSummary(item)})),freeAIConfigured:!!this.env.AI,automation:{schedule:'毎日07:40（日本時間）',lastRun:daily,health:automation},systemDiagnostics:diagnostics,incidentHistory:incidentHistory.items,incidentHistoryStatus:incidentHistory.recordingStatus,incidentInsights,incidentRecommendations,improvementRoadmap:await readImprovementRoadmap(this.storage),usage:{...data.usage,mode:'cloud_rules_only',cloudUsage:null}});
    }
    if(req.method!=='POST')return json({error:'not_found'},404);
+   if(path==='/api/roadmap'&&req.method==='POST'){
+    const input=z.object({key:z.string().min(1).max(40)}).strict().parse(await readBody(req));
+    const rawState=await this.store.read(),last=await this.storage.get(DAILY_KEY),daily=last?DailyRecord.parse(last):null;
+    const discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===url.origin;
+    const diagnostics=systemDiagnostics(rawState,daily,!!this.env.AI,discordReady),recommendations=buildIncidentRecommendations(diagnostics.items,await readSystemIncidents(this.storage));
+    const recommendation=recommendations.find(x=>x.key===input.key);if(!recommendation)return json({error:'roadmap_recommendation_missing'},404);
+    return json(await addRoadmapRecommendation(this.storage,recommendation),201);
+   }
+   const roadmapMatch=path.match(/^\/api\/roadmap\/([0-9a-f-]{36})$/);
+   if(roadmapMatch&&req.method==='PATCH')return json(await updateRoadmapItem(this.storage,z.uuid().parse(roadmapMatch[1]),await readBody(req)));
    const incidentResponseMatch=path.match(/^\/api\/incidents\/([0-9a-f-]{36})\/responses$/);
    if(incidentResponseMatch){const id=z.uuid().parse(incidentResponseMatch[1]);const input=await readBody(req);return json(await recordIncidentResponse(this.storage,id,input));}
    if(path==='/api/experiments'){
