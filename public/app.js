@@ -121,7 +121,20 @@ function renderSystemDiagnostics(){
   section.append(el('p','初回検知: '+date(incident.firstSeenAt)),el('p','最終確認: '+date(incident.lastSeenAt)),el('p','観測回数: '+incident.occurrenceCount+'回'));
   if(incident.resolvedAt)section.append(el('p','正常復帰: '+date(incident.resolvedAt)));
   if(incident.transitions?.length)section.append(el('p','状態変化: '+incident.transitions.map(x=>({healthy:'正常',warning:'要確認',critical:'重大',unknown:'未確認'}[x.status]||x.status)+' ('+date(x.at)+')').join(' → ')));
-  history.append(section);
+  const actions={checked_logs:'ログ・記録を確認',checked_connection:'接続状態を確認',changed_setting:'設定を変更',restarted_service:'サービスを再起動',contacted_provider:'提供元へ確認',other:'その他'};
+   const outcomes={resolved:'解決',improved:'改善',unchanged:'変化なし',recurred:'再発',false_positive:'誤検知と判断',monitoring:'経過観察'};
+   for(const event of incident.responseEvents??[])section.append(el('p',date(event.at)+' · '+actions[event.action]+' → '+outcomes[event.outcome]));
+   if((incident.responseEvents??[]).length<10){
+    const form=el('form',undefined,'incident-response-form'),actionSelect=el('select'),outcomeSelect=el('select');
+    for(const [value,label] of Object.entries(actions)){const option=el('option',label);option.value=value;actionSelect.append(option);}
+    for(const [value,label] of Object.entries(outcomes)){const option=el('option',label);option.value=value;outcomeSelect.append(option);}
+    const actionLabel=el('label','実施した対応');actionLabel.append(actionSelect);
+    const outcomeLabel=el('label','結果');outcomeLabel.append(outcomeSelect);
+    const save=el('button','対応結果を記録');save.type='submit';form.append(actionLabel,outcomeLabel,save);
+    form.addEventListener('submit',e=>{e.preventDefault();perform(async()=>{await request('/api/incidents/'+incident.id+'/responses',{action:actionSelect.value,outcome:outcomeSelect.value});});});
+    section.append(form);
+   }else section.append(el('small','このインシデントの対応履歴は上限10件です。'));
+   history.append(section);
  }
  if(state.incidentHistoryStatus==='capacity')history.append(el('p','履歴が100件に達したため、新しいインシデントの追加を停止しています。過去の記録は削除していません。','status-warning'));
  const note=card('診断の範囲と注意事項');
