@@ -1,3 +1,10 @@
+## Unity Discord helper commands (2026-12-24 JST)
+- Added ephemeral read-only `/about`, `/faq`, `/channels`, and `/contact` to the HTTP Interactions handler.
+- Added signed-request tests for all four commands. Updated the registration workflow to manage 10 Unity commands while preserving unrelated global commands.
+- FAQ directs users to official event listings and avoids inventing event dates, prices, capacity, or booking status. Contact command points to #質問・お問い合わせ; no DM collection.
+- No AI inference, new data storage, message monitoring, permission changes, Gateway migration, or changes to Unity MIX/Analytics/Supabase.
+- Pending: CI, command-registration workflow after merge, Worker deployment, and live Discord verification. Cloudflare deployment tool is not available in this execution path; CI success alone will not be reported as production deployment.
+
 ## Discord first-visit onboarding rollout (2026-12-24 JST)
 - PR #9 merged: `/help` now lists all six registered commands. Verification run 51573325508 passed tests, typecheck, build, Cloudflare dry-run, and smoke test.
 - PR #10 added a read-only Discord server audit. Its first run exposed a double-escaped guild-ID regex; PR #11 fixed it. Audit run 51574703400 succeeded.
