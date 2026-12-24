@@ -1,4 +1,9 @@
-## Discord help command completeness (2026-12-24 JST)\n- Updated `/help` to list all six registered commands, including `/help` itself and `/serverid`; the previous live reply omitted two registered commands.\n- Expanded the signed-interaction test to assert every supported command is present. No permission, data collection, Gateway, or external-service changes.\n- First CI run caught a malformed escaped newline in the new test assertion; corrected the test source. Awaiting rerun of CI, then merge, Cloudflare production deployment, and a Discord live check.\n\n## Discord help/rules commands (2026-12-24 JST)
+## Discord help command completeness (2026-12-24 JST)
+- Updated `/help` to list all six registered commands, including `/help` itself and `/serverid`; the previous live reply omitted two registered commands.
+- Expanded the signed-interaction test to assert every supported command is present. No permission, data collection, Gateway, or external-service changes.
+- First CI run caught a malformed escaped newline in the new test assertion; corrected the test source. Awaiting rerun of CI, then merge, Cloudflare production deployment, and a Discord live check.
+
+## Discord help/rules commands (2026-12-24 JST)
 - Added ephemeral `/help` and `/rules` handlers. `/rules` clearly states Unity is a casual cafe/hobby community (not dating), prohibits unsolicited DMs and solicitation, protects member privacy, and avoids pressuring participation.
 - Added signed-interaction tests for both commands. Updated command registration workflow to preserve unrelated global commands while registering /help and /rules.
 - These source changes do not alter the live Worker until a Cloudflare Worker deployment is performed. Registration workflow will run after the workflow file is merged to main; slash commands should not be considered live until the Worker code is deployed and tested.
