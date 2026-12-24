@@ -20,9 +20,9 @@ function buildContent(week:Week,current:ReturnType<typeof project>,previous:Retu
  const lines=[`【Unity 週次運営レポート】`,`対象期間：${week.start}〜${week.end}（日本時間）`];
  if(!current){lines.push('今週の完全なAnalytics集計を確認できませんでした。数値の判断は保留です。','次回の自動取得後に再確認してください。');return lines.join('\n');}
  lines.push(`データ観測：${current.observedAt}（${current.day}時点）`,`イベント：${current.events}件（過去 ${current.pastEvents} / 予定 ${current.upcomingEvents}）`);
- lines.push(deltaLine('予約合計','bookings',current,previous??current),deltaLine('実参加合計','attendance',current,previous??current),deltaLine('PV累計合計','pageviews',current,previous??current));
+ lines.push(deltaLine('予約合計','bookings',current,previous),deltaLine('実参加合計','attendance',current,previous),deltaLine('PV累計合計','pageviews',current,previous));
  lines.push('※同じ対象・既知イベント群で照合できる指標のみ前週差分を表示。PVは期間PVではなく累計値です。');
- if(ai){lines.push('',`AI要約（確認案・未検証）：${ai.summary}`);for(const p of ai.proposals)lines.push(`・${p.action}（根拠：${p.reason}／確認：${p.verification}）`);if(ai.unverified.length)lines.push('未確認：'+ai.unverified.join('、'));}
+ if(ai){lines.push('',`AI要約（確認案・未検証）：${ai.summary}`);for(const p of ai.proposals)lines.push(`・${p.action}（根拠：${p.reason}／期待：${p.effect}／確認：${p.verification}）`);if(ai.unverified.length)lines.push('未確認：'+ai.unverified.join('、'));}
  else lines.push('',aiStatus==='not_run'?'AI分析はデータ不足のため実施していません。':'AI分析は利用できず、数値のみのレポートです。');
  lines.push('収益・リピート率・満足度は未取得。数値差分は施策の因果や集客効果を示すものではありません。');
  return lines.join('\n').slice(0,1850);
@@ -33,7 +33,7 @@ export async function runWeeklyReport(store:StateStore,storage:StoragePort,ai:AI
  if(claim.mode!=='build'&&claim.mode!=='send')return {status:claim.mode==='done'?'already_posted':'in_progress',week};
  let record=claim.record;
  if(claim.mode==='build'){
-  const state=await store.read(),currentRow=latestSnapshot(state.operationsHistory,week),previousWeek={start:shift(week.start,-7),end:shift(week.end,-7)},previousRow=latestSnapshot(state.operationsHistory,previousWeek);
+  const state=await store.read();if(state.stopped)return {status:'stopped',week};const currentRow=latestSnapshot(state.operationsHistory,week),previousWeek={start:shift(week.start,-7),end:shift(week.end,-7)},previousRow=latestSnapshot(state.operationsHistory,previousWeek);
   const current=project(currentRow),previous=project(previousRow);
   let parsed:ReturnType<typeof AIReport.parse>|null=null,aiStatus:Stored['aiStatus']='not_run';
   if(current&&ai&&botToken&&state.stopped===false){
