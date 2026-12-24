@@ -47,6 +47,21 @@ describe('Discord HTTP interactions',()=>{
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({type:4,data:{content:'Pong! Unity Discord integration is connected.',flags:64}});
  });
+ it('answers the intro command with a private self-introduction template',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'intro'}}),f.publicKey,f.now);
+  expect(response.status).toBe(200);
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('自己紹介テンプレート');
+  expect(payload.data.content).toContain('呼ばれたい名前');
+ });
+ it('answers the guide command privately',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'guide'}}),f.publicKey,f.now);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('Unity Discord ガイド')}});
+ });
  it('rejects missing, malformed, and invalid signatures',async()=>{
   const f=await fixture();
   const unsigned=new Request('https://unity.example/api/discord/interactions',{method:'POST',headers:{'content-type':'application/json'},body:'{"type":1}'});
