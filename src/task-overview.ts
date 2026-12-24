@@ -19,6 +19,14 @@ export function taskOverview(s:Pick<StateData,'tasks'>,now=new Date()){
   awaitingHuman:counts.awaiting_inference+counts.awaiting_approval,
   counts,
   oldestOpen:oldest?{...oldest,ageHours:Math.floor((now.getTime()-Date.parse(oldest.createdAt))/3600000)}:null,
+  overdue:(()=>{
+   const items=open.flatMap(task=>{
+    if(!task.dueAt)return [];
+    const due=Date.parse(task.dueAt);
+    return Number.isFinite(due)&&due<=now.getTime()?[{id:task.id,status:task.status,dueAt:task.dueAt,overdueHours:Math.floor((now.getTime()-due)/3600000)}]:[];
+   }).sort((a,b)=>Date.parse(a.dueAt)-Date.parse(b.dueAt));
+   return {count:items.length,items:items.slice(0,20)};
+  })(),
   priority:{high:open.filter(t=>t.priority===1).length,normal:open.filter(t=>t.priority===2).length,low:open.filter(t=>t.priority===3).length},
   stagnation:(()=>{
    const items:Array<{id:string;status:string;updatedAt:string;ageHours:number|null;thresholdHours:number;reason:string}>=[];
