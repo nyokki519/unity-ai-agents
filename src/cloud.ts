@@ -62,14 +62,15 @@ export class CloudConsole {
   if(path==='/_internal/discord-ai-claim'){
    if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
    try{
-    const input=z.object({interactionId:z.string().regex(/^\d{17,20}$/)}).strict().parse(await readBody(req));
+    const input=z.object({interactionId:z.string().regex(/^\\d{17,20}$/),userId:z.string().regex(/^\\d{17,20}$/)}).strict().parse(await readBody(req));
     const day=new Date().toISOString().slice(0,10);
     const allowed=await this.storage.transaction(async storage=>{
-     const current=await storage.get<{day:string;count:number;ids:string[]}>('discord-ai-budget');
-     if(current!==undefined&&(!current||typeof current.day!=='string'||!Number.isInteger(current.count)||!Array.isArray(current.ids)||current.ids.some(id=>typeof id!=='string')))return false;
-     const state=current?.day===day?current:{day,count:0,ids:[] as string[]};
-     if(state.ids.includes(input.interactionId)||state.count>=2)return false;
-     state.count+=1;state.ids=[...state.ids,input.interactionId].slice(-20);
+     type Budget={day:string;count:number;ids:string[];users:Record<string,number>};
+     const current=await storage.get<Budget>('discord-ai-budget');
+     if(current!==undefined&&(!current||typeof current.day!=='string'||!Number.isInteger(current.count)||!Array.isArray(current.ids)||current.ids.some(id=>typeof id!=='string')||(current.users!==undefined&&(!current.users||typeof current.users!=='object'||Array.isArray(current.users)||Object.values(current.users).some(value=>!Number.isInteger(value)||value<0)))))return false;
+     const state:Budget=current?.day===day?{...current,users:current.users??{}}:{day,count:0,ids:[],users:{}};
+     if(state.ids.includes(input.interactionId)||state.count>=20||(state.users[input.userId]??0)>=2)return false;
+     state.count+=1;state.users[input.userId]=(state.users[input.userId]??0)+1;state.ids=[...state.ids,input.interactionId].slice(-40);
      await storage.put('discord-ai-budget',state);return true;
     });
     return json({allowed});
