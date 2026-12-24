@@ -2,16 +2,16 @@ name: Register Unity Discord commands
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/register-discord-commands.yml'
+  workflow_run:
+    workflows: ["Deploy Unity Discord Worker"]
+    types: [completed]
 
 permissions:
   contents: read
 
 jobs:
   register:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
