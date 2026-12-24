@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {randomUUID} from 'node:crypto';
 
 export const AutonomyMode=z.enum(['disabled','observe','plan']);
 const Reason=z.enum(['not_enabled','emergency_stop','already_running','lease_expired','cycle_completed','cycle_failed','stopped_during_cycle','inputs_unavailable']);
@@ -21,7 +22,7 @@ export async function changeAutonomyMode(storage:AutonomyStorage,mode:unknown,no
  return storage.transaction(async s=>{const current=await readAutonomy(s,now);if(current.lease&&Date.parse(current.lease.expiresAt)>now.getTime())throw new Error('autonomy_cycle_running');const next={...current,mode:parsed,updatedAt:at};AutonomyRecord.parse(next);await s.put(AUTONOMY_KEY,next);return next;});
 }
 export async function claimAutonomyCycle(storage:AutonomyStorage,stopCount:number,now=new Date(),leaseMs=120000){
- const at=now.toISOString(),runId=crypto.randomUUID();
+ const at=now.toISOString(),runId=randomUUID();
  return storage.transaction(async s=>{const current=await readAutonomy(s,now);
   if(current.mode==='disabled')return {status:'skipped' as const,reason:'not_enabled' as const};
   if(current.lease&&Date.parse(current.lease.expiresAt)>now.getTime())return {status:'skipped' as const,reason:'already_running' as const};
