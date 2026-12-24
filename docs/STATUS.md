@@ -1,3 +1,10 @@
+## Optional task deadlines (2026-12-25 JST・検証済み・本番反映待ち)
+- PR #29 adds an optional ISO dueAt field to task creation. Existing records without dueAt remain valid and are not backfilled.
+- The task dashboard derives overdue alerts for unfinished tasks only; completed tasks and tasks without explicit deadlines are excluded. Overdue alerts do not change task status or trigger notifications.
+- Due date is included in the idempotency fingerprint so changing a deadline creates a distinct request identity.
+- GitHub Actions run 51615457901 passed: tests, typecheck, build, Cloudflare dry-run and smoke all succeeded. PR #29 merged as `692a485c059d1588239e10dc56e50f794fa42361`.
+- Production deployment workflow is pending. Do not report production availability until it succeeds and health endpoints are checked.
+
 ## Task stagnation detection (2026-12-25 JST・production verified)
 - Added a read-only derived alert list to the task portfolio dashboard. Thresholds: queued 24h, running 2h, human handoff/approval 48h, blocked 24h, paused 7d; failed tasks are surfaced immediately.
 - Uses existing task.updatedAt only; future/invalid timestamps are not treated as stale. Results are capped at 20 and sorted by age. No task schema/storage mutation, new API, cron, AI call, notification, or automatic task action.
