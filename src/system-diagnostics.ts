@@ -24,12 +24,12 @@ export function systemDiagnostics(
  add({key:'cloud',name:'Cloudflare Worker',status:'healthy',summary:'管理画面の状態取得に成功しています。',cause:'この診断画面を読み込めているため、Workerと管理用APIは応答しています。',action:'現時点で追加対応は不要です。'});
  add({key:'discord',name:'Discord連携',status:discordReady?'healthy':'warning',summary:discordReady?'Discord Interactionの必要設定が揃っています。':'Discord Interactionの準備状態を満たしていません。',cause:discordReady?'公開鍵・無料AI binding・既存の管理設定を確認できています。':'公開鍵、無料AI binding、Free確認、管理設定、HTTPS originのいずれかが不足しています。',action:discordReady?'実際のDiscordコマンド応答は別途テストしてください。':'Cloudflare Workerの既存設定とDiscord公開鍵を確認してください。秘密値をチャットや画面に貼らないでください。'});
  const a=state.analytics,analyticsAge=ageHours(a?.lastSuccessAt,now);
- if(a?.error)add({key:'analytics',name:'Unity Analytics',status:'warning',summary:'直近の読み取り処理でエラーが記録されています。',cause:'保存済みエラーコード: '+a.error,action:'連携状況タブで読み取り専用の再取得を行い、専用キーとAnalytics側の集計APIを確認してください。'});
+ if(a?.error)add({key:'analytics',name:'Unity Analytics',status:'warning',summary:'直近の読み取り処理でエラーが記録されています。',cause:'保存済みの読み取りエラーがあります。詳細コードや応答本文は表示しません。',action:'連携状況タブで読み取り専用の再取得を行い、専用キーとAnalytics側の集計APIを確認してください。'});
  else if(!a?.snapshot||analyticsAge===null)add({key:'analytics',name:'Unity Analytics',status:'unknown',summary:'実データの正常取得をまだ確認できません。',cause:'成功記録または有効な取得日時がありません。',action:'連携状況タブで読み取り専用の取得を実行してください。'});
  else if(analyticsAge>36||a.snapshot.syncStatus!=='complete')add({key:'analytics',name:'Unity Analytics',status:'warning',summary:'取得データが古いか、部分取得です。',cause:analyticsAge>36?'最終成功から36時間を超えています。':'直近スナップショットの同期状態がcompleteではありません。',action:'連携状況タブで取得日時・同期状態・取得できたイベント数を確認してください。欠損を0として扱わないでください。'});
  else add({key:'analytics',name:'Unity Analytics',status:'healthy',summary:'36時間以内の完全な読み取り記録があります。',cause:'保存済みスナップショットと成功日時に問題は検出されていません。',action:'追加対応は不要です。'});
  const g=state.github,githubAge=ageHours(g?.lastSuccessAt,now);
- if(g?.error)add({key:'github',name:'GitHub',status:'warning',summary:'直近の読み取り処理でエラーが記録されています。',cause:'保存済みエラーコード: '+g.error,action:'連携状況タブで読み取り確認を実行してください。GitHubの権限・API制限・リポジトリ接続を確認します。'});
+ if(g?.error)add({key:'github',name:'GitHub',status:'warning',summary:'直近の読み取り処理でエラーが記録されています。',cause:'保存済みの読み取りエラーがあります。詳細コードや応答本文は表示しません。',action:'連携状況タブで読み取り確認を実行してください。GitHubの権限・API制限・リポジトリ接続を確認します。'});
  else if(!g?.snapshot||githubAge===null)add({key:'github',name:'GitHub',status:'unknown',summary:'GitHubの実データ取得は未確認です。',cause:'成功記録または有効な取得日時がありません。',action:'連携状況タブからGitHubの読み取り確認を実行してください。'});
  else if(githubAge>24)add({key:'github',name:'GitHub',status:'warning',summary:'GitHubの保存済み状態が24時間以上更新されていません。',cause:'最終成功から24時間を超えています。',action:'連携状況タブで読み取り確認を実行してください。'});
  else add({key:'github',name:'GitHub',status:'healthy',summary:'24時間以内の読み取り記録があります。',cause:'保存済みスナップショットと成功日時に問題は検出されていません。',action:'追加対応は不要です。'});
