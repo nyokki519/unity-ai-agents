@@ -57,3 +57,12 @@ Self-service role assignment requires the server's role IDs, a deliberate role p
 - Confirm Discord's endpoint verification handshake succeeds.
 - Add `DISCORD_BOT_TOKEN` as a GitHub Actions repository secret, then run the manual registration workflow.
 - Test `/ping` in the Discord server after global command propagation.
+
+
+## Helper commands (2026-12-24)
+- Added read-only ephemeral `/about`, `/faq`, `/channels`, and `/contact` commands.
+- `/faq` points members to the official event application page and channel for current details; it does not invent dates, prices, capacity, or booking status.
+- `/contact` routes support to #質問・お問い合わせ and does not collect DMs.
+- `/channels` uses the planned public channel names; confirm the live server labels before further copy changes.
+- Registration workflow preserves unrelated global commands and manages these four additions alongside the existing six.
+- No AI call, member-data storage, message monitoring, permissions, Gateway, or external Unity system changes.
