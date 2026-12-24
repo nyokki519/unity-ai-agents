@@ -1,6 +1,6 @@
 'use strict';
 let csrf='',state=null,tab='ダッシュボード',busy=false,dashboardDetailsOpen=false,monthlyDetailsOpen=false,selectedReportMonth='';
-const tabs=['ダッシュボード','システム診断','エージェント','タスク','効果測定','実行履歴','承認待ち','連携状況','監査ログ','設定'];
+const tabs=['ダッシュボード','自律運転','システム診断','エージェント','タスク','効果測定','実行履歴','承認待ち','連携状況','監査ログ','設定'];
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const labels={queued:'実行待ち',running:'実行中',awaiting_inference:'ChatGPT / Codex引継ぎ待ち',awaiting_approval:'重要操作・承認待ち',blocked:'未対応 / 保留',paused:'中断',succeeded:'完了',failed:'失敗',held:'判断待ち',interrupted:'中断',approved:'承認記録済み',consumed:'トークン使用済み'};
@@ -283,6 +283,24 @@ function render(){
    for(const f of findings){const item=card('優先度'+f.priority+' · '+f.title,c);if(f.startsAt)item.append(el('p','開催予定: '+date(f.startsAt)));item.append(el('p','根拠: '+f.evidence),el('p',f.check));const task=state.tasks.find(t=>t.idempotencyKey==='analytics-finding-'+f.key);if(task){item.append(el('span',labels[task.status]||task.status,'badge'));button('タスクを確認',async()=>{tab='タスク';},item);}else item.append(el('small','今回の自動作成対象外。残りの候補は次回の取得時に確認します。'));}
    c.append(el('small','成功後は1時間、失敗後は5分で再取得できます。参加者情報・イベント名は保存しません。'));continue;
   }if(i.name!=='GitHub'){c.append(el('p','インターフェースと未接続モックのみ。'));continue;}c.append(el('p','対象: nyokki519/unity-ai-agents。Issue・CIの状態を読み取ります。既存Unityリポジトリは対象外です。'));button('GitHubを読み取り確認',()=>request('/api/github/sync',{}),c);c.append(el('p','最大3 GET、再確認は5分間隔。Issue/PRの作成・変更は行いません。'));const g=state.github;if(g?.error)c.append(el('p','診断: '+g.error));if(g?.snapshot){const snapshot=g.snapshot;c.append(el('p','最終成功: '+date(g.lastSuccessAt)),el('p',`未解決Issue ${snapshot.issues.length}件 / 確認事項 ${snapshot.findings.length}件`));if(snapshot.truncated)c.append(el('p','取得上限に達しています。全件の集計ではありません。'));for(const f of snapshot.findings.slice(0,20)){const item=card('優先度'+f.priority+' · '+f.summary,c);const link=el('a','GitHubで確認');link.href='https://github.com/nyokki519/unity-ai-agents/'+(f.kind==='ci_failure'?'actions/runs/':'issues/')+f.number;link.target='_blank';link.rel='noopener noreferrer';item.append(link);button('確認タスクとして登録',async()=>{await request('/api/github/tasks',{key:f.key});tab='タスク';},item);}details(c,'読み取りIssue一覧（本文は収集しません）',JSON.stringify(snapshot.issues,null,2));}else c.append(el('p','まだGitHub実データは取得していません。'));}
+ if(tab==='自律運転'){
+  const a=state.autonomy||{mode:'disabled',cycle:{status:'idle',reason:null,startedAt:null,finishedAt:null,candidates:0},lease:null};
+  const c=card('Unity 自律運転コントロール');
+  c.append(el('p','現在のモード: '+({disabled:'無効',observe:'観測',plan:'計画プレビュー'}[a.mode]||a.mode),'badge'));
+  c.append(el('p','この段階は管理画面からの手動サイクルのみです。保存済みの診断・タスク概要を読むだけで、AI呼び出し・外部通信・タスク作成・タスク実行・Discord通知は行いません。定期スケジュールはまだ追加していません。'));
+  c.append(el('p','前回の状態: '+({idle:'未実行',running:'実行中',succeeded:'完了',skipped:'見送り',failed:'失敗'}[a.cycle.status]||a.cycle.status)+' / 候補数 '+a.cycle.candidates));
+  if(a.cycle.startedAt)c.append(el('p','開始: '+date(a.cycle.startedAt)));
+  if(a.cycle.finishedAt)c.append(el('p','終了: '+date(a.cycle.finishedAt)));
+  if(a.cycle.reason)c.append(el('p','理由コード: '+a.cycle.reason));
+  if(a.lease)c.append(el('p','実行リース期限: '+date(a.lease.expiresAt)));
+  const modes=el('div',undefined,'button-row');
+  for(const [mode,label] of [['disabled','無効にする'],['observe','観測モード'],['plan','計画プレビューモード']]){
+   const b=el('button',label);b.type='button';b.disabled=a.mode===mode;b.addEventListener('click',()=>perform(async()=>{await request('/api/autonomy/mode',{mode});}));modes.append(b);
+  }
+  c.append(modes);
+  const run=el('button','1回だけ手動チェック');run.type='button';run.disabled=a.mode==='disabled'||!!a.lease;run.addEventListener('click',()=>perform(async()=>{const result=await request('/api/autonomy/cycle',{});$('notice').textContent='サイクル結果: '+result.status+' / '+(result.reason||'')+' / 候補 '+(result.candidates||0)+'件';}));c.append(run);
+  c.append(el('small','計画プレビューは候補件数の確認までです。タスクの自動登録・実行はまだ実装していません。緊急停止が有効な場合はサイクルを開始しません。'));
+ }
  if(tab==='監査ログ'){const c=card('操作・エラー・監査ログ');for(const a of [...state.audit].reverse().slice(0,100))c.append(el('p',`${date(a.at)} / ${a.event} / ${a.code||'—'} / ${a.taskId||''}`));if(!state.audit.length)c.append(el('p','操作記録はありません。'));}
  if(tab==='設定'){const c=card('安全な初期設定');c.append(el('p','許可リポジトリ: nyokki519/unity-ai-agents'),el('p','外部接続先: api.github.com / unity-analytics.vercel.app（GETのみ） / 無料推論: 固定Workers AI binding / 有料推論・有料fallbackなし / 定期監視: ダッシュボードで確認'),el('p','追加費用0円の構成です。Cloudflare版はWorkers Free限定で、無料上限時は処理が停止します。'),el('p','GitHub Actions無料枠利用量: 未接続 / クラウド利用量: 未接続'),el('p','認証済みセッションは1時間。管理者トークンはブラウザ保存しません。'),el('p','iPhone対応。クラウド版は設定したHTTPSアドレスで利用できます。ローカル版は端末内でのみ接続できます。'));details(c,'利用状況',JSON.stringify(state.usage,null,2));details(c,'権限レベルと固定ポリシー',JSON.stringify(state.policy,null,2));}
 }
