@@ -82,6 +82,8 @@ export async function handleDiscordInteraction(
   }
   if(data.name==='intro')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'🌱 **Unityへようこそ！**\n\nまずは、話せる範囲で自己紹介してみよう。\n\n**自己紹介テンプレート**\n・呼ばれたい名前：\n・好きなこと／趣味：\n・参加してみたい活動：\n・ひとこと：\n\n全部埋めなくても大丈夫。書けるところだけでOK！',flags:EPHEMERAL_FLAG}});
   if(data.name==='guide')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity Discord ガイド**\n\n1. まずは自己紹介してみよう：/intro\n2. イベントや交流の案内は、各チャンネルの投稿を確認してね。\n3. 困ったときは運営メンバーに声をかけてね。\n\n初参加・ひとり参加も歓迎！自分のペースで楽しんでね。',flags:EPHEMERAL_FLAG}});
+  if(data.name==='help')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity Discord コマンド一覧**\n\n・/intro — 自己紹介テンプレートを表示\n・/guide — サーバーの使い方を確認\n・/rules — 安心して交流するためのルール\n・/ping — Botの接続確認\n\nUnityはカフェや趣味を楽しむ普通のコミュニティです。初参加・ひとり参加も歓迎！',flags:EPHEMERAL_FLAG}});
+  if(data.name==='rules')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unityのルール**\n\n1. 相手を尊重し、誹謗中傷・嫌がらせ・差別をしない。\n2. Unityはカフェや趣味を楽しむコミュニティです。恋活・勧誘・営業目的の利用はご遠慮ください。\n3. 無断DM、しつこい誘い、無断の宣伝・営業をしない。\n4. 他の人の名前・連絡先・写真などを、本人の許可なく外部へ共有しない。\n5. イベントの申込・支払・キャンセルは公式案内に従う。Discord上の会話だけで参加確定にはなりません。\n6. 困ったことがあれば公開の場で責め合わず、運営へ個別に相談する。\n7. 参加や発言を強制しない。自分のペースで楽しむ。\n\n安心して長くつながれる場所を、みんなでつくっていきましょう。',flags:EPHEMERAL_FLAG}});
   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはまだ利用できません。',flags:EPHEMERAL_FLAG}});
  }
  return json({error:'interaction_type_unsupported'},400);
