@@ -55,6 +55,41 @@ function renderMonthly(m){
  body.append(el('p','運用記録: '+m.recordedDays+' / '+m.maximumDays+'日分。上限で古い記録を自動削除しません。','digest-note'));const save=el('button','月次レポートを保存（Markdown）');save.type='button';save.className='export-button';save.addEventListener('click',()=>{if(!busy)saveReport('unity-operations-month-'+r.month+'.md',r.markdown);});body.append(save);parent.append(body);$('content').append(parent);
 }
 
+function renderExperiments(){
+ const intro=card('改善施策の効果測定');
+ intro.append(el('p','AI提案や運営タスクに紐付けて、実施前の基準値・実施日時・実施後の数値を記録します。数値は手入力で、Analyticsの自動取得や施策の自動実行はしません。'));
+ intro.append(el('p','比較結果は前後差です。季節性・参加者数・告知量などの影響を分離していないため、施策が変化の原因だとは断定しません。','muted'));
+ const tasks=state.tasks??[];
+ if(!tasks.length){intro.append(el('p','先に「タスク」から改善施策の確認タスクを作成してください。'));return;}
+ const form=el('form'),fields={};
+ const addField=(key,title,type,placeholder)=>{const label=el('label',title),input=el('input');input.type=type;input.placeholder=placeholder;input.required=true;if(type==='number')input.step='any';label.append(input);form.append(label);fields[key]=input;};
+ const taskLabel=el('label','紐付ける確認タスク'),taskSelect=el('select');for(const t of tasks){const option=el('option',t.instruction.split('\\n')[0].slice(0,90)+' · '+(labels[t.status]||t.status));option.value=t.id;taskSelect.append(option);}taskLabel.append(taskSelect);form.append(taskLabel);
+ addField('title','施策名','text','例: 読書会の申込導線を整理');
+ addField('hypothesis','仮説','text','何を変えると、どの数値がどう変わる想定か');
+ addField('metric','測定指標','text','例: 申込率、参加率、新規参加者数');
+ addField('unit','単位','text','例: %、人、件');
+ const directionLabel=el('label','改善したい方向'),direction=el('select');for(const [v,t] of [['increase','数値が増えるほど良い'],['decrease','数値が減るほど良い']]){const o=el('option',t);o.value=v;direction.append(o);}directionLabel.append(direction);form.append(directionLabel);
+ addField('baselineValue','実施前の基準値','number','例: 12.5');
+ addField('baselineSource','基準値の根拠・対象期間','text','例: 実施前7日間のAnalytics集計');
+ const submit=el('button','基準値を保存して測定を開始');form.append(submit);
+ form.addEventListener('submit',e=>{e.preventDefault();perform(async()=>{await request('/api/experiments',{idempotencyKey:'experiment-'+crypto.randomUUID(),taskId:taskSelect.value,title:fields.title.value,hypothesis:fields.hypothesis.value,metric:fields.metric.value,unit:fields.unit.value,direction:direction.value,baselineValue:Number(fields.baselineValue.value),baselineSource:fields.baselineSource.value});form.reset();});});
+ intro.append(form);
+ for(const x of state.experiments??[]){
+  const item=card(x.title);
+  item.append(el('p','状態: '+({planned:'実施前の基準値を保存済み',implemented:'実施済み・効果測定待ち',evaluated:'実施後の数値を記録済み'}[x.status]||x.status)));
+  const linked=tasks.find(t=>t.id===x.taskId);item.append(el('p','関連タスク: '+(linked?linked.instruction.split('\\n')[0]:'タスク情報なし')));
+  item.append(el('p','仮説: '+x.hypothesis),el('p','指標: '+x.metric+' ('+x.unit+') / 改善方向: '+(x.direction==='increase'?'増加':'減少')));
+  item.append(el('p','実施前: '+x.baseline.value+' '+x.unit+' / '+date(x.baseline.recordedAt)),el('small','根拠: '+x.baseline.source));
+  if(x.implementedAt)item.append(el('p','実施記録日時: '+date(x.implementedAt)));
+  for(let i=0;i<x.followups.length;i++){const r=x.followups[i];item.append(el('p','実施後 '+(i+1)+': '+r.value+' '+x.unit+' / '+date(r.recordedAt)),el('small','根拠: '+r.source));}
+  if(x.effect){const effect=x.effect;item.append(el('h3','実施前後の比較'),el('p','最新値: '+effect.latest+' '+x.unit+' / 差分: '+(effect.delta>0?'+':'')+effect.delta+' '+x.unit+(effect.percentChange===null?'': ' ('+(effect.percentChange>0?'+':'')+effect.percentChange.toFixed(1)+'%)')),el('p',effect.interpretation),el('small','実施後の記録 '+effect.sampleCount+'件。前後差のみで、因果関係は未確定です。'));}
+  if(x.status==='planned')button('実施済みに記録する',()=>request('/api/experiments/'+x.id+'/implemented',{}),item);
+  if(['implemented','evaluated'].includes(x.status)){
+   const follow=el('form'),label=el('label','実施後の測定値'),value=el('input');value.type='number';value.step='any';value.required=true;label.append(value);const sourceLabel=el('label','測定根拠・対象期間'),source=el('input');source.required=true;source.maxLength=500;source.placeholder='例: 実施後7日間のAnalytics';sourceLabel.append(source);const save=el('button','測定値を追加');follow.append(label,sourceLabel,save);follow.addEventListener('submit',e=>{e.preventDefault();perform(async()=>{await request('/api/experiments/'+x.id+'/follow-up',{value:Number(value.value),source:source.value});});});item.append(follow);
+  }
+ }
+ if(!(state.experiments??[]).length)intro.append(el('p','まだ効果測定はありません。施策を実施する前に、基準値を保存しておくと比較できます。'));
+}
 function render(){
  $('mode').textContent=state.stopped?'緊急停止中':state.usage.mode==='cloud_rules_only'?'クラウド・ルール実行':'ローカル・ルール実行';$('stop').textContent=state.stopped?'停止を解除':'緊急停止';
  const nav=$('tabs'),navScroll=nav.scrollLeft;nav.replaceChildren();for(const title of tabs){const b=el('button',title);b.setAttribute('aria-current',String(tab===title));b.addEventListener('click',()=>{tab=title;render();nav.querySelector('[aria-current=true]')?.focus({preventScroll:true});});nav.append(b);}nav.scrollLeft=navScroll;
@@ -92,6 +127,7 @@ function render(){
   const c=card('今日の状態（日本時間・実行工程単位）'),grid=el('div',undefined,'grid');for(const [label,value] of [['本日の実行',state.metrics.todayExecutions],['成功',state.metrics.success],['失敗',state.metrics.failed],['保留タスク',state.metrics.pending],['承認待ち',state.metrics.approvalWaiting]]){const item=el('div');item.append(el('p',label),el('span',String(value),'stat'));grid.append(item);}c.append(grid,el('p','最終実行: '+date(state.metrics.lastRun)),el('p','日次の全体改善案は無料AIの設定時に自動生成します。個別の自由な指示は手動引継ぎです。外部データの取得状況は「連携状況」で確認できます。'));button('キューを1工程進める（手動）',()=>request('/api/run',{}),c);button('状態を再取得',async()=>{},c);
   const sections=[...$('content').children],more=el('details',undefined,'dashboard-details');more.append(el('summary','比較・AI提案・実行履歴の詳細'));for(const section of sections)if(!section.classList.contains('overview-card')&&!section.classList.contains('monthly-overview'))more.append(section);more.open=dashboardDetailsOpen;more.addEventListener('toggle',()=>{dashboardDetailsOpen=more.open;});$('content').append(more);
  }
+ if(tab==='効果測定')renderExperiments();
  if(tab==='エージェント')for(const a of state.registry){const c=card(a.name+' Agent');c.append(el('p',a.description),el('p','使用可能: '+a.tools.join(', ')),el('small','必要時のみ。AIモデルの常駐プロセスではありません。'));details(c,'入出力と権限',JSON.stringify({input:a.input,output:a.output,permissions:a.permissions},null,2));}
  if(tab==='タスク'){
   const c=card('新しい指示'),form=el('form'),label=el('label','依頼内容'),input=el('textarea');input.required=true;input.maxLength=4000;input.placeholder='例: このシステムの稼働状態を確認 / 集客改善案を考えて';label.append(input);const select=el('select');for(const [value,text] of [['1','優先度 高'],['2','優先度 通常'],['3','優先度 低']]){const o=el('option',text);o.value=value;o.selected=value==='2';select.append(o);}const dueLabel=el('label','期限（任意）'),dueInput=el('input');dueInput.type='datetime-local';dueLabel.append(dueInput);const submit=el('button','指示を登録');form.append(label,select,dueLabel,submit);form.addEventListener('submit',e=>{e.preventDefault();perform(async()=>{const dueAt=dueInput.value?new Date(dueInput.value).toISOString():undefined;await request('/api/tasks',{instruction:input.value,priority:Number(select.value),idempotencyKey:crypto.randomUUID(),...(dueAt?{dueAt}:{})});input.value='';dueInput.value='';});});c.append(form,el('small','登録後、安全なルール処理は自動で進みます。AIへの引継ぎ・承認待ちでは停止します。秘密情報・個人情報は入力しないでください。'));const templateButton=el('button','集客確認テンプレートを入れる');templateButton.type='button';templateButton.addEventListener('click',()=>{if(busy)return;if(input.value.trim()){$('notice').textContent='入力中の依頼を残しています。テンプレートを使う場合は、内容を控えてから入力欄を空にしてください。';return;}$('notice').textContent='';input.value=state.marketingTemplate;input.focus();});c.append(templateButton);c.append(el('p','イベント情報・予約数・告知状況を整理する入力ひな形です。未確認のままでも登録できます。AIの検討は手動引継ぎで、外部操作は行いません。'));
