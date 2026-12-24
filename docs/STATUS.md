@@ -1,3 +1,9 @@
+## Discord help/rules commands (2026-12-24 JST)
+- Added ephemeral `/help` and `/rules` handlers. `/rules` clearly states Unity is a casual cafe/hobby community (not dating), prohibits unsolicited DMs and solicitation, protects member privacy, and avoids pressuring participation.
+- Added signed-interaction tests for both commands. Updated command registration workflow to preserve unrelated global commands while registering /help and /rules.
+- These source changes do not alter the live Worker until a Cloudflare Worker deployment is performed. Registration workflow will run after the workflow file is merged to main; slash commands should not be considered live until the Worker code is deployed and tested.
+- No Gateway migration, privileged intents, Bot token exposure, paid services, or Unity MIX/Analytics/Supabase changes.
+
 ## Discord onboarding commands（2026-12-24 JST・検証待ち）
 - `feat/discord-onboarding-commands` で `/intro` と `/guide` を追加。両コマンドはephemeral応答で、自己紹介テンプレート/基本案内を表示するだけ。回答内容の収集・保存なし。
 - GitHub Actionsの手動登録workflowを `/ping`・`/intro`・`/guide` の3コマンド管理へ拡張。既存の無関係なglobal commandsは保持する設計。Bot tokenは既存の `DISCORD_BOT_TOKEN` repository secretのみ参照し、ログへ出さない。
