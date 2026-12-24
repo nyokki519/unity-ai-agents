@@ -3,10 +3,11 @@ import {z} from 'zod';
 import type {DiagnosticItem} from './system-diagnostics.js';
 
 const Transition=z.object({at:z.string().datetime(),status:z.enum(['healthy','warning','critical','unknown'])}).strict();
+const ResponseEvent=z.object({id:z.string().uuid(),at:z.string().datetime(),action:z.enum(['checked_logs','checked_connection','changed_setting','restarted_service','contacted_provider','other']),outcome:z.enum(['resolved','improved','unchanged','recurred','false_positive','monitoring'])}).strict();
 const Incident=z.object({
  id:z.string().uuid(),key:z.string().min(1).max(40),status:z.enum(['warning','critical','unknown']),
  firstSeenAt:z.string().datetime(),lastSeenAt:z.string().datetime(),occurrenceCount:z.number().int().min(1),
- resolvedAt:z.string().datetime().nullable(),transitions:z.array(Transition).max(20)
+ resolvedAt:z.string().datetime().nullable(),transitions:z.array(Transition).max(20),responseEvents:z.array(ResponseEvent).max(10).default([])
 }).strict();
 export type IncidentRecord=z.infer<typeof Incident>;
 type History={version:1;items:IncidentRecord[]};
@@ -22,7 +23,7 @@ const HistorySchema=z.object({version:z.literal(1),items:z.array(Incident).max(M
 export async function recordSystemIncidents(storage:IncidentStorage,items:DiagnosticItem[],now=new Date()):Promise<{items:IncidentRecord[];recordingStatus:'saved'|'capacity'}>{
  return storage.transaction(async s=>{
   const raw=await s.get<unknown>(KEY),history=raw===undefined?{version:1 as const,items:[]}:HistorySchema.parse(raw);
-  const rows=history.items.map(x=>({...x,transitions:[...x.transitions]}));
+  const rows=history.items.map(x=>({...x,transitions:[...x.transitions],responseEvents:[...(x.responseEvents??[])]}));
   let changed=false,capacity=false;
   for(const diagnostic of items){
    const activeIndex=rows.findIndex(x=>x.key===diagnostic.key&&x.resolvedAt===null);
@@ -45,5 +46,22 @@ export async function recordSystemIncidents(storage:IncidentStorage,items:Diagno
   }
   if(changed)await s.put(KEY,{version:1,items:rows});
   return {items:rows,recordingStatus:capacity?'capacity' as const:'saved' as const};
+ });
+}
+
+const ResponseInput=z.object({action:z.enum(['checked_logs','checked_connection','changed_setting','restarted_service','contacted_provider','other']),outcome:z.enum(['resolved','improved','unchanged','recurred','false_positive','monitoring'])}).strict();
+export async function recordIncidentResponse(storage:IncidentStorage,id:string,input:unknown,now=new Date()):Promise<IncidentRecord>{
+ const parsed=ResponseInput.parse(input);
+ return storage.transaction(async s=>{
+  const raw=await s.get<unknown>(KEY);
+  if(raw===undefined)throw new Error('incident_not_found');
+  const history=HistorySchema.parse(raw),index=history.items.findIndex(x=>x.id===id);
+  if(index<0)throw new Error('incident_not_found');
+  const rows=history.items.map(x=>({...x,transitions:[...x.transitions],responseEvents:[...(x.responseEvents??[])]}));
+  const target=rows[index]!;
+  if(target.responseEvents.length>=10)throw new Error('incident_response_capacity');
+  target.responseEvents.push({id:randomUUID(),at:now.toISOString(),...parsed});
+  await s.put(KEY,{version:1,items:rows});
+  return target;
  });
 }
