@@ -105,4 +105,21 @@ describe('Discord HTTP interactions',()=>{
   expect((await handleDiscordInteraction(malformed,f.publicKey,f.now)).status).toBe(400);
   expect((await handleDiscordInteraction(await f.signedRequest({type:99}),f.publicKey,f.now)).status).toBe(400);
  });
+ it('answers the help command privately with the supported commands',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'help'}}),f.publicKey,f.now);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('/rules')}});
+ });
+ it('answers the rules command privately with Unity-specific community boundaries',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'rules'}}),f.publicKey,f.now);
+  expect(response.status).toBe(200);
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('普通のコミュニティ');
+  expect(payload.data.content).toContain('無断DM');
+  expect(payload.data.content).toContain('自分のペース');
+ });
+
 });
