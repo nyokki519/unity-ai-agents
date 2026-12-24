@@ -5,8 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'src/discord-interactions.ts'
-      - 'src/worker.ts'
+      - 'src/**'
       - 'wrangler.jsonc'
       - 'package.json'
       - 'package-lock.json'
@@ -62,3 +61,13 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
         run: npx wrangler deploy
+
+      - name: Verify deployed Worker readiness
+        if: steps.credentials.outputs.available == 'true'
+        env:
+          UNITY_PUBLIC_ORIGIN: 'https://unity-ai-agents.kukki519.workers.dev'
+        run: |
+          response="$(curl --silent --show-error --fail --retry 5 --retry-delay 2 --retry-all-errors --max-time 15 "$UNITY_PUBLIC_ORIGIN/api/health")"
+          node --input-type=module -e 'const body = JSON.parse(process.argv[1]); if (body.status !== "cloud_ready") process.exit(1); console.log("Worker readiness check passed.")' "$response"
+          discord_response="$(curl --silent --show-error --fail --retry 5 --retry-delay 2 --retry-all-errors --max-time 15 "$UNITY_PUBLIC_ORIGIN/api/discord/health")"
+          node --input-type=module -e 'const body = JSON.parse(process.argv[1]); if (body.status !== "discord_ready") process.exit(1); console.log("Discord integration readiness check passed.")' "$discord_response"

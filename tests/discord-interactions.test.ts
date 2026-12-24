@@ -140,7 +140,8 @@ describe('Discord HTTP interactions',()=>{
   const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'channels'}}),f.publicKey,f.now);
   expect(response.status).toBe(200);const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});expect(payload.data.content).toContain('#カフェ・グルメ');
-  expect(payload.data.content).toContain('#イベント情報');expect(payload.data.content).toContain('#Rules');
+  expect(payload.data.content).toContain('#イベント情報');expect(payload.data.content).toContain('#ルール・ガイド');
+  expect(payload.data.content).toContain('#参加者交流');
  });
  it('answers the contact command with a safe support route',async()=>{
   const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'contact'}}),f.publicKey,f.now);
@@ -173,6 +174,24 @@ describe('Discord HTTP interactions',()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,id:'123456789012345680',application_id:'1585587756849958944',guild_id:'1585593468904931341',token:'opaque-token',data:{name:'ask',options:[{name:'question',type:3,value:'こんにちは'}]}}),f.publicKey,f.now);
   expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('準備中')}});
+ });
+
+ it('rejects AI questions from another guild before scheduling any work',async()=>{
+  const f=await fixture(),scheduled:Promise<unknown>[]=[];
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,id:'123456789012345681',application_id:'1585587756849958944',guild_id:'111111111111111111',token:'opaque-token',data:{name:'ask',options:[{name:'question',type:3,value:'Unityについて教えて'}]}}),f.publicKey,f.now,{
+   ai:{run:async()=>{throw new Error('must not run');}},freeConfirmed:true,claimAsk:async()=>true,
+   completeAsk:async()=>{},waitUntil:promise=>{scheduled.push(promise);}
+  });
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('Unityサーバー内')}});
+  expect(scheduled).toHaveLength(0);
+ });
+ it('rejects an unexpected application ID and overlong AI questions',async()=>{
+  const f=await fixture();
+  const base={type:2,id:'123456789012345682',guild_id:'1585593468904931341',token:'opaque-token',data:{name:'ask',options:[{name:'question',type:3,value:'x'.repeat(1001)}]}};
+  const tooLong=await handleDiscordInteraction(await f.signedRequest({...base,application_id:'1585587756849958944'}),f.publicKey,f.now);
+  expect(await tooLong.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('1〜1000文字')}});
+  const wrongApp=await handleDiscordInteraction(await f.signedRequest({...base,application_id:'1585587756849958999',data:{name:'ask',options:[{name:'question',type:3,value:'Unityについて教えて'}]}}),f.publicKey,f.now);
+  expect(await wrongApp.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('処理できません')}});
  });
 
 });
