@@ -47,6 +47,12 @@ describe('Discord HTTP interactions',()=>{
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({type:4,data:{content:'Pong! Unity Discord integration is connected.',flags:64}});
  });
+ it('answers the serverid command with the signed guild ID privately',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,guild_id:'123456789012345678',data:{name:'serverid'}}),f.publicKey,f.now);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({type:4,data:{content:'このサーバーのID：\\n123456789012345678\\n\\nこの数字をコピーしてね。',flags:64}});
+ });
  it('answers the intro command with a private self-introduction template',async()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'intro'}}),f.publicKey,f.now);
