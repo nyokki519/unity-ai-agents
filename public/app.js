@@ -62,6 +62,17 @@ function render(){
  if(tab==='ダッシュボード'){
   if(state.operationsDigest)renderDigest(state.operationsDigest);
   if(state.monthlyOperations)renderMonthly(state.monthlyOperations);
+  if(state.taskOverview){
+   const r=state.taskOverview,c=card('タスク全体の状況'),grid=el('div',undefined,'metric-grid');
+   for(const [label,value] of [['対応中',r.open],['完了',r.completed],['失敗',r.failed],['人の確認待ち',r.awaitingHuman]]){const tile=el('div',undefined,'metric-tile');tile.append(el('p',label,'metric-label'),el('p',String(value),'metric-value'));grid.append(tile);}
+   c.append(grid);
+   const rows=[['実行待ち',r.counts.queued],['実行中',r.counts.running],['AI引継ぎ待ち',r.counts.awaiting_inference],['重要操作の承認待ち',r.counts.awaiting_approval],['依存・確認待ち',r.counts.blocked],['中断',r.counts.paused],['失敗',r.counts.failed]];
+   const list=el('ul');for(const [label,value] of rows)list.append(el('li',label+': '+value));c.append(list);
+   c.append(el('p','対応中の優先度: 高 '+r.priority.high+' / 通常 '+r.priority.normal+' / 低 '+r.priority.low));
+   if(r.oldestOpen)c.append(el('p','最も古い未完了タスク: '+date(r.oldestOpen.createdAt)+'（'+r.oldestOpen.ageHours+'時間経過・'+labels[r.oldestOpen.status]+ '）'));
+   else c.append(el('p','対応が必要な未完了タスクはありません。'));
+   button('タスク一覧を開く',async()=>{tab='タスク';},c);
+  }
 
   if(state.automation?.health){const h=state.automation.health,c=card('自動運転の実行診断');c.append(el('p',{stopped:'緊急停止中',attention:'確認が必要です',waiting:'処理・初回確認待ち',recorded:'直近の取得・AI生成の完了記録があります'}[h.level]||h.level));for(const issue of h.issues){c.append(el('h3',issue.message),el('p',issue.check));}c.append(el('small','保存済み記録の診断です。AI提案の正しさや全サービスの正常稼働を保証するものではありません。'));}
 

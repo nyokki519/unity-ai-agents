@@ -1,3 +1,8 @@
+## Task portfolio overview (2026-12-25 JST・PR検証待ち)
+- Added a read-only task portfolio summary for the dashboard: open/completed/failed counts, human handoff/approval waiting, status breakdown, priority distribution, and oldest actionable task age.
+- Failed and approval-waiting tasks remain actionable; only succeeded tasks count as completed. Future-dated records are excluded from oldest-age calculation. No state schema, storage, permissions, network calls, AI calls, or task execution changes.
+- Added focused tests for status classification, empty/future-dated queues, and input immutability. Pending CI, review, and merge.
+
 ## Weekly Discord report production rollout (2026-12-24 JST)
 - PR #25 merged (`b8766f9`): weekly report implementation and tests. Final verification on the implementation branch passed: 123 tests across 22 files, typecheck, build, Wrangler dry-run, and Worker/SQLite smoke.
 - First production deployment uploaded both `UNITY_ANALYTICS_READ_TOKEN` and `DISCORD_BOT_TOKEN` successfully and deployed Worker code, but Cloudflare rejected weekday `0`. PR #26 corrected the expression to `30 23 * * SUN` and updated the exact scheduled-event dispatch match.
