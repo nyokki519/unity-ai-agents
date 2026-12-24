@@ -1,3 +1,10 @@
+## Incident response outcome tracking (2026-12-25 JST・CI/deploy pending)
+- Extends the separate `system-incidents-v1` records with up to 10 structured response events per incident. Each event records timestamp, action category, and outcome category only.
+- Supported action categories: checked logs, checked connection, changed setting, restarted service, contacted provider, other. Supported outcomes: resolved, improved, unchanged, recurred, false positive, monitoring.
+- Authenticated, CSRF-protected dashboard API records the selected event; the dashboard displays the response timeline. No free-text notes are accepted or persisted.
+- Existing incident records remain readable because the response event list defaults to empty. No task/Analytics/Discord data changes, no external action, notifications, auto-remediation, or paid services.
+- Added tests for structured-only storage, per-incident limits, and authenticated/CSRF-protected API access.
+
 ## Diagnostic incident history and recurrence tracking (2026-12-25 JST・production deployed)
 - Adds a separate `system-incidents-v1` Durable Object record; existing task state, task schema, Analytics snapshots, and audit records are unchanged.
 - Authenticated dashboard state reads record diagnostic metadata only: diagnostic key, severity/status, first/last observed time, recurrence count, bounded status transitions, and automatic resolution time when the same diagnostic returns healthy.
