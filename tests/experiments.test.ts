@@ -7,7 +7,7 @@ class MemoryStorage implements StoragePort{
  async get<T>(key:string){return this.data.get(key) as T|undefined;}
  async put(key:string,value:unknown){this.data.set(key,structuredClone(value));}
  async delete(key:string){this.data.delete(key);}
- async transaction<T>(fn:(storage:StoragePort)=>Promise<T>){return fn(this);}
+ async transaction<T>(fn:(storage:StoragePort)=>Promise<T>):Promise<T>{return fn(this);}
 }
 const input={idempotencyKey:'effect-test-001',taskId:'00000000-0000-4000-8000-000000000001',title:'読書会申込導線の改善',hypothesis:'申込フォームへの導線整理で申込率が上がる',metric:'申込率',unit:'%',direction:'increase' as const,baselineValue:10,baselineSource:'改善前7日間のAnalytics集計'};
 describe('improvement effect tracking',()=>{
