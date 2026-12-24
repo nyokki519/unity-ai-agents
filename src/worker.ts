@@ -18,12 +18,12 @@ export default {
   const req=new Request(env.UNITY_PUBLIC_ORIGIN+'/_internal/daily',{method:'POST',headers:{Origin:env.UNITY_PUBLIC_ORIGIN,Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN}});
   const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(req);if(!response.ok)throw new Error('daily_run_failed');
  },
- async fetch(request:Request,env:Env,ctx:{waitUntil(promise:Promise<unknown>):void}):Promise<Response>{
+ async fetch(request:Request,env:Env,ctx?:{waitUntil(promise:Promise<unknown>):void}):Promise<Response>{
   const url=new URL(request.url);
   if(url.pathname==='/api/discord/interactions')return handleDiscordInteraction(request,env.DISCORD_PUBLIC_KEY,undefined,{
    ai:env.AI,
    freeConfirmed:env.UNITY_FREE_CLOUD_CONFIRMED==='true',
-   waitUntil:promise=>ctx.waitUntil(promise),
+   waitUntil:ctx?promise=>ctx.waitUntil(promise):undefined,
    claimAsk:async interactionId=>{
     if(!env.UNITY_ADMIN_TOKEN||!env.UNITY_PUBLIC_ORIGIN||env.UNITY_FREE_CLOUD_CONFIRMED!=='true')return false;
     const origin=env.UNITY_PUBLIC_ORIGIN;
