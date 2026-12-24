@@ -1,73 +1,50 @@
 # Unity Discord Integration
 
 ## Purpose
-
 Extend the existing `unity-ai-agents` Cloudflare Worker into the secure Discord entry point for Unity's community. Keep Discord as the community interface while preserving Unity MIX, Unity Analytics, and Supabase as separate existing systems.
 
 ## Goals
-
-- Start with Discord HTTP Interactions; do not add a permanently connected Gateway process for the first release.
+- Use Discord HTTP Interactions; no permanently connected Gateway process for the first release.
 - Verify every incoming interaction using Discord's Ed25519 signature and a bounded timestamp window.
-- Keep the endpoint disabled until `DISCORD_PUBLIC_KEY` is configured.
-- Support Discord's PING/PONG verification handshake and a minimal ephemeral `/ping` response.
-- Keep the existing Unity AI Agents Worker routes, Durable Object namespace, admin authentication, AI budget, and scheduled jobs unchanged.
-- Keep future integrations behind explicit adapters and least-privilege credentials.
+- Support Discord's PING/PONG handshake and a minimal ephemeral `/ping` response.
+- Preserve existing Worker routes, Durable Object namespace, admin authentication, AI budget, and scheduled jobs.
 
-## Non-goals for the foundation phase
+## Current implementation
+- `POST /api/discord/interactions` verifies Ed25519 signatures over the raw body and timestamp.
+- Rejects bodies over 64,000 bytes, stale timestamps (±300 seconds), invalid JSON, and unsupported interaction types.
+- PING (type 1) returns PONG; `/ping` returns an ephemeral response.
+- Missing/invalid `DISCORD_PUBLIC_KEY` fails closed with HTTP 503.
+- The handler does not need a Bot token or Gateway connection. Command registration does require a Bot token.
 
-- No Discord server creation or channel/role setup.
-- No Bot token, outbound messages, DMs, Gateway intents, or member/message scraping.
-- No AI analysis of Discord messages or passive profiling.
-- No Supabase schema changes or writes to Unity Analytics.
-- No changes to Unity MIX authentication, rooms, game logic, or production deployment.
-- No automatic role assignment, moderation action, event booking, or external side effect.
+## Slash-command registration
+A manual GitHub Actions workflow at `.github/workflows/register-discord-commands.yml` registers or updates only the global `/ping` command. It first reads existing global commands and preserves them, replacing only a command named `ping`.
 
-## Architecture
+Required one-time setup:
+1. In Discord Developer Portal → your Unity application → Bot, create/reset the Bot Token.
+2. In GitHub repository Settings → Secrets and variables → Actions → New repository secret, add the name `DISCORD_BOT_TOKEN` and paste the token directly into GitHub. Never paste it into ChatGPT, source code, an issue, or workflow logs.
+3. Run Actions → Register Discord slash commands → Run workflow. The workflow reports only success/failure and never prints the token.
 
-`/api/discord/interactions` is intercepted by the Cloudflare Worker before the existing admin-only Durable Object API route. The handler verifies the signature over the exact timestamp + raw request body, rejects stale or oversized requests, parses only supported interaction shapes, and returns a Discord callback response. It does not need a Discord Bot token or a Gateway connection.
-
-The endpoint is disabled by default. Configure the Discord application's public key as the Worker variable `DISCORD_PUBLIC_KEY` only after the Discord application is created. The public key is not a secret, but it must still be configured through the deployment settings rather than hard-coded.
-
-## Foundation behavior
-
-- `POST /api/discord/interactions`: accepts only JSON requests.
-- Maximum request body: 64,000 bytes.
-- Signature: 128 hexadecimal characters, verified as Ed25519.
-- Timestamp: numeric Unix seconds, within ±300 seconds of server time.
-- Discord PING (type 1): responds with PONG (type 1).
-- Application command `ping` (type 2): returns a short ephemeral response.
-- Unsupported interaction types: rejected with HTTP 400.
-- Missing/invalid configuration: HTTP 503.
-- Invalid signatures or stale timestamps: HTTP 401.
-- All responses are non-cacheable and avoid returning raw exceptions.
-
-The `/ping` handler is implemented but the slash command is not registered yet. Registering commands later requires the Discord Application ID and a Bot token; neither is stored in this repository.
+The workflow is manual-only, has read-only repository permissions, uses GitHub-hosted Ubuntu, and does not change Worker code or deploy anything. Global command propagation may take a short time.
 
 ## Next phases
-
-1. Discord application setup and endpoint handshake.
-2. Register minimal slash commands and secure command permissions.
-3. Add opt-in member linking using a short-lived, single-use linking code; do not assume Discord ID equals Unity member ID.
-4. Add event read-only cards using an existing public/read-only Unity event API, after verifying its contract.
+1. Confirm Discord endpoint verification handshake in Developer Portal.
+2. Register and test `/ping`.
+3. Add opt-in member linking using a short-lived, single-use linking code; never assume Discord ID equals Unity member ID.
+4. Add read-only event cards only after verifying an existing public/read-only Unity event API.
 5. Add opt-in AI concierge using approved Unity knowledge only.
-6. Add Unity MIX launch links / Activity feasibility spike; keep existing room/game behavior intact.
-7. Add analytics only from consented, aggregated activity data and only after confirming the existing Analytics API contract.
+6. Explore Unity MIX launch links / Activity without changing existing room/game behavior.
+7. Add analytics only from consented, aggregated activity data and after confirming the existing Analytics API contract.
 
 ## Privacy and safety
-
-- Do not read or store message content or presence by default.
-- Do not infer personality, health, politics, religion, or other sensitive attributes.
-- Use only profile fields the member explicitly submits for matching, with a clear purpose and opt-out.
-- Do not send private member data to an LLM.
-- Any action that posts, DMs, changes roles, deletes content, or mutates events must require a separately authorized capability and explicit policy.
+- Do not read/store message content or presence by default.
+- Do not infer sensitive attributes or send private member data to an LLM.
+- Do not add role assignment, moderation, event booking, DMs, or external side effects without a separately authorized capability and explicit policy.
 - Add interaction-ID idempotency before any future side-effecting command.
-- Keep Discord secrets out of source, commits, logs, and chat.
+- Keep all Discord secrets out of source, commits, logs, and chat.
 
 ## Deployment checklist
-
-- Create the Discord application in the Discord Developer Portal.
-- Configure `DISCORD_PUBLIC_KEY` in the existing Cloudflare Worker settings.
-- Set the Interactions Endpoint URL to `https://unity-ai-agents.kukki519.workers.dev/api/discord/interactions`.
+- Configure `DISCORD_PUBLIC_KEY` as a Worker Secret/variable in Cloudflare.
+- Set Interactions Endpoint URL to `https://unity-ai-agents.kukki519.workers.dev/api/discord/interactions`.
 - Confirm Discord's endpoint verification handshake succeeds.
-- Register slash commands only after application ID and Bot token are configured securely.
-- Deploy only after reviewing the branch and verifying the full repository test/build suite.
+- Add `DISCORD_BOT_TOKEN` as a GitHub Actions repository secret, then run the manual registration workflow.
+- Test `/ping` in the Discord server after global command propagation.
