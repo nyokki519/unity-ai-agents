@@ -238,3 +238,9 @@ GitHub remote作成/push/公開、GitHub Actions実行、GitHub Issue/PR通信�
 ## 環境公開後の接続確認
 api.github.comの許可は反映され、gh api userでnyokki519を確認した。通信blockerは解消。新repoはAPIで404。承認に基づきgh repo createを試したが、GitHubから `Resource not accessible by integration (createRepository)` と拒否された。現在の連携にはrepo作成権限がない。repo/remote/pushはまだ作成していない。
 ユーザーがGitHub画面でpublicなnyokki519/unity-ai-agentsを空で作成した後、対象/公開状態/空の状態を確認し、既存認証でremote追加・pushを進める。GitHub作成権限を回避したり、他の秘密を抽出して認証を代用しない。公開承認の取り直しは不要。
+
+
+## Discord live command verification (2026-12-24 JST)
+- User tested /help in the live Unity Discord server and provided the complete ephemeral response. It lists /help, /intro, /guide, /rules, /ping, and /serverid, and includes the expected Unity cafe/hobby community welcome copy.
+- This confirms the deployed Worker is serving the post-PR #9 help handler in production. The prior uncertainty about whether the latest help handler reached the live Worker is resolved by this live response. This is a functional smoke check of /help; it does not independently verify every command handler or Cloudflare deployment metadata/version ID.
+- Native Discord Community Onboarding UI remains the only known user-side configuration task. Prepared values are in docs/UNITY-DISCORD-FIRST-VISIT-SETUP.md. Do not elevate bot permissions or enable Gateway/privileged intents for this.
