@@ -157,6 +157,34 @@ function renderSystemDiagnostics(){
   plan.append(item);
  }
  plan.append(el('small','優先順位は決定論的な目安です。P0は重大状態、P1は要確認かつ再発・未解決が多い場合、P2はその他の確認事項または再発履歴、P3は通常監視です。自動実行・設定変更・タスク作成は行いません。'));
+ const roadmap=Array.isArray(state.improvementRoadmap)?state.improvementRoadmap:[];
+ const roadmapPanel=card('改善ロードマップ');
+ roadmapPanel.append(el('p','診断の提案を必要なものだけ登録し、進捗と期限を管理します。登録・更新はこの管理画面内の明示操作のみです。'));
+ const tracked=new Set(roadmap.map(x=>x.sourceKey));
+ for(const recommendation of recommendations){
+  if(recommendation.key==='routine'||tracked.has(recommendation.key))continue;
+  const add=el('button','ロードマップに追加');
+  add.addEventListener('click',()=>perform(async()=>{await request('/api/roadmap',{key:recommendation.key});}));
+  roadmapPanel.append(add);
+ }
+ const statusLabels={planned:'未着手',in_progress:'進行中',completed:'完了',deferred:'保留'};
+ const priorityLabels={P0:'最優先',P1:'優先',P2:'確認推奨',P3:'通常'};
+ if(!roadmap.length)roadmapPanel.append(el('p','まだ登録された改善項目はありません。上の提案から必要な項目を追加できます。'));
+ for(const entry of roadmap){
+  const item=el('section',undefined,'incident-entry');
+  item.append(el('h3',(priorityLabels[entry.priority]||entry.priority)+' · '+entry.title),el('p',entry.nextStep),el('p,'+'現在の状態: '+(statusLabels[entry.status]||entry.status)));
+  const form=el('form',undefined,'incident-response-form'),statusSelect=el('select'),dateInput=el('input');
+  for(const [value,label] of Object.entries(statusLabels)){const option=el('option',label);option.value=value;statusSelect.append(option);}
+  statusSelect.value=entry.status;dateInput.type='date';dateInput.value=entry.dueDate||'';
+  const statusLabel=el('label','進捗');statusLabel.append(statusSelect);
+  const dueLabel=el('label','期限（任意）');dueLabel.append(dateInput);
+  const save=el('button','進捗・期限を保存');save.type='submit';form.append(statusLabel,dueLabel,save);
+  form.addEventListener('submit',e=>{e.preventDefault();perform(async()=>{await request('/api/roadmap/'+entry.id,{status:statusSelect.value,dueDate:dateInput.value||null});});});
+  item.append(form);
+  if(entry.completedAt)item.append(el('small','完了日時: '+date(entry.completedAt)));
+  roadmapPanel.append(item);
+ }
+ roadmapPanel.append(el('small','最大100件。項目は自動削除されません。自由記述は保存せず、進捗と日付のみ記録します。既存タスク・Analytics・Discordには書き込みません。'));
  const history=card('インシデント履歴');
  const incidents=Array.isArray(state.incidentHistory)?state.incidentHistory:[];
  const active=incidents.filter(x=>!x.resolvedAt),recent=[...incidents].sort((a,b)=>Date.parse(b.lastSeenAt)-Date.parse(a.lastSeenAt)).slice(0,20);
