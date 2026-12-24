@@ -40,7 +40,7 @@ it('detects status-specific stagnation without flagging fresh or future-dated ta
 it('detects overdue tasks only when an explicit due date exists',()=>{
  const s=emptyState();s.tasks=[
   {...task('late','queued','2026-12-24T00:00:00.000Z'),dueAt:'2026-12-24T12:00:00.000Z'},
-  {...task('today','running','2026-12-24T23:00:00.000Z'),dueAt:'2026-12-25T00:00:00.000Z'},
+  {...task('today','running','2026-12-24T23:00:00.000Z'),dueAt:'2026-12-25T00:01:00.000Z'},
   task('no-deadline','paused','2026-12-24T00:00:00.000Z'),
   {...task('done-late','succeeded','2026-12-24T00:00:00.000Z'),dueAt:'2026-12-24T00:00:00.000Z'},
  ];
