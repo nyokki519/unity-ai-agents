@@ -10,7 +10,7 @@ interface Env extends CloudEnv {
 export class UnityConsole {
  private console:CloudConsole;
  constructor(private ctx:Context,env:CloudEnv){this.console=new CloudConsole(ctx.storage,env);}
- fetch(request:Request){if(new URL(request.url).pathname==='/_internal/daily')return this.console.fetch(request);return this.ctx.blockConcurrencyWhile(()=>this.console.fetch(request));}
+ fetch(request:Request){if(['/_internal/daily','/_internal/weekly-report'].includes(new URL(request.url).pathname))return this.console.fetch(request);return this.ctx.blockConcurrencyWhile(()=>this.console.fetch(request));}
 }
 export default {
  async scheduled(event:{cron?:string},env:Env):Promise<void>{
