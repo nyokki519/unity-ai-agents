@@ -1,6 +1,6 @@
 'use strict';
 let csrf='',state=null,tab='ダッシュボード',busy=false,dashboardDetailsOpen=false,monthlyDetailsOpen=false,selectedReportMonth='';
-const tabs=['ダッシュボード','エージェント','タスク','実行履歴','承認待ち','連携状況','監査ログ','設定'];
+const tabs=['ダッシュボード','エージェント','タスク','効果測定','実行履歴','承認待ち','連携状況','監査ログ','設定'];
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const labels={queued:'実行待ち',running:'実行中',awaiting_inference:'ChatGPT / Codex引継ぎ待ち',awaiting_approval:'重要操作・承認待ち',blocked:'未対応 / 保留',paused:'中断',succeeded:'完了',failed:'失敗',held:'判断待ち',interrupted:'中断',approved:'承認記録済み',consumed:'トークン使用済み'};
