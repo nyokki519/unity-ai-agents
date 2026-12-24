@@ -1,3 +1,10 @@
+## Unity Discord AI concierge (2026-12-24 JST・検証中)
+- Added opt-in /ask question handler using the existing Workers AI binding and fixed Free model. It defers the interaction and edits the ephemeral response after inference.
+- Added a durable, server-wide two-questions-per-UTC-day quota and interaction-ID replay protection in the existing Durable Object storage. No question or answer text is persisted.
+- Only the configured Unity guild/application is accepted; 1000-character input cap; 256-token output cap; approved community guidance only; no event facts are invented; no actions, DMs, role changes, or moderation.
+- Added command registration and tests. No new paid provider, binding, Durable Object migration, or Unity MIX/Analytics/Supabase changes.
+- Pending: CI and review. After merge, command registration should update automatically. Worker deployment remains blocked until repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are configured. Do not report /ask live before deploy and Discord smoke check.
+
 ## Unity Discord helper commands and deployment automation (2026-12-24 JST)
 - PR #18 merged as `aad2d03909a9142e241ee92f4d3887b562981db4`.
 - Verification run 51585751690 succeeded: 114 tests across 21 files, typecheck, build, Cloudflare dry-run, and Worker smoke test.
