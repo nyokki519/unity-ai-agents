@@ -81,7 +81,7 @@ describe('cloud console security and persistence',()=>{
   expect(await (await claim('123456789012345679','123456789012345680')).json()).toEqual({allowed:true});
   expect(await (await claim('123456789012345681','123456789012345680')).json()).toEqual({allowed:false});
   expect(await (await claim('123456789012345682','123456789012345683')).json()).toEqual({allowed:true});
-  for(let i=0;i<17;i++)expect(await (await claim(String(123456789012345684n+BigInt(i)),'123456789012345685')).json()).toEqual({allowed:true});
+  for(let i=0;i<17;i++)expect(await (await claim(String(123456789012345684n+BigInt(i)),String(123456789012345710n+BigInt(i))).json()).toEqual({allowed:true});
   expect(await (await claim('123456789012345701','123456789012345686')).json()).toEqual({allowed:false});
   const budget=storage.data.get('discord-ai-budget') as {day:string;count:number;ids:string[];users:Record<string,number>};
   expect(budget.count).toBe(20);expect(budget.ids).toHaveLength(20);
