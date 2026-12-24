@@ -2,10 +2,6 @@ name: Unity Discord server setup
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/unity-discord-server-setup.yml'
     inputs:
       guild_id:
         description: "Unity Discord server ID"
@@ -35,8 +31,8 @@ jobs:
       - name: Audit or provision Unity Discord server
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
-          GUILD_ID: ${{ inputs.guild_id || '1585593468904931341' }}
-          MODE: ${{ inputs.mode || 'audit' }}
+          GUILD_ID: ${{ inputs.guild_id }}
+          MODE: ${{ inputs.mode }}
           CONFIRMATION: ${{ inputs.confirmation }}
         run: |
           node --input-type=module <<'NODE'
