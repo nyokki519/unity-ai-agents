@@ -1,3 +1,9 @@
+## Weekly Discord report production rollout (2026-12-24 JST)
+- PR #25 merged (`b8766f9`): weekly report implementation and tests. Final verification on the implementation branch passed: 123 tests across 22 files, typecheck, build, Wrangler dry-run, and Worker/SQLite smoke.
+- First production deployment uploaded both `UNITY_ANALYTICS_READ_TOKEN` and `DISCORD_BOT_TOKEN` successfully and deployed Worker code, but Cloudflare rejected weekday `0`. PR #26 corrected the expression to `30 23 * * SUN` and updated the exact scheduled-event dispatch match.
+- PR #26 merged (`bb4a65f`). Production deployment run 51609084680 succeeded. Wrangler confirmed both schedules are installed: `40 22 * * *` (daily 07:40 JST) and `30 23 * * SUN` (Monday 08:30 JST). `/api/health` and `/api/discord/health` both returned ready.
+- Weekly delivery is scheduled to start Monday 2026-12-28 08:30 JST. The first live Discord post has not yet occurred/been verified. Runtime delivery fails closed unless exactly one `モデレーション記録` text channel exists in the fixed Unity guild and its @everyone role is denied VIEW_CHANNEL.
+
 ## Weekly staff report implementation (2026-12-24 JST・CI待ち)
 - Added a Monday 08:30 JST cron (Sunday 23:30 UTC) alongside the existing daily 07:40 JST Analytics job.
 - Weekly report reads only the latest successful, complete daily aggregate snapshot for the previous Monday–Sunday week from the existing 90-day OperationsHistory. It compares with the prior week's latest complete snapshot only when metric scope hashes match; no event names, IDs, member data, or free text are included.
