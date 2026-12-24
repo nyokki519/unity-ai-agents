@@ -144,7 +144,7 @@ export class CloudConsole {
     return json(await addRoadmapRecommendation(this.storage,recommendation),201);
    }
    const roadmapMatch=path.match(/^\/api\/roadmap\/([0-9a-f-]{36})$/);
-   if(roadmapMatch&&req.method==='PATCH')return json(await updateRoadmapItem(this.storage,z.uuid().parse(roadmapMatch[1]),await readBody(req)));
+   if(roadmapMatch&&req.method==='POST')return json(await updateRoadmapItem(this.storage,z.uuid().parse(roadmapMatch[1]),await readBody(req)));
    const incidentResponseMatch=path.match(/^\/api\/incidents\/([0-9a-f-]{36})\/responses$/);
    if(incidentResponseMatch){const id=z.uuid().parse(incidentResponseMatch[1]);const input=await readBody(req);return json(await recordIncidentResponse(this.storage,id,input));}
    if(path==='/api/experiments'){
