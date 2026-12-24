@@ -1,4 +1,5 @@
 ## Incident response outcome tracking (2026-12-25 JST・CI/deploy pending)
+- A TypeScript check caught a missing initialization on newly created incidents; new records now initialize an empty response-event list, preserving the legacy-record default as well.
 - Extends the separate `system-incidents-v1` records with up to 10 structured response events per incident. Each event records timestamp, action category, and outcome category only.
 - Supported action categories: checked logs, checked connection, changed setting, restarted service, contacted provider, other. Supported outcomes: resolved, improved, unchanged, recurred, false positive, monitoring.
 - Authenticated, CSRF-protected dashboard API records the selected event; the dashboard displays the response timeline. No free-text notes are accepted or persisted.
