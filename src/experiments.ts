@@ -48,6 +48,11 @@ export function effectSummary(experiment:ExperimentData){
  return {baseline:experiment.baseline.value,latest:latest.value,delta,percentChange,improved,unchanged,interpretation:unchanged?'基準値から変化なし':improved?'設定した方向に変化':'設定した方向と逆に変化',sampleCount:experiment.followups.length};
 }
 export async function readExperiments(storage:StoragePort){return storage.transaction(async s=>parseExperiments(await s.get('experiments-v1')));}
+async function saveExperiments(storage:StoragePort,items:ExperimentData[]){
+ const bytes=new TextEncoder().encode(JSON.stringify(items)).byteLength;
+ if(bytes>96_000)throw new Error('experiment_capacity_exceeded');
+ await storage.put('experiments-v1',items);
+}
 export async function createExperiment(storage:StoragePort,input:unknown,now=new Date()){
  const data=CreateExperiment.parse(input);
  return storage.transaction(async s=>{
@@ -57,14 +62,14 @@ export async function createExperiment(storage:StoragePort,input:unknown,now=new
   if(items.length>=100)throw new Error('experiment_capacity_exceeded');
   const at=now.toISOString();
   const item:ExperimentData={id:randomUUID(),idempotencyKey:data.idempotencyKey,taskId:data.taskId,title:data.title,hypothesis:data.hypothesis,metric:data.metric,unit:data.unit,direction:data.direction,baseline:{value:data.baselineValue,source:data.baselineSource,recordedAt:at},status:'planned',implementedAt:null,followups:[],createdAt:at};
-  items.push(item);await s.put('experiments-v1',items);return item;
+  items.push(item);await saveExperiments(s,items);return item;
  });
 }
 export async function markExperimentImplemented(storage:StoragePort,id:string,now=new Date()){
  return storage.transaction(async s=>{
   const items=parseExperiments(await s.get('experiments-v1')),item=items.find(x=>x.id===id);
   if(!item||item.status!=='planned')throw new Error('experiment_not_planned');
-  item.status='implemented';item.implementedAt=now.toISOString();await s.put('experiments-v1',items);return item;
+  item.status='implemented';item.implementedAt=now.toISOString();await saveExperiments(s,items);return item;
  });
 }
 export async function addExperimentFollowup(storage:StoragePort,id:string,input:unknown,now=new Date()){
@@ -73,6 +78,6 @@ export async function addExperimentFollowup(storage:StoragePort,id:string,input:
   const items=parseExperiments(await s.get('experiments-v1')),item=items.find(x=>x.id===id);
   if(!item||!['implemented','evaluated'].includes(item.status))throw new Error('experiment_not_implemented');
   if(item.followups.length>=20)throw new Error('experiment_reading_capacity');
-  item.followups.push({value:data.value,source:data.source,recordedAt:now.toISOString()});item.status='evaluated';await s.put('experiments-v1',items);return item;
+  item.followups.push({value:data.value,source:data.source,recordedAt:now.toISOString()});item.status='evaluated';await saveExperiments(s,items);return item;
  });
 }
