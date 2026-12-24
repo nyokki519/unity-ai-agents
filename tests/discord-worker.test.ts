@@ -45,4 +45,13 @@ describe('Discord Worker route integration',()=>{
   expect(await response.text()).toBe('existing route');
   expect(forward).toHaveBeenCalledTimes(1);
  });
+ it('reports Discord readiness only when the public key, AI binding, Free fence and cloud credentials are configured',async()=>{
+  const readyEnv={DISCORD_PUBLIC_KEY:'a'.repeat(64),UNITY_FREE_CLOUD_CONFIRMED:'true',UNITY_ADMIN_TOKEN:'x'.repeat(32),UNITY_PUBLIC_ORIGIN:'https://unity.example',AI:{run:vi.fn()},CONSOLE:{idFromName:vi.fn(),get:vi.fn()},ASSETS:{fetch:vi.fn()}} as never;
+  const ready=await worker.fetch(new Request('https://unity.example/api/discord/health'),readyEnv);
+  expect(ready.status).toBe(200);
+  expect(await ready.json()).toEqual({status:'discord_ready'});
+  const missing=await worker.fetch(new Request('https://unity.example/api/discord/health'),{...readyEnv,DISCORD_PUBLIC_KEY:undefined} as never);
+  expect(missing.status).toBe(503);
+  expect(await missing.json()).toEqual({status:'discord_not_ready'});
+ });
 });
