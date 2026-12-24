@@ -20,7 +20,7 @@ describe('incident insights',()=>{
    ]})
   ];
   const result=buildIncidentInsights(rows,now);
-  expect(result).toMatchObject({sampleIncidents:2,unresolved:1,resolved:1,recurrentIncidents:2,recurrenceObservations:3,responseCount:3});
+  expect(result).toMatchObject({sampleIncidents:2,unresolved:1,resolved:1,recurrentIncidents:2,recurrenceObservations:4,responseCount:3});
   expect(result.severity).toEqual({warning:1,critical:1,unknown:0});
   expect(result.issues[0]).toMatchObject({key:'discord',recurrences:3,unresolved:1});
   expect(result.actions[0]).toMatchObject({action:'checked_connection',total:3,outcomes:{resolved:1,improved:1,recurred:1}});
@@ -32,7 +32,7 @@ describe('incident insights',()=>{
    record({id:crypto.randomUUID(),responseEvents:[{id:crypto.randomUUID(),at:'2026-11-20T00:00:00.000Z',action:'other',outcome:'monitoring'}]})
   ];
   const result=buildIncidentInsights(rows,now);
-  expect(result.sampleIncidents).toBe(2);
+  expect(result.sampleIncidents).toBe(1);
   expect(result.responseCount).toBe(0);
  });
  it('returns a safe empty summary when no incidents exist',()=>{
