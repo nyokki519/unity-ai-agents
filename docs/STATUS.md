@@ -271,3 +271,10 @@ api.github.comの許可は反映され、gh api userでnyokki519を確認した�
 - PR #15 added a read-only GET of the native guild onboarding configuration and explicit MANAGE_GUILD permission reporting to the existing audit workflow. PR merged as 3c596f8817688addb720d4d66bf08697cca45df2; audit run 51581707324 completed successfully.
 - Live audit result: native onboarding is currently disabled (`enabled=false`), with no default channel IDs and no prompts configured. The configuration was readable via GET. The bot has MANAGE_ROLES but not MANAGE_GUILD; it cannot safely write onboarding configuration through the Discord API. No permission escalation or write request was attempted.
 - The only remaining server setup task is to configure Discord native Community Onboarding as the server owner/admin in Discord desktop settings. Prepared configuration is in docs/UNITY-DISCORD-FIRST-VISIT-SETUP.md. Keep bot permissions least-privilege.
+
+
+## Discord AI concierge implementation notes (2026-12-24 JST)
+- The /ask command is an explicit, ephemeral AI concierge; no channel/DM monitoring. It is limited to the Unity guild/application and 2 questions/day via the existing Durable Object's atomic storage. The question and answer are not persisted or logged.
+- The initial response is deferred, and the result is delivered via the interaction webhook. Discord's HTTP interaction model requires a fast initial acknowledgement; the current implementation uses a deferred response for inference.
+- Model is the existing fixed Workers AI Free model, 256 output tokens. Daily Analytics AI remains at 1 attempt/day; no paid fallback. Account-wide remaining Neurons are unknown.
+- Slash command registration is triggered only after successful Worker deployment; the Cloudflare secrets are currently missing, so neither the new command handler nor /ask should be treated as live.
