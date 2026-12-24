@@ -36,6 +36,7 @@ jobs:
           CONFIRMATION: ${{ inputs.confirmation }}
         run: |
           node --input-type=module <<'NODE'
+          async function main() {
           const token = process.env.DISCORD_BOT_TOKEN;
           const guildId = process.env.GUILD_ID;
           const mode = process.env.MODE;
@@ -127,4 +128,6 @@ jobs:
             }
           }
           console.log('PROVISION_COMPLETE=' + JSON.stringify({ created_roles: createdRoles.map(r=>r.name), created_categories_and_channels: createdChannels, note: 'Existing channels and roles were not deleted, renamed, or moved. New role permissions are zero; assign staff roles manually after review.' }, null, 2));
+          }
+          await main();
           NODE
