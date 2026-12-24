@@ -140,7 +140,8 @@ describe('Discord HTTP interactions',()=>{
   const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'channels'}}),f.publicKey,f.now);
   expect(response.status).toBe(200);const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});expect(payload.data.content).toContain('#カフェ・グルメ');
-  expect(payload.data.content).toContain('#イベント情報');expect(payload.data.content).toContain('#Rules');
+  expect(payload.data.content).toContain('#イベント情報');expect(payload.data.content).toContain('#ルール・ガイド');
+  expect(payload.data.content).toContain('#参加者交流');
  });
  it('answers the contact command with a safe support route',async()=>{
   const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'contact'}}),f.publicKey,f.now);
