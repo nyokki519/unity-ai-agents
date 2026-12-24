@@ -29,6 +29,7 @@ function buildContent(week:Week,current:ReturnType<typeof project>,previous:Retu
 }
 export async function runWeeklyReport(store:StateStore,storage:StoragePort,ai:AIPort|undefined,botToken:string,now=new Date()){
  const week=completedWeek(now),key=REPORT_PREFIX+week.start;
+ if((await store.read()).stopped)return {status:'stopped',week};
  const claim=await storage.transaction(async s=>{const old=await s.get<Stored>(key);if(old?.status==='posted')return {mode:'done' as const,record:old};if(old?.status==='running'&&Date.now()-Date.parse(old.startedAt)<15*60000)return {mode:'busy' as const,record:old};if(old?.status==='prepared')return {mode:'send' as const,record:old};const record:Stored={week,status:'running',startedAt:now.toISOString(),aiStatus:'not_run',updatedAt:now.toISOString()};await s.put(key,record);return {mode:'build' as const,record};});
  if(claim.mode!=='build'&&claim.mode!=='send')return {status:claim.mode==='done'?'already_posted':'in_progress',week};
  let record=claim.record;
