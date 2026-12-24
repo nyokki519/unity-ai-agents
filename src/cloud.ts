@@ -62,7 +62,7 @@ export class CloudConsole {
   if(path==='/_internal/discord-ai-claim'){
    if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
    try{
-    const input=z.object({interactionId:z.string().regex(/^\\d{17,20}$/)}).strict().parse(await readBody(req));
+    const input=z.object({interactionId:z.string().regex(/^\d{17,20}$/)}).strict().parse(await readBody(req));
     const day=new Date().toISOString().slice(0,10);
     const allowed=await this.storage.transaction(async storage=>{
      const current=await storage.get<{day:string;count:number;ids:string[]}>('discord-ai-budget');
