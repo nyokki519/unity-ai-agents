@@ -32,7 +32,8 @@ export async function recordSystemIncidents(storage:IncidentStorage,items:Diagno
    }
    if(activeIndex<0){
     if(rows.length>=MAX){capacity=true;continue;}
-    rows.push({id:randomUUID(),key:diagnostic.key,status:diagnostic.status,firstSeenAt:now.toISOString(),lastSeenAt:now.toISOString(),occurrenceCount:1,resolvedAt:null,transitions:[{at:now.toISOString(),status:diagnostic.status}]});
+    const status=diagnostic.status as IncidentRecord['status'];
+    rows.push({id:randomUUID(),key:diagnostic.key,status,firstSeenAt:now.toISOString(),lastSeenAt:now.toISOString(),occurrenceCount:1,resolvedAt:null,transitions:[{at:now.toISOString(),status}]});
     changed=true;continue;
    }
    const active=rows[activeIndex]!;
