@@ -42,6 +42,7 @@ jobs:
             { name: 'faq', description: 'Read frequently asked questions', type: 1 },
             { name: 'channels', description: 'Learn what each Unity channel is for', type: 1 },
             { name: 'contact', description: 'Find the right place to ask for help', type: 1 },
+            { name: 'agent-status', description: 'Show Unity AI agent status (server managers only)', type: 1 },
             { name: 'ask', description: 'Ask Unity AI for community guidance (no personal data)', type: 1, options: [{ type: 3, name: 'question', description: 'Ask about Unity and its community (max 1000 characters)', required: true, max_length: 1000 }] },
           ];
           const managedNames = new Set(managed.map(command => command.name));
@@ -50,5 +51,5 @@ jobs:
           if (!updateResponse.ok) throw new Error(`Discord command registration failed (HTTP ${updateResponse.status}).`);
           const registered = await updateResponse.json();
           if (!Array.isArray(registered) || managed.some(command => !registered.some(item => item.name === command.name))) throw new Error('Discord did not confirm all Unity commands.');
-          process.stdout.write('Registered 11 Unity commands. Existing unrelated global commands were preserved.\n');
+          process.stdout.write('Registered 12 Unity commands. Existing unrelated global commands were preserved.\n');
           NODE
