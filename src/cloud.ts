@@ -11,6 +11,7 @@ import {Engine} from './engine.js';
 import {GitHubReader,syncGitHub} from './github.js';
 import {view} from './view.js';
 import {runWeeklyReport} from './weekly-report.js';
+import {readExperiments,createExperiment,markExperimentImplemented,addExperimentFollowup,effectSummary} from './experiments.js';
 
 export interface StoragePort {
  get<T>(key:string):Promise<T|undefined>;
@@ -113,9 +114,20 @@ export class CloudConsole {
     return json({ok:true},200,{'Set-Cookie':'unity_session=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'});
    }
    if(path==='/api/state'&&req.method==='GET'){
-    const data=view(await this.store.read()),last=await this.storage.get(DAILY_KEY),daily=last?DailyRecord.parse(last):null;return json({...data,freeAIConfigured:!!this.env.AI,automation:{schedule:'毎日07:40（日本時間）',lastRun:daily,health:automationHealth(data,daily,!!this.env.AI)},usage:{...data.usage,mode:'cloud_rules_only',cloudUsage:null}});
+    const data=view(await this.store.read()),last=await this.storage.get(DAILY_KEY),daily=last?DailyRecord.parse(last):null,experiments=await readExperiments(this.storage);return json({...data,experiments:experiments.map(item=>({...item,effect:effectSummary(item)})),freeAIConfigured:!!this.env.AI,automation:{schedule:'毎日07:40（日本時間）',lastRun:daily,health:automationHealth(data,daily,!!this.env.AI)},usage:{...data.usage,mode:'cloud_rules_only',cloudUsage:null}});
    }
    if(req.method!=='POST')return json({error:'not_found'},404);
+   if(path==='/api/experiments'){
+    const input=z.object({idempotencyKey:z.string().min(8).max(128),taskId:z.string().uuid(),title:z.string().min(1).max(120),hypothesis:z.string().min(1).max(1000),metric:z.string().min(1).max(80),unit:z.string().min(1).max(24),direction:z.enum(['increase','decrease']),baselineValue:z.number().finite(),baselineSource:z.string().min(1).max(500)}).strict().parse(await readBody(req));
+    const state=await this.store.read();if(!state.tasks.some(t=>t.id===input.taskId))return json({error:'experiment_task_missing'},400);
+    return json(await createExperiment(this.storage,input));
+   }
+   const experimentMatch=path.match(/^\/api\/experiments\/([0-9a-f-]{36})\/(implemented|follow-up)$/);
+   if(experimentMatch){
+    const id=z.uuid().parse(experimentMatch[1]);
+    if(experimentMatch[2]==='implemented')return json(await markExperimentImplemented(this.storage,id));
+    return json(await addExperimentFollowup(this.storage,id,await readBody(req)));
+   }
    if(path==='/api/tasks')return json(await this.engine.createAndAdvance(await readBody(req)),201);
    if(path==='/api/run')return json(await this.engine.runNext());
    if(path==='/api/stop'){const input=z.object({stopped:z.boolean()}).strict().parse(await readBody(req));if(access.limited&&!input.stopped)return json({error:'rate_limited'},429);return json(await this.engine.stop(input.stopped));}
@@ -133,7 +145,7 @@ export class CloudConsole {
    }}
    return json({error:'not_found'},404);
   }catch(e){
-   const safe=new Set(['request_invalid','secret_detected','repository_not_allowed','idempotency_conflict','dependency_missing','task_capacity_exceeded','request_capacity_exceeded','audit_capacity_exceeded','history_capacity_exceeded','handoff_not_expected','task_not_pauseable','task_not_resumable','approval_target_changed','approval_invalid','state_capacity_exceeded','session_capacity']);
+   const safe=new Set(['request_invalid','secret_detected','repository_not_allowed','idempotency_conflict','dependency_missing','task_capacity_exceeded','request_capacity_exceeded','audit_capacity_exceeded','history_capacity_exceeded','handoff_not_expected','task_not_pauseable','task_not_resumable','approval_target_changed','approval_invalid','state_capacity_exceeded','session_capacity','experiment_idempotency_conflict','experiment_capacity_exceeded','experiment_not_planned','experiment_not_implemented','experiment_reading_capacity']);
    const code=e instanceof Error?e.message:'';return json({error:e instanceof z.ZodError?'request_invalid':safe.has(code)?code:'operation_failed'},e instanceof z.ZodError||safe.has(code)?400:503);
   }
  }
