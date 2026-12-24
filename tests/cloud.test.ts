@@ -70,4 +70,18 @@ describe('cloud console security and persistence',()=>{
   await store.transaction(s=>{s.stopped=true;});expect((await new CloudStore(storage).read()).stopped).toBe(true);
   expect([...storage.data.values()].every(v=>typeof v!=='string'||Buffer.byteLength(v)<=32000)).toBe(true);
  });
+ it('enforces the durable Discord AI daily quota and replay protection',async()=>{
+  const storage=new MemoryStorage(),app=new CloudConsole(storage,env);
+  const claim=async(interactionId:string,authorization='Bearer '+token)=>app.fetch(new Request(origin+'/_internal/discord-ai-claim',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Authorization:authorization},body:JSON.stringify({interactionId})}));
+  expect((await claim('123456789012345678','Bearer wrong')).status).toBe(401);
+  expect((await claim('bad-id')).status).toBe(400);
+  expect(await (await claim('123456789012345678')).json()).toEqual({allowed:true});
+  expect(await (await claim('123456789012345678')).json()).toEqual({allowed:false});
+  expect(await (await claim('123456789012345679')).json()).toEqual({allowed:true});
+  expect(await (await claim('123456789012345680')).json()).toEqual({allowed:false});
+  const budget=storage.data.get('discord-ai-budget') as {day:string;count:number;ids:string[]};
+  expect(budget.count).toBe(2);expect(budget.ids).toHaveLength(2);
+  expect(Object.keys(budget).sort()).toEqual(['count','day','ids']);
+ });
+
 });
