@@ -27,7 +27,7 @@ export async function recordSystemIncidents(storage:IncidentStorage,items:Diagno
   for(const diagnostic of items){
    const activeIndex=rows.findIndex(x=>x.key===diagnostic.key&&x.resolvedAt===null);
    if(diagnostic.status==='healthy'){
-    if(activeIndex>=0){const active=rows[activeIndex]!;active.resolvedAt=now.toISOString();active.lastSeenAt=now.toISOString();active.transitions=[...active.transitions,{at:now.toISOString(),status:'healthy'}].slice(-20);changed=true;}
+    if(activeIndex>=0){const active=rows[activeIndex]!;active.resolvedAt=now.toISOString();active.lastSeenAt=now.toISOString();active.transitions=[...active.transitions,{at:now.toISOString(),status:'healthy' as const}].slice(-20);changed=true;}
     continue;
    }
    if(activeIndex<0){
