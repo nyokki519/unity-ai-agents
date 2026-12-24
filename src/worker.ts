@@ -1,5 +1,6 @@
 import {CloudConsole,type CloudEnv,type StoragePort} from './cloud.js';
 import {handleDiscordInteraction} from './discord-interactions.js';
+import type {DiscordAgentStatus} from './discord-interactions.js';
 interface Context {storage:StoragePort;blockConcurrencyWhile<T>(fn:()=>Promise<T>):Promise<T>}
 interface Env extends CloudEnv {
  CONSOLE:{idFromName(name:string):unknown;get(id:unknown):{fetch(req:Request):Promise<Response>}};
@@ -28,6 +29,14 @@ export default {
   if(url.pathname==='/api/discord/interactions')return handleDiscordInteraction(request,env.DISCORD_PUBLIC_KEY,undefined,{
    ai:env.AI,
    freeConfirmed:env.UNITY_FREE_CLOUD_CONFIRMED==='true',
+   agentStatus:async()=>{
+    if(!env.UNITY_ADMIN_TOKEN||!env.UNITY_PUBLIC_ORIGIN||env.UNITY_FREE_CLOUD_CONFIRMED!=='true')throw new Error('status_not_configured');
+    const origin=env.UNITY_PUBLIC_ORIGIN;
+    const internal=new Request(origin+'/_internal/discord-agent-status',{method:'GET',headers:{Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN}});
+    const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(internal);
+    if(!response.ok)throw new Error('status_unavailable');
+    return await response.json() as DiscordAgentStatus;
+   },
    waitUntil:ctx?promise=>ctx.waitUntil(promise):undefined,
    claimAsk:async (interactionId,userId)=>{
     if(!env.UNITY_ADMIN_TOKEN||!env.UNITY_PUBLIC_ORIGIN||env.UNITY_FREE_CLOUD_CONFIRMED!=='true')return false;
