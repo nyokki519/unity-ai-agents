@@ -142,6 +142,19 @@ describe('cloud console security and persistence',()=>{
   expect(Object.keys(budget).sort()).toEqual(['count','day','ids','users']);
  });
 
+ it('creates at most three idempotent internal review tasks in plan mode without executing them',async()=>{
+  const storage=new MemoryStorage(),app=new CloudConsole(storage,env),headers=await login(app);
+  await app.fetch(req('/api/autonomy/mode',{mode:'plan'},headers));
+  const first=await app.fetch(req('/api/autonomy/cycle',{},headers));expect(first.status).toBe(200);
+  expect(await first.json()).toMatchObject({status:'succeeded',mode:'plan',candidates:1,createdTasks:1,existingTasks:0});
+  const state=await (await app.fetch(req('/api/state',undefined,headers))).json() as {tasks:{status:string;attempts:number;idempotencyKey:string}[];usage:{aiCalls:number;paidApiCalls:number;externalApiCalls:number}};
+  expect(state.tasks).toHaveLength(1);expect(state.tasks[0]).toMatchObject({status:'queued',attempts:0,idempotencyKey:expect.stringMatching(/^autonomy:v1:/)});
+  expect(state.usage).toMatchObject({aiCalls:0,paidApiCalls:0,externalApiCalls:0});
+  const second=await app.fetch(req('/api/autonomy/cycle',{},headers));
+  expect(await second.json()).toMatchObject({status:'succeeded',createdTasks:0,existingTasks:1});
+  const after=await (await app.fetch(req('/api/state',undefined,headers))).json() as {tasks:{status:string}[]};
+  expect(after.tasks).toHaveLength(1);expect(after.tasks[0]!.status).toBe('queued');
+ });
  it('exposes disabled-by-default autonomy controls behind authenticated CSRF protection',async()=>{
   const storage=new MemoryStorage(),app=new CloudConsole(storage,env),headers=await login(app);
   const initial=await (await app.fetch(req('/api/state',undefined,headers))).json() as {autonomy:{mode:string;cycle:{status:string}}};
