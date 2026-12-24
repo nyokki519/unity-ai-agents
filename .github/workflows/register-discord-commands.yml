@@ -35,6 +35,8 @@ jobs:
             { name: 'ping', description: 'Check whether Unity is connected', type: 1 },
             { name: 'intro', description: 'Show the Unity self-introduction template', type: 1 },
             { name: 'guide', description: 'Show the Unity Discord guide', type: 1 },
+            { name: 'help', description: 'Show Unity bot commands and help', type: 1 },
+            { name: 'rules', description: 'Show Unity community rules', type: 1 },
             { name: 'serverid', description: 'Show this Discord server ID privately', type: 1 },
           ];
           const managedNames = new Set(managed.map(command => command.name));
