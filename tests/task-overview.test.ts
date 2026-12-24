@@ -37,6 +37,18 @@ it('detects status-specific stagnation without flagging fresh or future-dated ta
  expect(result.stagnation.items[0]!.thresholdHours).toBe(24);
  expect(result.stagnation.items[1]!.thresholdHours).toBe(2);
 });
+it('detects overdue tasks only when an explicit due date exists',()=>{
+ const s=emptyState();s.tasks=[
+  {...task('late','queued','2026-12-24T00:00:00.000Z'),dueAt:'2026-12-24T12:00:00.000Z'},
+  {...task('today','running','2026-12-24T23:00:00.000Z'),dueAt:'2026-12-25T00:00:00.000Z'},
+  task('no-deadline','paused','2026-12-24T00:00:00.000Z'),
+  {...task('done-late','succeeded','2026-12-24T00:00:00.000Z'),dueAt:'2026-12-24T00:00:00.000Z'},
+ ];
+ const result=taskOverview(s,now);
+ expect(result.overdue.count).toBe(1);
+ expect(result.overdue.items[0]!.id).toBe('late');
+ expect(result.overdue.items[0]!.overdueHours).toBe(12);
+});
 it('does not mutate persisted tasks',()=>{
  const s=emptyState();s.tasks=[task('a','failed','2026-12-24T00:00:00.000Z')];const before=structuredClone(s.tasks);
  taskOverview(s,now);expect(s.tasks).toEqual(before);
