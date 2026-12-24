@@ -1,0 +1,130 @@
+name: Unity Discord server setup
+
+on:
+  workflow_dispatch:
+    inputs:
+      guild_id:
+        description: "Unity Discord server ID"
+        required: true
+        type: string
+      mode:
+        description: "Audit first; provision only after reviewing the audit"
+        required: true
+        type: choice
+        options:
+          - audit
+          - provision
+        default: audit
+      confirmation:
+        description: 'For provision only, enter exactly: PROVISION UNITY SERVER'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Audit or provision Unity Discord server
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          GUILD_ID: ${{ inputs.guild_id }}
+          MODE: ${{ inputs.mode }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          node --input-type=module <<'NODE'
+          const token = process.env.DISCORD_BOT_TOKEN;
+          const guildId = process.env.GUILD_ID;
+          const mode = process.env.MODE;
+          if (!token || token.length < 20) throw new Error('Missing DISCORD_BOT_TOKEN repository secret.');
+          if (!/^\\d{17,20}$/.test(guildId ?? '')) throw new Error('Guild ID must be a Discord snowflake.');
+          if (!['audit', 'provision'].includes(mode)) throw new Error('Invalid mode.');
+          if (mode === 'provision' && process.env.CONFIRMATION !== 'PROVISION UNITY SERVER') throw new Error('Provisioning requires the exact confirmation phrase.');
+          const base = 'https://discord.com/api/v10';
+          const headers = { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' };
+          async function api(path, options = {}) {
+            const response = await fetch(base + path, { ...options, headers: { ...headers, ...(options.headers ?? {}) } });
+            const body = await response.text();
+            let data; try { data = body ? JSON.parse(body) : null; } catch { data = body; }
+            if (!response.ok) throw new Error(`Discord API ${options.method ?? 'GET'} ${path} failed: HTTP ${response.status} ${JSON.stringify(data).slice(0, 500)}`);
+            return data;
+          }
+          const [bot, guild, channels, roles] = await Promise.all([
+            api('/users/@me'),
+            api(`/guilds/${guildId}?with_counts=true`),
+            api(`/guilds/${guildId}/channels`),
+            api(`/guilds/${guildId}/roles`)
+          ]);
+          if (guild.id !== guildId) throw new Error('Guild ID mismatch.');
+          const member = await api(`/guilds/${guildId}/members/${bot.id}`);
+          const roleMap = new Map(roles.map(role => [role.id, role]));
+          const everyone = roleMap.get(guildId);
+          let permissions = BigInt(everyone?.permissions ?? '0');
+          for (const roleId of member.roles ?? []) permissions |= BigInt(roleMap.get(roleId)?.permissions ?? '0');
+          if (guild.owner_id === bot.id) permissions = (1n << 53n) - 1n;
+          const has = bit => (permissions & (1n << BigInt(bit))) !== 0n;
+          const summary = {
+            server: guild.name,
+            member_count: guild.approximate_member_count ?? null,
+            bot: bot.username,
+            bot_permissions: {
+              manage_channels: has(4),
+              manage_roles: has(28),
+              view_channels: has(10),
+              send_messages: has(11)
+            },
+            categories: channels.filter(c => c.type === 4).map(c => c.name),
+            channels: channels.map(c => ({ name: c.name, type: c.type, parent: c.parent_id ? channels.find(p => p.id === c.parent_id)?.name ?? null : null })),
+            roles: roles.filter(r => r.name !== '@everyone').map(r => ({ name: r.name, managed: r.managed, position: r.position }))
+          };
+          console.log('UNITY_DISCORD_AUDIT=' + JSON.stringify(summary, null, 2));
+          if (mode === 'audit') {
+            console.log('AUDIT ONLY: no Discord settings were changed.');
+            if (!has(4) || !has(28) || !has(10)) console.log('PROVISION BLOCKED: bot needs Manage Channels, Manage Roles, and View Channels. Reinvite/update bot permissions before provisioning.');
+            return;
+          }
+          if (!has(4) || !has(28) || !has(10)) throw new Error('Provision blocked: bot lacks Manage Channels, Manage Roles, or View Channels.');
+          const existingRoleNames = new Set(roles.map(r => r.name));
+          const roleSpecs = ['運営', 'モデレーター', 'メンバー', 'カフェ', 'ボードゲーム', 'ダーツ', '読書', 'ラテアート', 'フットサル', 'イベント通知'];
+          const createdRoles = [];
+          for (const name of roleSpecs) {
+            if (existingRoleNames.has(name)) continue;
+            const role = await api(`/guilds/${guildId}/roles`, { method: 'POST', body: JSON.stringify({ name, permissions: '0', mentionable: false, hoist: ['運営','モデレーター'].includes(name) }) });
+            roles.push(role); roleMap.set(role.id, role); createdRoles.push(role);
+          }
+          const roleId = name => roles.find(r => r.name === name)?.id;
+          const currentChannels = await api(`/guilds/${guildId}/channels`);
+          const existingNames = new Set(currentChannels.map(c => c.name));
+          const everyoneOverwrite = { id: guildId, type: 0, allow: '1024', deny: '0' };
+          const staffOverwrites = [
+            { id: guildId, type: 0, allow: '0', deny: '1024' },
+            ...['運営','モデレーター'].map(name => ({ id: roleId(name), type: 0, allow: '1024', deny: '0' })).filter(x => x.id),
+            { id: bot.id, type: 1, allow: '1024', deny: '0' }
+          ];
+          const categorySpecs = [
+            { name: 'START HERE', channels: ['はじめに','ルール・ガイド','お知らせ','自己紹介','質問・お問い合わせ'] },
+            { name: 'COMMUNITY', channels: ['雑談','カフェ・グルメ','趣味・おすすめ','写真・思い出'] },
+            { name: 'ACTIVITIES', channels: ['イベント情報','参加者交流','ボードゲーム','ダーツ','読書会','ラテアート','フットサル'] },
+            { name: 'VOICE', channels: [{name:'交流ラウンジ',type:2},{name:'作業・ゆる雑談',type:2},{name:'イベント当日',type:2}] },
+            { name: 'STAFF', private: true, channels: ['運営連絡','モデレーション記録','イベント準備','bot・障害通知'] }
+          ];
+          const createdChannels = [];
+          for (const spec of categorySpecs) {
+            let category = currentChannels.find(c => c.type === 4 && c.name === spec.name);
+            if (!category) {
+              category = await api(`/guilds/${guildId}/channels`, { method: 'POST', body: JSON.stringify({ name: spec.name, type: 4, permission_overwrites: spec.private ? staffOverwrites : [everyoneOverwrite] }) });
+              currentChannels.push(category); createdChannels.push(category.name);
+            }
+            for (const entry of spec.channels) {
+              const name = typeof entry === 'string' ? entry : entry.name;
+              const type = typeof entry === 'string' ? 0 : entry.type;
+              if (existingNames.has(name)) continue;
+              const created = await api(`/guilds/${guildId}/channels`, { method: 'POST', body: JSON.stringify({ name, type, parent_id: category.id }) });
+              existingNames.add(name); createdChannels.push(created.name);
+            }
+          }
+          console.log('PROVISION_COMPLETE=' + JSON.stringify({ created_roles: createdRoles.map(r=>r.name), created_categories_and_channels: createdChannels, note: 'Existing channels and roles were not deleted, renamed, or moved. New role permissions are zero; assign staff roles manually after review.' }, null, 2));
+          NODE
