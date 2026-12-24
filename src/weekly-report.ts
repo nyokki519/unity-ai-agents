@@ -64,8 +64,9 @@ export async function runWeeklyReport(store:StateStore,storage:StoragePort,ai:AI
  const channels=await channelResponse.json() as Array<{id:string;name:string;type:number;guild_id?:string}>;
  const matches=channels.filter(c=>c.name===CHANNEL_NAME&&c.type===0&&(!c.guild_id||c.guild_id===GUILD_ID));
  if(matches.length!==1)throw new Error('discord_target_channel_not_unique');
+ const channel=matches[0];if(!channel||!record.content)throw new Error('weekly_content_missing');
  const nonce='unityweekly'+week.start.replaceAll('-','');
- const post=()=>fetch(`https://discord.com/api/v10/channels/${matches[0].id}/messages`,{method:'POST',headers:{Authorization:'Bot '+botToken,'Content-Type':'application/json'},body:JSON.stringify({content:record.content,nonce,enforce_nonce:true,allowed_mentions:{parse:[]}})});
+ const post=()=>fetch(`https://discord.com/api/v10/channels/${channel.id}/messages`,{method:'POST',headers:{Authorization:'Bot '+botToken,'Content-Type':'application/json'},body:JSON.stringify({content:record.content,nonce,enforce_nonce:true,allowed_mentions:{parse:[]}})});
  let sent=await post();if(!sent.ok&&[429,500,502,503,504].includes(sent.status)){await new Promise(r=>setTimeout(r,1500));sent=await post();}
  if(!sent.ok)throw new Error('discord_weekly_post_failed');
  const message=await sent.json() as {id?:string};
