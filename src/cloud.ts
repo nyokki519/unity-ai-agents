@@ -14,7 +14,7 @@ import {runWeeklyReport} from './weekly-report.js';
 import {assertNoCredentials} from './input-safety.js';
 import {readExperiments,createExperiment,markExperimentImplemented,addExperimentFollowup,effectSummary} from './experiments.js';
 import {systemDiagnostics} from './system-diagnostics.js';
-import {recordSystemIncidents} from './incidents.js';
+import {recordSystemIncidents,recordIncidentResponse} from './incidents.js';
 
 export interface StoragePort {
  get<T>(key:string):Promise<T|undefined>;
@@ -133,6 +133,8 @@ export class CloudConsole {
     const rawState=await this.store.read(),data=view(rawState),last=await this.storage.get(DAILY_KEY),daily=last?DailyRecord.parse(last):null,experiments=await readExperiments(this.storage),automation=automationHealth(rawState,daily,!!this.env.AI),discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===url.origin;const diagnostics=systemDiagnostics(rawState,daily,!!this.env.AI,discordReady),incidentHistory=await recordSystemIncidents(this.storage,diagnostics.items);return json({...data,experiments:experiments.map(item=>({...item,effect:effectSummary(item)})),freeAIConfigured:!!this.env.AI,automation:{schedule:'毎日07:40（日本時間）',lastRun:daily,health:automation},systemDiagnostics:diagnostics,incidentHistory:incidentHistory.items,incidentHistoryStatus:incidentHistory.recordingStatus,usage:{...data.usage,mode:'cloud_rules_only',cloudUsage:null}});
    }
    if(req.method!=='POST')return json({error:'not_found'},404);
+   const incidentResponseMatch=path.match(/^\/api\/incidents\/([0-9a-f-]{36})\/responses$/);
+   if(incidentResponseMatch){const id=z.uuid().parse(incidentResponseMatch[1]);const input=await readBody(req);return json(await recordIncidentResponse(this.storage,id,input));}
    if(path==='/api/experiments'){
     const input=z.object({idempotencyKey:z.string().min(8).max(128),taskId:z.string().uuid(),title:z.string().min(1).max(120),hypothesis:z.string().min(1).max(1000),metric:z.string().min(1).max(80),unit:z.string().min(1).max(24),direction:z.enum(['increase','decrease']),baselineValue:z.number().finite(),baselineSource:z.string().min(1).max(500)}).strict().parse(await readBody(req));
     assertNoCredentials(input);const state=await this.store.read();if(!state.tasks.some(t=>t.id===input.taskId))return json({error:'experiment_task_missing'},400);
@@ -161,7 +163,7 @@ export class CloudConsole {
    }}
    return json({error:'not_found'},404);
   }catch(e){
-   const safe=new Set(['request_invalid','secret_detected','repository_not_allowed','idempotency_conflict','dependency_missing','task_capacity_exceeded','request_capacity_exceeded','audit_capacity_exceeded','history_capacity_exceeded','handoff_not_expected','task_not_pauseable','task_not_resumable','approval_target_changed','approval_invalid','state_capacity_exceeded','session_capacity','experiment_idempotency_conflict','experiment_capacity_exceeded','experiment_not_planned','experiment_not_implemented','experiment_reading_capacity']);
+   const safe=new Set(['request_invalid','secret_detected','repository_not_allowed','idempotency_conflict','dependency_missing','task_capacity_exceeded','request_capacity_exceeded','audit_capacity_exceeded','history_capacity_exceeded','handoff_not_expected','task_not_pauseable','task_not_resumable','approval_target_changed','approval_invalid','state_capacity_exceeded','session_capacity','experiment_idempotency_conflict','experiment_capacity_exceeded','experiment_not_planned','experiment_not_implemented','experiment_reading_capacity','incident_not_found','incident_response_capacity']);
    const code=e instanceof Error?e.message:'';return json({error:e instanceof z.ZodError?'request_invalid':safe.has(code)?code:'operation_failed'},e instanceof z.ZodError||safe.has(code)?400:503);
   }
  }

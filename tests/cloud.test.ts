@@ -47,6 +47,17 @@ describe('cloud console security and persistence',()=>{
   const state=await (await restarted.fetch(req('/api/state',undefined,headers))).json() as {experiments:{status:string;effect:{delta:number;improved:boolean}}[]};
   expect(state.experiments[0]).toMatchObject({status:'evaluated',effect:{delta:2,improved:true}});
  });
+ it('requires authenticated CSRF protection to record structured incident responses',async()=>{
+  const app=new CloudConsole(new MemoryStorage(),env),headers=await login(app);
+  const state=await (await app.fetch(req('/api/state',undefined,headers))).json() as {incidentHistory:{id:string}[]};
+  expect(state.incidentHistory.length).toBeGreaterThan(0);
+  const id=state.incidentHistory[0]!.id,path='/api/incidents/'+id+'/responses',payload={action:'checked_connection',outcome:'improved'};
+  expect((await app.fetch(req(path,payload))).status).toBe(401);
+  expect((await app.fetch(req(path,payload,{cookie:headers.cookie}))).status).toBe(403);
+  const saved=await app.fetch(req(path,payload,headers));
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({id,responseEvents:[{action:'checked_connection',outcome:'improved'}]});
+ });
  it('exposes only an authenticated aggregate summary to the Discord status bridge',async()=>{
   const storage=new MemoryStorage(),app=new CloudConsole(storage,env);
   expect((await app.fetch(req('/_internal/discord-agent-status'))).status).toBe(401);

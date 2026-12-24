@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {recordSystemIncidents} from '../src/incidents.js';
+import {recordSystemIncidents,recordIncidentResponse} from '../src/incidents.js';
 import type {StoragePort} from '../src/cloud.js';
 import type {DiagnosticItem} from '../src/system-diagnostics.js';
 
@@ -35,6 +35,18 @@ describe('diagnostic incident history',()=>{
   const saved=JSON.stringify(storage.data.get('system-incidents-v1'));
   expect(saved).not.toContain('participant secret text');expect(saved).not.toContain('Bearer');
   expect(saved).toContain('"key":"discord"');
+ });
+ it('records only structured response categories and enforces a per-incident cap',async()=>{
+  const storage=new MemoryStorage(),created=await recordSystemIncidents(storage,[item('warning')],new Date('2026-12-25T00:00:00.000Z'));
+  const id=created.items[0]!.id;
+  const saved=await recordIncidentResponse(storage,id,{action:'checked_connection',outcome:'improved'},new Date('2026-12-25T01:00:00.000Z'));
+  expect(saved.responseEvents).toHaveLength(1);
+  expect(saved.responseEvents[0]).toMatchObject({action:'checked_connection',outcome:'improved'});
+  await expect(recordIncidentResponse(storage,id,{action:'other',outcome:'monitoring',note:'secret'})).rejects.toThrow();
+  for(let i=1;i<10;i++)await recordIncidentResponse(storage,id,{action:'other',outcome:'monitoring'},new Date(Date.UTC(2026,11,25,1,i)));
+  await expect(recordIncidentResponse(storage,id,{action:'other',outcome:'monitoring'})).rejects.toThrow('incident_response_capacity');
+  const raw=JSON.stringify(storage.data.get('system-incidents-v1'));
+  expect(raw).not.toContain('secret');expect(raw).not.toContain('note');
  });
  it('does not prune old incidents when the bounded history is full',async()=>{
   const storage=new MemoryStorage(),at=new Date('2026-12-25T00:00:00.000Z');
