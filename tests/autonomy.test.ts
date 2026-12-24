@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {changeAutonomyMode,claimAutonomyCycle,emptyAutonomy,finishAutonomyCycle,readAutonomy,AUTONOMY_KEY,type AutonomyStorage} from '../src/autonomy.js';
+import {changeAutonomyMode,claimAutonomyCycle,emptyAutonomy,failAutonomyCycle,finishAutonomyCycle,readAutonomy,AUTONOMY_KEY,type AutonomyStorage} from '../src/autonomy.js';
 class Memory implements AutonomyStorage{
  data=new Map<string,unknown>();
  async get<T>(key:string){return structuredClone(this.data.get(key)) as T|undefined;}
@@ -27,6 +27,12 @@ describe('autonomy control plane',()=>{
   expect(await finishAutonomyCycle(store,first.runId,0,2,new Date(now.getTime()+1002))).toBe(false);
   expect(await finishAutonomyCycle(store,second.runId,1,2,new Date(now.getTime()+1003))).toBe(false);
   expect(await readAutonomy(store)).toMatchObject({lease:null,cycle:{status:'skipped',reason:'stopped_during_cycle',candidates:0}});
+ });
+ it('records a failed cycle and releases its lease without exposing error text',async()=>{
+  const store=new Memory(),now=new Date('2026-12-25T00:00:00.000Z');await changeAutonomyMode(store,'plan',now);
+  const claim=await claimAutonomyCycle(store,0,now);if(claim.status!=='claimed')throw new Error('claim failed');
+  expect(await failAutonomyCycle(store,claim.runId,0,new Date(now.getTime()+10))).toBe(true);
+  expect(await readAutonomy(store)).toMatchObject({lease:null,cycle:{status:'failed',reason:'cycle_failed',candidates:0}});
  });
  it('records only bounded candidate counts and completes the current lease',async()=>{
   const store=new Memory(),now=new Date('2026-12-25T00:00:00.000Z');await changeAutonomyMode(store,'observe',now);
