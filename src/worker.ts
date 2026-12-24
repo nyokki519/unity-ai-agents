@@ -15,7 +15,7 @@ export class UnityConsole {
 export default {
  async scheduled(event:{cron?:string},env:Env):Promise<void>{
   if(env.UNITY_FREE_CLOUD_CONFIRMED!=='true'||(env.UNITY_ADMIN_TOKEN?.length??0)<32||!env.UNITY_PUBLIC_ORIGIN?.startsWith('https://'))return;
-  const weekly=event.cron==='30 23 * * 0',path=weekly?'/_internal/weekly-report':'/_internal/daily';
+  const weekly=event.cron==='30 23 * * SUN',path=weekly?'/_internal/weekly-report':'/_internal/daily';
   const req=new Request(env.UNITY_PUBLIC_ORIGIN+path,{method:'POST',headers:{Origin:env.UNITY_PUBLIC_ORIGIN,Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN}});
   const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(req);if(!response.ok)throw new Error(weekly?'weekly_report_failed':'daily_run_failed');
  },
