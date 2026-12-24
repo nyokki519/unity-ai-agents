@@ -30,6 +30,21 @@ describe('cloud console security and persistence',()=>{
   const restarted=new CloudConsole(storage,env);expect((await (await restarted.fetch(req('/api/state',undefined,headers))).json() as {stopped:boolean}).stopped).toBe(true);
   await restarted.fetch(req('/api/logout',{},headers));expect((await app.fetch(req('/api/state',undefined,headers))).status).toBe(401);
  });
+ it('stores and evaluates improvement experiments through authenticated APIs',async()=>{
+  const storage=new MemoryStorage(),app=new CloudConsole(storage,env),headers=await login(app);
+  const created=await app.fetch(req('/api/tasks',{instruction:'集客施策の確認タスク',idempotencyKey:'experiment-linked-task'},headers));
+  const task=(await created.json() as {task:{id:string}}).task;
+  const payload={idempotencyKey:'experiment-api-0001',taskId:task.id,title:'申込導線改善',hypothesis:'導線を整理すると申込率が上がる',metric:'申込率',unit:'%',direction:'increase',baselineValue:10,baselineSource:'改善前7日間のAnalytics'};
+  expect((await app.fetch(req('/api/experiments',payload))).status).toBe(401);
+  expect((await app.fetch(req('/api/experiments',payload,headers))).status).toBe(200);
+  const item=(await (await app.fetch(req('/api/state',undefined,headers))).json() as {experiments:{id:string;status:string}[]}).experiments[0]!;
+  expect(item.status).toBe('planned');
+  expect((await app.fetch(req('/api/experiments/'+item.id+'/implemented',{},headers))).status).toBe(200);
+  expect((await app.fetch(req('/api/experiments/'+item.id+'/follow-up',{value:12,source:'実施後7日間のAnalytics'},headers))).status).toBe(200);
+  const restarted=new CloudConsole(storage,env);
+  const state=await (await restarted.fetch(req('/api/state',undefined,headers))).json() as {experiments:{status:string;effect:{delta:number;improved:boolean}}[]};
+  expect(state.experiments[0]).toMatchObject({status:'evaluated',effect:{delta:2,improved:true}});
+ });
  it('keeps login throttling across restarts and rejects oversized bodies',async()=>{
   const storage=new MemoryStorage();for(let i=0;i<5;i++)expect((await new CloudConsole(storage,env).fetch(req('/api/login',{token:'wrong'}))).status).toBe(401);
   expect((await new CloudConsole(storage,env).fetch(req('/api/login',{token}))).status).toBe(429);
