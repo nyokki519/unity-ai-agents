@@ -4,7 +4,7 @@ class Memory implements AutonomyStorage{
  data=new Map<string,unknown>();
  async get<T>(key:string){return structuredClone(this.data.get(key)) as T|undefined;}
  async put(key:string,value:unknown){this.data.set(key,structuredClone(value));}
- async transaction<T>(fn:(storage:AutonomyStorage)=>Promise<T>){const copy=structuredClone(this.data);try{return await fn(this);}catch(e){this.data=copy;throw e;}}
+ async transaction<T>(fn:(storage:AutonomyStorage)=>Promise<T>):Promise<T>{const copy=structuredClone(this.data);try{return await fn(this);}catch(e){this.data=copy;throw e;}}
 }
 describe('autonomy control plane',()=>{
  it('defaults to disabled and rejects malformed persisted records',async()=>{
