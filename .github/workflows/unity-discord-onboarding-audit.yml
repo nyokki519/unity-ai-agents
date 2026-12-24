@@ -42,6 +42,12 @@ jobs:
           ]);
           if (guild.id !== guildId) throw new Error('Guild ID mismatch.');
           const member = await api(`/guilds/${guildId}/members/${bot.id}`);
+          const onboardingResponse = await fetch(base + `/guilds/${guildId}/onboarding`, { headers });
+          const onboardingText = await onboardingResponse.text();
+          let onboardingData; try { onboardingData = onboardingText ? JSON.parse(onboardingText) : null; } catch { onboardingData = null; }
+          const onboardingAudit = onboardingResponse.ok
+            ? { readable: true, enabled: onboardingData?.enabled ?? null, mode: onboardingData?.mode ?? null, default_channel_ids: onboardingData?.default_channel_ids ?? [], prompts: (onboardingData?.prompts ?? []).map(prompt => ({ title: prompt.title, type: prompt.type, required: prompt.required, options: (prompt.options ?? []).map(option => ({ title: option.title, channel_ids: option.channel_ids ?? [], role_ids: option.role_ids ?? [] })) })) }
+            : { readable: false, http_status: onboardingResponse.status, note: onboardingResponse.status === 403 ? 'Onboarding is disabled or bot lacks MANAGE_GUILD; no changes were attempted.' : 'Read-only onboarding lookup failed; no changes were attempted.' };
           const roleById = new Map(roles.map(role => [role.id, role]));
           const bit = n => 1n << BigInt(n);
           const has = (permissions, n) => (BigInt(permissions ?? '0') & bit(n)) !== 0n;
@@ -71,6 +77,7 @@ jobs:
             bot_permissions: {
               manage_channels: botRoles.some(r => has(r.permissions,4)),
               manage_roles: botRoles.some(r => has(r.permissions,28)),
+              manage_guild: botRoles.some(r => has(r.permissions,5)),
               view_channels: botRoles.some(r => has(r.permissions,10)),
               send_messages: botRoles.some(r => has(r.permissions,11)),
               manage_messages: botRoles.some(r => has(r.permissions,13))
@@ -85,7 +92,8 @@ jobs:
               explicit_overwrites: overwriteSummary(c.permission_overwrites)
             })),
             missing_channels: requiredChannels.filter(name => !channels.some(c => c.name === name)),
-            staff_category_present: Boolean(staff)
+            staff_category_present: Boolean(staff),
+            native_onboarding: onboardingAudit
           };
           console.log('UNITY_DISCORD_ONBOARDING_AUDIT=' + JSON.stringify(summary, null, 2));
           console.log('AUDIT ONLY: no Discord settings, roles, channels, or messages were changed.');
