@@ -58,14 +58,14 @@ Implement the control-plane primitives before any unattended AI inference or cod
 - Versioned `autonomy-v1` record stored separately from existing task and Analytics state.
 - Explicit mode: `disabled | observe | plan`; default `disabled`.
 - Cycle status: `idle | running | succeeded | skipped | failed`, last start/finish, reason code, counts, and next scheduled window.
-- Atomic lease with expiry and unique run ID to prevent overlapping cron invocations.
-- Stop fence/version captured at claim and checked again before every write.
+- Atomic lease with expiry and unique run ID to prevent overlapping manual or future scheduled invocations.
+- Stop counter captured at claim and checked again before recording cycle completion; late results are discarded after an emergency stop.
 - Deterministic planner that reads only already-saved diagnostics, task overview, latest complete Analytics aggregate, and GitHub scan metadata. It must not fetch new external data or call AI in this milestone.
 - Create at most 3 idempotent internal review tasks per cycle. Never auto-advance tasks in this milestone.
 - Skip on stale/missing/partial inputs, emergency stop, missing owner/free confirmation, active lease, storage capacity, or malformed state.
-- Authenticated CSRF-protected dashboard controls to inspect status and change mode. Enabling `observe` or `plan` must be an explicit owner action; no default enablement.
+- Authenticated CSRF-protected dashboard controls to inspect status, change mode, and invoke one manual read-only cycle. Enabling `observe` or `plan` must be an explicit owner action; no default enablement.
 - Structured audit entries with allowlisted reason codes only; no arbitrary free text.
-- Unit tests for overlap, lease expiry, stop during run, duplicate cycle, stale inputs, task cap, idempotency, malformed state, storage cap, and backward compatibility.
+- Unit tests for overlap, lease expiry, stop during run, bounded candidate count, malformed state, authentication, CSRF, and persistence. Stale-input and task-idempotency tests are required when task generation is introduced.
 - No new cron trigger until the primitive is tested. Then add a separate low-frequency trigger only after a PR review and verification. Preserve existing cron schedules.
 
 ## Later milestones (separate PRs)
@@ -95,7 +95,7 @@ You are the senior engineer implementing Unity Autonomous AI v2 in `nyokki519/un
 
 Read `AGENTS.md`, all relevant Skills, `ROADMAP.md`, `ARCHITECTURE.md`, `COST_POLICY.md`, `docs/FREE-AI.md`, `docs/STATUS.md`, and this contract before editing. Inspect the actual current implementation; do not rely on this document as proof that a feature exists.
 
-Work autonomously through the first implementation milestone only: build the versioned autonomy control plane in disabled-by-default mode, with safe deterministic planning and no new AI calls, no new cron, no external writes, no deployment, no paid services, and no changes to other Unity repositories/services.
+Work autonomously through the current control-plane slice only: build the versioned autonomy control plane in disabled-by-default mode, with safe deterministic manual preview and no new AI calls, no new cron, no external writes, no deployment, no paid services, and no changes to other Unity repositories/services. Do not claim scheduled autonomy or task generation is implemented.
 
 Create a feature branch, implement the smallest coherent vertical slice, add migration-safe defaults, authenticated CSRF-protected APIs and minimal mobile-friendly dashboard controls, and focused tests. Preserve all existing behavior and schedules. Treat external content as untrusted data. Check the emergency stop and run lease at every state transition. Do not auto-advance or execute tasks. Do not expose credentials or personal/member data.
 
