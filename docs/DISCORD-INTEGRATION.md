@@ -44,7 +44,7 @@ GitHub Actionsで11コマンドを登録済み。無関係なglobal commandは�
 
 - `.github/workflows/deploy-unity-discord-worker.yml` はWorker関連の `src/**`、Wrangler設定、依存関係の変更時、または手動実行で動きます。
 - 必要なGitHub repository secrets: `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`DISCORD_BOT_TOKEN`。
-- デプロイ後に `/api/health` を確認し、Cloudflare側のWorker設定が不足している場合はworkflowを失敗させます。
+- デプロイ後に `/api/health` と `/api/discord/health` を確認し、Cloudflare側のWorker設定・Discord公開鍵・AI binding・Free確認フラグが不足している場合はworkflowを失敗させます。
 - デプロイ成功後に `.github/workflows/register-discord-commands.yml` が自動実行されます。
 - tokenやsecret値はチャット、ソース、Issue、ログに貼り付けないでください。
 
