@@ -1,4 +1,4 @@
-name: Register Discord slash commands
+name: Register Unity Discord commands
 
 on:
   workflow_dispatch:
@@ -11,27 +11,32 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Register or update the minimal ping command
+      - name: Register or update Unity onboarding commands
         env:
           DISCORD_APPLICATION_ID: "1585587756849958944"
-          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_BOT_TOKEN: \${{ secrets.DISCORD_BOT_TOKEN }}
         run: |
           node --input-type=module <<'NODE'
           const applicationId = process.env.DISCORD_APPLICATION_ID;
           const token = process.env.DISCORD_BOT_TOKEN;
           if (!/^\d{17,20}$/.test(applicationId ?? '')) throw new Error('Application ID is invalid.');
           if (!token || token.length < 20) throw new Error('Add the DISCORD_BOT_TOKEN repository secret first.');
-          const endpoint = `https://discord.com/api/v10/applications/${applicationId}/commands`;
-          const headers = { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' };
+          const endpoint = \`https://discord.com/api/v10/applications/\${applicationId}/commands\`;
+          const headers = { Authorization: \`Bot \${token}\`, 'Content-Type': 'application/json' };
           const existingResponse = await fetch(endpoint, { headers });
-          if (!existingResponse.ok) throw new Error(`Discord command read failed (HTTP ${existingResponse.status}). Check the Bot token and application.`);
+          if (!existingResponse.ok) throw new Error(\`Discord command read failed (HTTP \${existingResponse.status}). Check the Bot token and application.\`);
           const existing = await existingResponse.json();
           if (!Array.isArray(existing)) throw new Error('Discord returned an unexpected command list.');
-          const ping = { name: 'ping', description: 'Check whether Unity is connected', type: 1 };
-          const next = [...existing.filter(command => command.name !== 'ping'), ping];
+          const managed = [
+            { name: 'ping', description: 'Check whether Unity is connected', type: 1 },
+            { name: 'intro', description: 'Show the Unity self-introduction template', type: 1 },
+            { name: 'guide', description: 'Show the Unity Discord guide', type: 1 },
+          ];
+          const managedNames = new Set(managed.map(command => command.name));
+          const next = [...existing.filter(command => !managedNames.has(command.name)), ...managed];
           const updateResponse = await fetch(endpoint, { method: 'PUT', headers, body: JSON.stringify(next) });
-          if (!updateResponse.ok) throw new Error(`Discord command registration failed (HTTP ${updateResponse.status}).`);
+          if (!updateResponse.ok) throw new Error(\`Discord command registration failed (HTTP \${updateResponse.status}).\`);
           const registered = await updateResponse.json();
-          if (!Array.isArray(registered) || !registered.some(command => command.name === 'ping')) throw new Error('Discord did not confirm the ping command.');
-          process.stdout.write('Registered /ping successfully. Existing global commands were preserved.\n');
+          if (!Array.isArray(registered) || managed.some(command => !registered.some(item => item.name === command.name))) throw new Error('Discord did not confirm all Unity commands.');
+          process.stdout.write('Registered /ping, /intro, and /guide. Existing unrelated global commands were preserved.\n');
           NODE
