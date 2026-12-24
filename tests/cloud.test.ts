@@ -36,10 +36,12 @@ describe('cloud console security and persistence',()=>{
   const task=(await created.json() as {task:{id:string}}).task;
   const payload={idempotencyKey:'experiment-api-0001',taskId:task.id,title:'申込導線改善',hypothesis:'導線を整理すると申込率が上がる',metric:'申込率',unit:'%',direction:'increase',baselineValue:10,baselineSource:'改善前7日間のAnalytics'};
   expect((await app.fetch(req('/api/experiments',payload))).status).toBe(401);
+  expect((await app.fetch(req('/api/experiments',{...payload,baselineSource:'Bearer abcdefghijklmnopqrs'},headers))).status).toBe(400);
   expect((await app.fetch(req('/api/experiments',payload,headers))).status).toBe(200);
   const item=(await (await app.fetch(req('/api/state',undefined,headers))).json() as {experiments:{id:string;status:string}[]}).experiments[0]!;
   expect(item.status).toBe('planned');
   expect((await app.fetch(req('/api/experiments/'+item.id+'/implemented',{},headers))).status).toBe(200);
+  expect((await app.fetch(req('/api/experiments/'+item.id+'/follow-up',{value:11,source:'Bearer abcdefghijklmnopqrs'},headers))).status).toBe(400);
   expect((await app.fetch(req('/api/experiments/'+item.id+'/follow-up',{value:12,source:'実施後7日間のAnalytics'},headers))).status).toBe(200);
   const restarted=new CloudConsole(storage,env);
   const state=await (await restarted.fetch(req('/api/state',undefined,headers))).json() as {experiments:{status:string;effect:{delta:number;improved:boolean}}[]};
