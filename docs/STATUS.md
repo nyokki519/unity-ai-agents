@@ -4,7 +4,7 @@
 - Audit confirmed all 10 planned roles and 23 planned channels exist. STAFF category denies @everyone visibility and grants view to 運営/モデレーター. Bot has Manage Channels, Manage Roles, View Channels, and Send Messages; it does not have Manage Messages. All created roles have zero permissions. Custom bot-driven role assignment remains deferred until role hierarchy is verified.
 - PR #12 merged the first-visit guide workflow and native Onboarding configuration plan. Publish run 51575092243 succeeded: a welcome guide was posted to the empty #はじめに channel and the seven rules to the empty #ルール・ガイド channel. Existing non-empty channels are skipped; no history was read, and no existing messages were edited, deleted, or pinned.
 - Remaining manual configuration: Discord native Community Onboarding questions/default channels in server settings. No Gateway migration, privileged intents, new paid service, automatic DM, or Unity MIX/Analytics/Supabase change.
-- Cloudflare production version for the post-PR #9 Worker commit has not been independently verified from the connected tools.
+- Live Discord `/help` response was provided by the user and confirms the post-PR #9 help handler is running in production; Cloudflare version metadata itself remains unverified.
 
 ## Discord help command completeness (2026-12-24 JST)
 - Updated `/help` to list all six registered commands, including `/help` itself and `/serverid`; the previous live reply omitted two registered commands.
@@ -244,3 +244,9 @@ api.github.comの許可は反映され、gh api userでnyokki519を確認した�
 - User tested /help in the live Unity Discord server and provided the complete ephemeral response. It lists /help, /intro, /guide, /rules, /ping, and /serverid, and includes the expected Unity cafe/hobby community welcome copy.
 - This confirms the deployed Worker is serving the post-PR #9 help handler in production. The prior uncertainty about whether the latest help handler reached the live Worker is resolved by this live response. This is a functional smoke check of /help; it does not independently verify every command handler or Cloudflare deployment metadata/version ID.
 - Native Discord Community Onboarding UI remains the only known user-side configuration task. Prepared values are in docs/UNITY-DISCORD-FIRST-VISIT-SETUP.md. Do not elevate bot permissions or enable Gateway/privileged intents for this.
+
+
+## Native Discord Onboarding API audit (2026-12-24 JST)
+- PR #15 added a read-only GET of the native guild onboarding configuration and explicit MANAGE_GUILD permission reporting to the existing audit workflow. PR merged as 3c596f8817688addb720d4d66bf08697cca45df2; audit run 51581707324 completed successfully.
+- Live audit result: native onboarding is currently disabled (`enabled=false`), with no default channel IDs and no prompts configured. The configuration was readable via GET. The bot has MANAGE_ROLES but not MANAGE_GUILD; it cannot safely write onboarding configuration through the Discord API. No permission escalation or write request was attempted.
+- The only remaining server setup task is to configure Discord native Community Onboarding as the server owner/admin in Discord desktop settings. Prepared configuration is in docs/UNITY-DISCORD-FIRST-VISIT-SETUP.md. Keep bot permissions least-privilege.
