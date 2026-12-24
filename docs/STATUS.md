@@ -1,3 +1,10 @@
+## Unity Discord helper commands and deployment automation (2026-12-24 JST)
+- PR #18 merged as `aad2d03909a9142e241ee92f4d3887b562981db4`.
+- Verification run 51585751690 succeeded: 114 tests across 21 files, typecheck, build, Cloudflare dry-run, and Worker smoke test.
+- Discord command registration run 51585831044 succeeded. Discord API confirmed all 10 managed commands registered; unrelated global commands were preserved.
+- Added a guarded Worker deployment workflow on branch `ci/deploy-unity-discord-worker`. It requires repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; if missing it skips, never prints values, and does not create or replace another Worker.
+- The helper command handler is merged but not yet confirmed deployed to Cloudflare. A live Discord invocation must not be assumed until the deployment workflow succeeds and a user verifies a command response.
+
 ## Unity Discord helper commands (2026-12-24 JST)
 - Added ephemeral read-only `/about`, `/faq`, `/channels`, and `/contact` to the HTTP Interactions handler.
 - Added signed-request tests for all four commands. Updated the registration workflow to manage 10 Unity commands while preserving unrelated global commands.

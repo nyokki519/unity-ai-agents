@@ -66,3 +66,11 @@ Self-service role assignment requires the server's role IDs, a deliberate role p
 - `/channels` uses the planned public channel names; confirm the live server labels before further copy changes.
 - Registration workflow preserves unrelated global commands and manages these four additions alongside the existing six.
 - No AI call, member-data storage, message monitoring, permissions, Gateway, or external Unity system changes.
+
+
+## Worker deployment automation
+- Added a guarded GitHub Actions deployment workflow for the existing `unity-ai-agents` Worker.
+- It runs only on main pushes that touch Worker source/config/dependencies or by manual dispatch.
+- It uses repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. If either is absent, the job explicitly skips deployment; it does not request or expose secret values.
+- It deploys the existing Worker using the locked Wrangler dependency and existing `wrangler.jsonc` (including `keep_vars: true`); no new Worker, Durable Object migration, or paid service is created.
+- GitHub CI success is not deployment proof; verify the deployment workflow result and then a Discord live command.
