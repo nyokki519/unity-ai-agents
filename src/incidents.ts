@@ -65,3 +65,9 @@ export async function recordIncidentResponse(storage:IncidentStorage,id:string,i
   return target;
  });
 }
+
+/** Read the bounded, validated history without recording a new diagnostic observation. */
+export async function readSystemIncidents(storage:IncidentStorage):Promise<IncidentRecord[]>{
+ const raw=await storage.get<unknown>(KEY);if(raw===undefined)return [];
+ return HistorySchema.parse(raw).items;
+}

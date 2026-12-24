@@ -407,3 +407,13 @@ api.github.comの許可は反映され、gh api userでnyokki519を確認した�
 - 固定ルールのみ。AI呼出し、タスク自動作成/実行、設定変更、通知、外部通信、新規保存領域、追加課金はなし。
 - テスト: 重大優先、再発/未解決の昇格、正常復帰後の再発レビュー、通常監視、機密自由記述を含めないこと。
 - PR #41 merged as `89edce2004ce0f1320ed219a1d09d427638defc9`. Free-only verification run `51687603023` passed (tests, TypeScript, build, Wrangler dry-run, Worker/SQLite smoke). Production deployment run `51687686777` succeeded, including existing secret sync and readiness checks. Live `/api/health`=`cloud_ready`, `/api/discord/health`=`discord_ready`; production `/app.js` confirmed the prioritized recommendations panel, P0–P3 labels, next-action text, and `incidentRecommendations` binding.
+
+
+## Prioritized improvement roadmap (2026-12-25 JST・実装・検証中)
+- Adds a separate bounded Durable Object record `improvement-roadmap-v1`; the existing task-state schema and task records are unchanged.
+- An administrator explicitly adds a currently generated diagnostic recommendation to the roadmap. The server derives the recommendation from current diagnostics and validated incident history rather than trusting client-supplied title or instructions.
+- Each item stores only recommendation key, priority, title/reason/next step, status (planned/in progress/completed/deferred), optional ISO date, and timestamps. No free-text notes are accepted.
+- Duplicate adds are idempotent. Maximum 100 items; capacity fails closed without pruning. Status and due-date changes require authenticated, CSRF-protected requests.
+- The dashboard shows add controls, progress selectors, optional due dates, and completion timestamps. It does not create tasks, execute recommendations, send notifications, or write to Analytics/Discord/other Unity services.
+- No new paid service, AI call, external write, permission or secret change.
+- Pending: CI verification, review, merge, production deploy and readiness checks.
