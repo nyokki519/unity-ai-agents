@@ -1,4 +1,4 @@
-## Task stagnation detection (2026-12-25 JST・CI確認中)
+## Task stagnation detection (2026-12-25 JST・production verified)
 - Added a read-only derived alert list to the task portfolio dashboard. Thresholds: queued 24h, running 2h, human handoff/approval 48h, blocked 24h, paused 7d; failed tasks are surfaced immediately.
 - Uses existing task.updatedAt only; future/invalid timestamps are not treated as stale. Results are capped at 20 and sorted by age. No task schema/storage mutation, new API, cron, AI call, notification, or automatic task action.
 - Due-date overdue detection is not included because current Task schema has no dueAt field; adding due dates requires a separately reviewed schema migration and UI workflow.
