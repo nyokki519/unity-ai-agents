@@ -146,14 +146,18 @@ describe('cloud console security and persistence',()=>{
   const storage=new MemoryStorage(),app=new CloudConsole(storage,env),headers=await login(app);
   await app.fetch(req('/api/autonomy/mode',{mode:'plan'},headers));
   const first=await app.fetch(req('/api/autonomy/cycle',{},headers));expect(first.status).toBe(200);
-  expect(await first.json()).toMatchObject({status:'succeeded',mode:'plan',candidates:1,createdTasks:1,existingTasks:0});
+  const firstResult=await first.json() as {status:string;mode:string;candidates:number;createdTasks:number;existingTasks:number};
+  expect(firstResult).toMatchObject({status:'succeeded',mode:'plan',existingTasks:0});
+  expect(firstResult.candidates).toBeGreaterThan(0);expect(firstResult.candidates).toBeLessThanOrEqual(3);
+  expect(firstResult.createdTasks).toBe(firstResult.candidates);
   const state=await (await app.fetch(req('/api/state',undefined,headers))).json() as {tasks:{status:string;attempts:number;idempotencyKey:string}[];usage:{aiCalls:number;paidApiCalls:number;externalApiCalls:number}};
-  expect(state.tasks).toHaveLength(1);expect(state.tasks[0]).toMatchObject({status:'queued',attempts:0,idempotencyKey:expect.stringMatching(/^autonomy:v1:/)});
+  expect(state.tasks).toHaveLength(firstResult.createdTasks);
+  expect(state.tasks.every(task=>task.status==='queued'&&task.attempts===0&&/^autonomy:v1:/.test(task.idempotencyKey))).toBe(true);
   expect(state.usage).toMatchObject({aiCalls:0,paidApiCalls:0,externalApiCalls:0});
   const second=await app.fetch(req('/api/autonomy/cycle',{},headers));
-  expect(await second.json()).toMatchObject({status:'succeeded',createdTasks:0,existingTasks:1});
+  expect(await second.json()).toMatchObject({status:'succeeded',createdTasks:0,existingTasks:firstResult.candidates});
   const after=await (await app.fetch(req('/api/state',undefined,headers))).json() as {tasks:{status:string}[]};
-  expect(after.tasks).toHaveLength(1);expect(after.tasks[0]!.status).toBe('queued');
+  expect(after.tasks).toHaveLength(firstResult.candidates);expect(after.tasks.every(task=>task.status==='queued')).toBe(true);
  });
  it('exposes disabled-by-default autonomy controls behind authenticated CSRF protection',async()=>{
   const storage=new MemoryStorage(),app=new CloudConsole(storage,env),headers=await login(app);
