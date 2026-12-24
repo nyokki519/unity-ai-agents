@@ -21,7 +21,7 @@ GitHub Actionsで11コマンドを登録済み。無関係なglobal commandは�
 | `/faq` | よくある質問 |
 | `/channels` | チャンネル案内 |
 | `/contact` | 質問・相談先 |
-| `/ask question:` | UnityについてAIに質問（1日2回まで） |
+| `/ask question:` | UnityについてAIに質問（1人1日2回・サーバー全体20回まで） |
 | `/intro` | 自己紹介テンプレート |
 | `/guide` | サーバーの使い方 |
 | `/rules` | コミュニティルール |
@@ -34,11 +34,11 @@ GitHub Actionsで11コマンドを登録済み。無関係なglobal commandは�
 
 - `/ask` は利用者が明示的に実行した場合だけ動きます。質問は最大1000文字、回答は最大256 tokens。
 - 既存のWorkers AI Free bindingと固定モデルのみ。Paid providerや有料fallbackなし。
-- Durable Objectでサーバー全体のUTC日次2回に制限し、interaction IDで重複処理を防止します。
+- Durable Objectで利用者ごとにUTC日次2回、サーバー全体でUTC日次20回に制限し、interaction IDで重複処理を防止します。既存の当日カウンターは維持し、翌UTC日から新しい上限で集計します。
 - 質問・回答本文は保存もログ出力もしません。保存するのは日付・回数・interaction IDのみ。
 - イベント日時、料金、空席、定員、参加確定、キャンセル条件は推測しません。最新情報は `#イベント情報` と公式申込ページへ案内します。
 - 予約、決済、ロール変更、DM、モデレーション、外部投稿などの操作はできません。
-- 日次Analytics AI提案は別枠でUTC1日1回。Discord相談と合わせてAI呼出しは最大3回/日を設計上限とします（他Workerと共有するアカウント全体枠は別）。
+- 日次Analytics AI提案は別枠でUTC1日1回。Discord相談20回と合わせてAI呼出しは最大21回/日を設計上限とします（他Workerと共有するアカウント全体枠は別）。
 
 ## GitHub Actionsとデプロイ
 
