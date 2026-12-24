@@ -152,9 +152,9 @@ describe('Discord HTTP interactions',()=>{
 
  it('defers an opt-in AI question and completes it privately',async()=>{
   const f=await fixture(),tasks:Promise<unknown>[]=[],replies:string[]=[];
-  const response=await handleDiscordInteraction(await f.signedRequest({type:2,id:'123456789012345678',application_id:'1585587756849958944',guild_id:'1585593468904931341',token:'opaque-token',data:{name:'ask',options:[{name:'question',type:3,value:'初参加でも大丈夫？'}]}}),f.publicKey,f.now,{
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,id:'123456789012345678',application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{user:{id:'123456789012345678'}},token:'opaque-token',data:{name:'ask',options:[{name:'question',type:3,value:'初参加でも大丈夫？'}]}}),f.publicKey,f.now,{
    ai:{run:async(model,input)=>{expect(model).toBe('@cf/meta/llama-3.1-8b-instruct-fp8-fast');expect(input.max_tokens).toBe(256);return {response:'もちろん歓迎です！'}}},
-   freeConfirmed:true,claimAsk:async()=>true,completeAsk:async(_token,_app,content)=>{replies.push(content);},waitUntil:promise=>{tasks.push(promise);}
+   freeConfirmed:true,claimAsk:async(_interactionId,userId)=>{expect(userId).toBe('123456789012345678');return true;},completeAsk:async(_token,_app,content)=>{replies.push(content);},waitUntil:promise=>{tasks.push(promise);}
   });
   expect(await response.json()).toEqual({type:5,data:{flags:64}});
   await Promise.all(tasks);
@@ -163,7 +163,7 @@ describe('Discord HTTP interactions',()=>{
  it('does not call AI when the daily Discord quota is exhausted',async()=>{
   const f=await fixture(),tasks:Promise<unknown>[]=[],replies:string[]=[];
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,id:'123456789012345679',application_id:'1585587756849958944',guild_id:'1585593468904931341',token:'opaque-token',data:{name:'ask',options:[{name:'question',type:3,value:'イベントはいつ？'}]}}),f.publicKey,f.now,{
-   ai:{run:async()=>{throw new Error('AI must not run');}},freeConfirmed:true,claimAsk:async()=>false,
+   ai:{run:async()=>{throw new Error('AI must not run');}},freeConfirmed:true,claimAsk:async(_interactionId,userId)=>{expect(userId).toBe('123456789012345678');return false;},
    completeAsk:async(_token,_app,content)=>{replies.push(content);},waitUntil:promise=>{tasks.push(promise);}
   });
   expect(await response.json()).toEqual({type:5,data:{flags:64}});
