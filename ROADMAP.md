@@ -28,3 +28,8 @@
 
 ## 2026-10-22の到達点
 主要数値と詳細を分けたスマホ表示、最大90日の永続運用記録、月選択/Markdown保存付き月次運用レポートを実装。次は実際の日次AI結果と蓄積した運用記録で品質を確認する。実AIの成功は未確認。売上/満足度など未接続の業務指標を推測して補わない。
+
+
+## Unity Autonomous AI v2 (2026-12-25)
+
+`docs/AUTONOMY_V2.md` defines the staged target architecture and the first safe implementation milestone. The first milestone is deliberately disabled by default and adds only a bounded deterministic control plane: no new AI calls, no new cron, no external writes, no automatic task execution, and no production deployment. Implement it in a separate code PR after reviewing current code and preserving the existing free-only policy and stop/approval boundaries.
