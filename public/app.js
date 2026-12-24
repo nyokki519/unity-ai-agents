@@ -109,6 +109,38 @@ function renderSystemDiagnostics(){
   if(item.key==='automation')button('自動運転の記録を確認',async()=>{tab='ダッシュボード';},section);
   if(item.key==='tasks')button('対象タスクを確認',async()=>{tab='タスク';},section);
  }
+ const insights=state.incidentInsights;
+ if(insights){
+  const summary=card('インシデント傾向分析 · 直近30日');
+  const grid=el('div',undefined,'metric-grid');
+  for(const [label,value,caption] of [
+   ['対象インシデント',insights.sampleIncidents,'最大100件の保存履歴から'],
+   ['未解決',insights.unresolved,'対象期間内の最終状態'],
+   ['再発記録',insights.recurrentIncidents,'観測回数が2回以上の記録'],
+   ['再発観測',insights.recurrenceObservations,'初回を除く観測回数']
+  ]){const tile=el('div',undefined,'metric-tile');tile.append(el('p',label,'metric-label'),el('p',String(value),'metric-value'),el('small',caption));grid.append(tile);}
+  summary.append(grid,el('p','対応結果の記録 '+insights.responseCount+'件 / 期間開始 '+date(insights.windowStart)));
+  summary.append(el('h3','繰り返し発生している領域'));
+  if(insights.issues.length){
+   const list=el('ul');
+   const names={cloud:'Worker',discord:'Discord',analytics:'Analytics',github:'GitHub',automation:'定期処理・AI',tasks:'タスク'};
+   for(const issue of insights.issues){const item=el('li');item.append(el('strong',names[issue.key]||issue.key),el('p','記録 '+issue.incidents+'件 / 未解決 '+issue.unresolved+'件 / 再発観測 '+issue.recurrences+'回 / 総観測 '+issue.observations+'回'));list.append(item);}
+   summary.append(list);
+  }else summary.append(el('p','対象期間内のインシデント記録はありません。'));
+  summary.append(el('h3','対応別に記録された結果'));
+  const actionNames={checked_logs:'ログ・記録確認',checked_connection:'接続確認',changed_setting:'設定変更',restarted_service:'サービス再起動',contacted_provider:'提供元へ確認',other:'その他'};
+  const outcomeNames={resolved:'解決',improved:'改善',unchanged:'変化なし',recurred:'再発',false_positive:'誤検知',monitoring:'経過観察'};
+  if(insights.actions.length){
+   for(const action of insights.actions){
+    const item=el('div',undefined,'incident-entry');
+    item.append(el('strong',(actionNames[action.action]||action.action)+' · '+action.total+'件'));
+    if(action.total<insights.minimumSampleForBreakdown)item.append(el('p','記録数が少ないため内訳は参考値です（目安: '+insights.minimumSampleForBreakdown+'件以上）。'));
+    item.append(el('p',Object.entries(action.outcomes).filter(([,count])=>count>0).map(([key,count])=>(outcomeNames[key]||key)+' '+count+'件').join(' / ')));
+    summary.append(item);
+   }
+  }else summary.append(el('p','対応結果はまだ記録されていません。'));
+  summary.append(el('small',insights.disclaimer));
+ }
  const history=card('インシデント履歴');
  const incidents=Array.isArray(state.incidentHistory)?state.incidentHistory:[];
  const active=incidents.filter(x=>!x.resolvedAt),recent=[...incidents].sort((a,b)=>Date.parse(b.lastSeenAt)-Date.parse(a.lastSeenAt)).slice(0,20);
