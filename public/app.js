@@ -141,6 +141,22 @@ function renderSystemDiagnostics(){
   }else summary.append(el('p','対応結果はまだ記録されていません。'));
   summary.append(el('small',insights.disclaimer));
  }
+
+ const recommendations=Array.isArray(state.incidentRecommendations)?state.incidentRecommendations:[];
+ const plan=card('改善の優先順位・次のアクション');
+ plan.append(el('p','現在の診断状態と保存済みインシデント履歴から、固定ルールで優先順位を算出しています。'));
+ const priorityNames={P0:'最優先',P1:'優先',P2:'確認推奨',P3:'通常'};
+ for(const recommendation of recommendations){
+  const item=el('section',undefined,'incident-entry');
+  item.append(el('h3',(priorityNames[recommendation.priority]||recommendation.priority)+' · '+recommendation.title));
+  item.append(el('p',recommendation.reason));
+  item.append(el('strong','次に行うこと'));
+  item.append(el('p',recommendation.nextStep));
+  const evidence=recommendation.evidence;
+  item.append(el('small','根拠: 現在の状態 '+({healthy:'正常',warning:'要確認',critical:'重大',unknown:'未確認'}[evidence.status]||evidence.status)+' / 履歴 '+evidence.incidentCount+'件 / 未解決 '+evidence.unresolved+'件 / 再発観測（累計） '+evidence.recurrences+'回'));
+  plan.append(item);
+ }
+ plan.append(el('small','優先順位は決定論的な目安です。P0は重大状態、P1は要確認かつ再発・未解決が多い場合、P2はその他の確認事項または再発履歴、P3は通常監視です。自動実行・設定変更・タスク作成は行いません。'));
  const history=card('インシデント履歴');
  const incidents=Array.isArray(state.incidentHistory)?state.incidentHistory:[];
  const active=incidents.filter(x=>!x.resolvedAt),recent=[...incidents].sort((a,b)=>Date.parse(b.lastSeenAt)-Date.parse(a.lastSeenAt)).slice(0,20);
