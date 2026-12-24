@@ -11,6 +11,7 @@ import {Engine} from './engine.js';
 import {GitHubReader,syncGitHub} from './github.js';
 import {view} from './view.js';
 import {runWeeklyReport} from './weekly-report.js';
+import {assertNoCredentials} from './input-safety.js';
 import {readExperiments,createExperiment,markExperimentImplemented,addExperimentFollowup,effectSummary} from './experiments.js';
 
 export interface StoragePort {
@@ -119,14 +120,14 @@ export class CloudConsole {
    if(req.method!=='POST')return json({error:'not_found'},404);
    if(path==='/api/experiments'){
     const input=z.object({idempotencyKey:z.string().min(8).max(128),taskId:z.string().uuid(),title:z.string().min(1).max(120),hypothesis:z.string().min(1).max(1000),metric:z.string().min(1).max(80),unit:z.string().min(1).max(24),direction:z.enum(['increase','decrease']),baselineValue:z.number().finite(),baselineSource:z.string().min(1).max(500)}).strict().parse(await readBody(req));
-    const state=await this.store.read();if(!state.tasks.some(t=>t.id===input.taskId))return json({error:'experiment_task_missing'},400);
+    assertNoCredentials(input);const state=await this.store.read();if(!state.tasks.some(t=>t.id===input.taskId))return json({error:'experiment_task_missing'},400);
     return json(await createExperiment(this.storage,input));
    }
    const experimentMatch=path.match(/^\/api\/experiments\/([0-9a-f-]{36})\/(implemented|follow-up)$/);
    if(experimentMatch){
     const id=z.uuid().parse(experimentMatch[1]);
     if(experimentMatch[2]==='implemented')return json(await markExperimentImplemented(this.storage,id));
-    return json(await addExperimentFollowup(this.storage,id,await readBody(req)));
+    const input=await readBody(req);assertNoCredentials(input);return json(await addExperimentFollowup(this.storage,id,input));
    }
    if(path==='/api/tasks')return json(await this.engine.createAndAdvance(await readBody(req)),201);
    if(path==='/api/run')return json(await this.engine.runNext());
