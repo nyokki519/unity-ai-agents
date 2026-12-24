@@ -111,7 +111,7 @@ describe('Discord HTTP interactions',()=>{
   expect(response.status).toBe(200);
   const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});
-  for(const command of ['/help','/about','/faq','/channels','/contact','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
+  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
  });
  it('answers the rules command privately with Unity-specific community boundaries',async()=>{
   const f=await fixture();
@@ -147,6 +147,32 @@ describe('Discord HTTP interactions',()=>{
   expect(response.status).toBe(200);const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});expect(payload.data.content).toContain('#質問・お問い合わせ');
   expect(payload.data.content).toContain('自動収集することはありません');
+ });
+
+ it('defers an opt-in AI question and completes it privately',async()=>{
+  const f=await fixture(),tasks:Promise<unknown>[]=[],replies:string[]=[];
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,id:'123456789012345678',application_id:'1585587756849958944',guild_id:'1585593468904931341',token:'opaque-token',data:{name:'ask',options:[{name:'question',type:3,value:'初参加でも大丈夫？'}]}}),f.publicKey,f.now,{
+   ai:{run:async(model,input)=>{expect(model).toBe('@cf/meta/llama-3.1-8b-instruct-fp8-fast');expect(input.max_tokens).toBe(256);return {response:'もちろん歓迎です！'}}},
+   freeConfirmed:true,claimAsk:async()=>true,completeAsk:async(_token,_app,content)=>{replies.push(content);},waitUntil:promise=>{tasks.push(promise);}
+  });
+  expect(await response.json()).toEqual({type:5,data:{flags:64}});
+  await Promise.all(tasks);
+  expect(replies).toEqual(['もちろん歓迎です！']);
+ });
+ it('does not call AI when the daily Discord quota is exhausted',async()=>{
+  const f=await fixture(),tasks:Promise<unknown>[]=[],replies:string[]=[];
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,id:'123456789012345679',application_id:'1585587756849958944',guild_id:'1585593468904931341',token:'opaque-token',data:{name:'ask',options:[{name:'question',type:3,value:'イベントはいつ？'}]}}),f.publicKey,f.now,{
+   ai:{run:async()=>{throw new Error('AI must not run');}},freeConfirmed:true,claimAsk:async()=>false,
+   completeAsk:async(_token,_app,content)=>{replies.push(content);},waitUntil:promise=>{tasks.push(promise);}
+  });
+  expect(await response.json()).toEqual({type:5,data:{flags:64}});
+  await Promise.all(tasks);
+  expect(replies[0]).toContain('上限');
+ });
+ it('does not send AI questions when the free AI feature is unavailable',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,id:'123456789012345680',application_id:'1585587756849958944',guild_id:'1585593468904931341',token:'opaque-token',data:{name:'ask',options:[{name:'question',type:3,value:'こんにちは'}]}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('準備中')}});
  });
 
 });
