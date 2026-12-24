@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
-import type {DiagnosticItem,DiagnosticStatus} from './system-diagnostics.js';
+import type {DiagnosticItem} from './system-diagnostics.js';
 
 const Transition=z.object({at:z.string().datetime(),status:z.enum(['healthy','warning','critical','unknown'])}).strict();
 const Incident=z.object({
@@ -23,7 +23,7 @@ export async function recordSystemIncidents(storage:IncidentStorage,items:Diagno
  return storage.transaction(async s=>{
   const raw=await s.get<unknown>(KEY),history=raw===undefined?{version:1 as const,items:[]}:HistorySchema.parse(raw);
   const rows=history.items.map(x=>({...x,transitions:[...x.transitions]}));
-  let changed=false;
+  let changed=false,capacity=false;
   for(const diagnostic of items){
    const activeIndex=rows.findIndex(x=>x.key===diagnostic.key&&x.resolvedAt===null);
    if(diagnostic.status==='healthy'){
@@ -31,7 +31,7 @@ export async function recordSystemIncidents(storage:IncidentStorage,items:Diagno
     continue;
    }
    if(activeIndex<0){
-    if(rows.length>=MAX)return {items:rows,recordingStatus:'capacity' as const};
+    if(rows.length>=MAX){capacity=true;continue;}
     rows.push({id:randomUUID(),key:diagnostic.key,status:diagnostic.status,firstSeenAt:now.toISOString(),lastSeenAt:now.toISOString(),occurrenceCount:1,resolvedAt:null,transitions:[{at:now.toISOString(),status:diagnostic.status}]});
     changed=true;continue;
    }
@@ -43,6 +43,6 @@ export async function recordSystemIncidents(storage:IncidentStorage,items:Diagno
    }
   }
   if(changed)await s.put(KEY,{version:1,items:rows});
-  return {items:rows,recordingStatus:'saved' as const};
+  return {items:rows,recordingStatus:capacity?'capacity' as const:'saved' as const};
  });
 }
