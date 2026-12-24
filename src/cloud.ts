@@ -15,6 +15,7 @@ import {assertNoCredentials} from './input-safety.js';
 import {readExperiments,createExperiment,markExperimentImplemented,addExperimentFollowup,effectSummary} from './experiments.js';
 import {systemDiagnostics} from './system-diagnostics.js';
 import {recordSystemIncidents,recordIncidentResponse} from './incidents.js';
+import {buildIncidentInsights} from './incident-insights.js';
 
 export interface StoragePort {
  get<T>(key:string):Promise<T|undefined>;
@@ -130,7 +131,7 @@ export class CloudConsole {
     return json({ok:true},200,{'Set-Cookie':'unity_session=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'});
    }
    if(path==='/api/state'&&req.method==='GET'){
-    const rawState=await this.store.read(),data=view(rawState),last=await this.storage.get(DAILY_KEY),daily=last?DailyRecord.parse(last):null,experiments=await readExperiments(this.storage),automation=automationHealth(rawState,daily,!!this.env.AI),discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===url.origin;const diagnostics=systemDiagnostics(rawState,daily,!!this.env.AI,discordReady),incidentHistory=await recordSystemIncidents(this.storage,diagnostics.items);return json({...data,experiments:experiments.map(item=>({...item,effect:effectSummary(item)})),freeAIConfigured:!!this.env.AI,automation:{schedule:'毎日07:40（日本時間）',lastRun:daily,health:automation},systemDiagnostics:diagnostics,incidentHistory:incidentHistory.items,incidentHistoryStatus:incidentHistory.recordingStatus,usage:{...data.usage,mode:'cloud_rules_only',cloudUsage:null}});
+    const rawState=await this.store.read(),data=view(rawState),last=await this.storage.get(DAILY_KEY),daily=last?DailyRecord.parse(last):null,experiments=await readExperiments(this.storage),automation=automationHealth(rawState,daily,!!this.env.AI),discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===url.origin;const diagnostics=systemDiagnostics(rawState,daily,!!this.env.AI,discordReady),incidentHistory=await recordSystemIncidents(this.storage,diagnostics.items),incidentInsights=buildIncidentInsights(incidentHistory.items);return json({...data,experiments:experiments.map(item=>({...item,effect:effectSummary(item)})),freeAIConfigured:!!this.env.AI,automation:{schedule:'毎日07:40（日本時間）',lastRun:daily,health:automation},systemDiagnostics:diagnostics,incidentHistory:incidentHistory.items,incidentHistoryStatus:incidentHistory.recordingStatus,incidentInsights,usage:{...data.usage,mode:'cloud_rules_only',cloudUsage:null}});
    }
    if(req.method!=='POST')return json({error:'not_found'},404);
    const incidentResponseMatch=path.match(/^\/api\/incidents\/([0-9a-f-]{36})\/responses$/);
