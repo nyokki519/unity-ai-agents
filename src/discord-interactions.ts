@@ -4,7 +4,18 @@ const DISCORD_PING_TYPE = 1;
 const DISCORD_APPLICATION_COMMAND_TYPE = 2;
 const DISCORD_PONG_RESPONSE_TYPE = 1;
 const DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE = 4;
-const EPHEMERAL_FLAG = 64;\nconst UNITY_GUILD_ID = '1585593468904931341';\nconst UNITY_APPLICATION_ID = '1585587756849958944';\nconst MAX_ASK_CHARS = 1000;\n\nexport interface DiscordAskServices {\n ai?: {run(model:string,input:{messages:{role:string;content:string}[];max_tokens:number;temperature:number;stream:false}):Promise<unknown>};\n freeConfirmed?: boolean;\n claimAsk?: (interactionId:string)=>Promise<boolean>;\n completeAsk?: (token:string,applicationId:string,content:string)=>Promise<void>;\n waitUntil?: (promise:Promise<unknown>)=>void;\n}
+const EPHEMERAL_FLAG = 64;
+const UNITY_GUILD_ID = '1585593468904931341';
+const UNITY_APPLICATION_ID = '1585587756849958944';
+const MAX_ASK_CHARS = 1000;
+
+export interface DiscordAskServices {
+ ai?: {run(model:string,input:{messages:{role:string;content:string}[];max_tokens:number;temperature:number;stream:false}):Promise<unknown>};
+ freeConfirmed?: boolean;
+ claimAsk?: (interactionId:string)=>Promise<boolean>;
+ completeAsk?: (token:string,applicationId:string,content:string)=>Promise<void>;
+ waitUntil?: (promise:Promise<unknown>)=>void;
+}
 
 function json(data: unknown, status = 200): Response {
  return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Strict-Transport-Security':'max-age=31536000','Referrer-Policy':'no-referrer'}});
@@ -48,6 +59,7 @@ export async function handleDiscordInteraction(
  request: Request,
  publicKeyHex: string|undefined,
  nowSeconds=Math.floor(Date.now()/1000),
+ services:DiscordAskServices={},
 ): Promise<Response> {
  if(request.method!=='POST')return json({error:'method_not_allowed'},405);
  if(!publicKeyHex||!/^[0-9a-f]{64}$/i.test(publicKeyHex))return json({error:'discord_not_configured'},503);
@@ -84,7 +96,7 @@ export async function handleDiscordInteraction(
    const interactionId=typeof payload.id==='string'?payload.id:'';
    const token=typeof payload.token==='string'?payload.token:'';
    const applicationId=typeof payload.application_id==='string'?payload.application_id:'';
-   if(!/^\\d{17,20}$/.test(interactionId)||applicationId!==UNITY_APPLICATION_ID||!token)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'この質問を処理できませんでした。もう一度試してね。',flags:EPHEMERAL_FLAG}});
+   if(!/^\d{17,20}$/.test(interactionId)||applicationId!==UNITY_APPLICATION_ID||!token)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'この質問を処理できませんでした。もう一度試してね。',flags:EPHEMERAL_FLAG}});
    if(!services.ai||!services.freeConfirmed||!services.claimAsk||!services.completeAsk||!services.waitUntil)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'AI案内は現在準備中です。/faq で基本案内を確認してね。',flags:EPHEMERAL_FLAG}});
    const task=(async()=>{
     let content='ごめんね、今は回答を作れませんでした。少し時間をおいてから /faq も確認してね。';
