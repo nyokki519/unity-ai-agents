@@ -391,3 +391,9 @@ api.github.comの許可は反映され、gh api userでnyokki519を確認した�
 - The initial response is deferred, and the result is delivered via the interaction webhook. Discord's HTTP interaction model requires a fast initial acknowledgement; the current implementation uses a deferred response for inference.
 - Model is the existing fixed Workers AI Free model, 256 output tokens. Daily Analytics AI remains at 1 attempt/day; no paid fallback. Account-wide remaining Neurons are unknown.
 - Slash command registration is triggered only after successful Worker deployment; the Cloudflare secrets are currently missing, so neither the new command handler nor /ask should be treated as live.
+ 
+## Phase ⑨ インシデント傾向分析（2026-12-25 JST）
+- `src/incident-insights.ts` を追加。既存 `system-incidents-v1` の最大100件から、直近30日のインシデント件数・未解決/解決・再発観測・診断領域別件数・対応カテゴリ別の結果件数を純粋関数で集計。
+- 認証済み `/api/state` に派生値 `incidentInsights` を追加。新しい保存キー/DB変更/バックフィル/外部通信/AI呼出し/通知/自動修復はなし。履歴そのものは読み取りのみ。
+- 管理画面「システム診断」に30日傾向カードを追加。少数サンプルは参考値と表示し、対応と結果の集計は因果効果を意味しない旨を明記。
+- テスト: 30日境界・未来日時除外・空履歴・再発/未解決/重大度・対応結果の集計・少数サンプルの扱い。
