@@ -1,3 +1,10 @@
+## Discord admin status bridge (2026-12-25 JST・PR検証中)
+- Adds `/agent-status`, restricted to the Unity guild and invoking members with Discord Administrator or Manage Server permissions. Responses are ephemeral.
+- The command calls a Worker-internal endpoint protected by the existing `UNITY_ADMIN_TOKEN`; the endpoint returns aggregate counts only (open/failed/overdue/stalled tasks, improvement experiment states, daily run status, and integration readiness).
+- No task titles/instructions, member identifiers, questions, or participant data are returned. No task mutations, role changes, public-channel posts, DMs, or external writes.
+- The slash command is registered by the existing post-deploy workflow; no bot permission expansion is required.
+- PR verification and production deployment are pending.
+
 ## Improvement effect tracking (2026-12-25 JST・production verified)
 - Added a separate bounded `experiments-v1` Durable Object record; existing task-state JSON/schema and task records are unchanged.
 - Each experiment links to an existing task and stores its hypothesis, metric/unit, improvement direction, baseline value/source/time, explicit implementation timestamp, and up to 20 follow-up readings.
