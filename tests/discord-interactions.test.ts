@@ -41,6 +41,29 @@ describe('Discord HTTP interactions',()=>{
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({type:1});
  });
+ it('returns an ephemeral read-only agent summary to a Unity server manager',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'agent-status'}}),f.publicKey,f.now,{
+   agentStatus:async()=>{calls++;return {stopped:false,tasks:{open:4,failed:1,awaitingHuman:2,overdue:1,stalled:3},experiments:{total:5,planned:2,implemented:1,evaluated:2},daily:{status:'success',created:2,startedAt:'2026-12-25T00:00:00.000Z'},integrations:{analytics:true,github:false}};}
+  });
+  const payload=await response.json();
+  expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('未完了 4');expect(payload.data.content).toContain('期限超過 1');
+  expect(payload.data.content).toContain('実施前 2');expect(payload.data.content).toContain('Analytics 接続確認済み');
+  expect(payload.data.content).toContain('タスク名・依頼内容・参加者情報は表示しません');
+  expect(calls).toBe(1);
+ });
+ it('denies agent status to non-managers and never calls the status service',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'agent-status'}}),f.publicKey,f.now,{agentStatus:async()=>{calls++;throw new Error('must not run');}});
+  const payload=await response.json();expect(payload).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('管理者')}});
+  expect(calls).toBe(0);
+ });
+ it('rejects agent status outside the Unity guild',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'111111111111111111',member:{permissions:'8'},data:{name:'agent-status'}}),f.publicKey,f.now,{agentStatus:async()=>{calls++;throw new Error('must not run');}});
+  expect((await response.json()).data.content).toContain('Unityサーバー内');expect(calls).toBe(0);
+ });
  it('answers the ping application command ephemerally',async()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'ping'}}),f.publicKey,f.now);
@@ -111,7 +134,7 @@ describe('Discord HTTP interactions',()=>{
   expect(response.status).toBe(200);
   const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});
-  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
+  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
  });
  it('answers the rules command privately with Unity-specific community boundaries',async()=>{
   const f=await fixture();
