@@ -17,6 +17,7 @@ import {systemDiagnostics} from './system-diagnostics.js';
 import {recordSystemIncidents,recordIncidentResponse,readSystemIncidents} from './incidents.js';
 import {buildIncidentInsights,buildIncidentRecommendations} from './incident-insights.js';
 import {readImprovementRoadmap,addRoadmapRecommendation,updateRoadmapItem} from './improvement-roadmap.js';
+import {readAutonomy,changeAutonomyMode,claimAutonomyCycle,finishAutonomyCycle} from './autonomy.js';
 
 export interface StoragePort {
  get<T>(key:string):Promise<T|undefined>;
@@ -132,9 +133,26 @@ export class CloudConsole {
     return json({ok:true},200,{'Set-Cookie':'unity_session=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'});
    }
    if(path==='/api/state'&&req.method==='GET'){
-    const rawState=await this.store.read(),data=view(rawState),last=await this.storage.get(DAILY_KEY),daily=last?DailyRecord.parse(last):null,experiments=await readExperiments(this.storage),automation=automationHealth(rawState,daily,!!this.env.AI),discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===url.origin;const diagnostics=systemDiagnostics(rawState,daily,!!this.env.AI,discordReady),incidentHistory=await recordSystemIncidents(this.storage,diagnostics.items),incidentInsights=buildIncidentInsights(incidentHistory.items),incidentRecommendations=buildIncidentRecommendations(diagnostics.items,incidentHistory.items);return json({...data,experiments:experiments.map(item=>({...item,effect:effectSummary(item)})),freeAIConfigured:!!this.env.AI,automation:{schedule:'毎日07:40（日本時間）',lastRun:daily,health:automation},systemDiagnostics:diagnostics,incidentHistory:incidentHistory.items,incidentHistoryStatus:incidentHistory.recordingStatus,incidentInsights,incidentRecommendations,improvementRoadmap:await readImprovementRoadmap(this.storage),usage:{...data.usage,mode:'cloud_rules_only',cloudUsage:null}});
+    const rawState=await this.store.read(),data=view(rawState),last=await this.storage.get(DAILY_KEY),daily=last?DailyRecord.parse(last):null,experiments=await readExperiments(this.storage),automation=automationHealth(rawState,daily,!!this.env.AI),discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===url.origin;const diagnostics=systemDiagnostics(rawState,daily,!!this.env.AI,discordReady),incidentHistory=await recordSystemIncidents(this.storage,diagnostics.items),incidentInsights=buildIncidentInsights(incidentHistory.items),incidentRecommendations=buildIncidentRecommendations(diagnostics.items,incidentHistory.items);return json({...data,autonomy:await readAutonomy(this.storage),experiments:experiments.map(item=>({...item,effect:effectSummary(item)})),freeAIConfigured:!!this.env.AI,automation:{schedule:'毎日07:40（日本時間）',lastRun:daily,health:automation},systemDiagnostics:diagnostics,incidentHistory:incidentHistory.items,incidentHistoryStatus:incidentHistory.recordingStatus,incidentInsights,incidentRecommendations,improvementRoadmap:await readImprovementRoadmap(this.storage),usage:{...data.usage,mode:'cloud_rules_only',cloudUsage:null}});
    }
    if(req.method!=='POST')return json({error:'not_found'},404);
+   if(path==='/api/autonomy/mode'&&req.method==='POST'){
+    const input=z.object({mode:z.enum(['disabled','observe','plan'])}).strict().parse(await readBody(req));
+    return json(await changeAutonomyMode(this.storage,input.mode));
+   }
+   if(path==='/api/autonomy/cycle'&&req.method==='POST'){
+    const before=await this.store.read();
+    if(before.stopped)return json({status:'skipped',reason:'emergency_stop'});
+    const claim=await claimAutonomyCycle(this.storage,before.safety.stopCount);
+    if(claim.status!=='claimed')return json(claim);
+    try{
+     const snapshot=view(before),diagnostic=systemDiagnostics(before,await (async()=>{const value=await this.storage.get(DAILY_KEY);return value?DailyRecord.parse(value):null;})(),!!this.env.AI,false);
+     const candidates=Math.min(3,diagnostic.items.length+snapshot.taskOverview.overdue.count);
+     const after=await this.store.read();
+     const completed=await finishAutonomyCycle(this.storage,claim.runId,after.safety.stopCount,candidates);
+     return json({status:completed?'succeeded':'skipped',reason:completed?'cycle_completed':'stopped_during_cycle',candidates:completed?candidates:0,mode:claim.mode});
+    }catch{return json({status:'failed',reason:'cycle_failed'},503);}
+   }
    if(path==='/api/roadmap'&&req.method==='POST'){
     const input=z.object({key:z.string().min(1).max(40)}).strict().parse(await readBody(req));
     const rawState=await this.store.read(),last=await this.storage.get(DAILY_KEY),daily=last?DailyRecord.parse(last):null;
