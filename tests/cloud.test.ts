@@ -142,4 +142,16 @@ describe('cloud console security and persistence',()=>{
   expect(Object.keys(budget).sort()).toEqual(['count','day','ids','users']);
  });
 
+ it('exposes disabled-by-default autonomy controls behind authenticated CSRF protection',async()=>{
+  const storage=new MemoryStorage(),app=new CloudConsole(storage,env),headers=await login(app);
+  const initial=await (await app.fetch(req('/api/state',undefined,headers))).json() as {autonomy:{mode:string;cycle:{status:string}}};
+  expect(initial.autonomy).toMatchObject({mode:'disabled',cycle:{status:'idle'}});
+  expect((await app.fetch(req('/api/autonomy/mode',{mode:'observe'}))).status).toBe(401);
+  expect((await app.fetch(req('/api/autonomy/mode',{mode:'observe'},{cookie:headers.cookie}))).status).toBe(403);
+  expect((await app.fetch(req('/api/autonomy/mode',{mode:'observe'},headers))).status).toBe(200);
+  const cycle=await app.fetch(req('/api/autonomy/cycle',{},headers));expect(cycle.status).toBe(200);
+  expect(await cycle.json()).toMatchObject({status:'succeeded',mode:'observe'});
+  const restarted=new CloudConsole(storage,env);
+  expect((await (await restarted.fetch(req('/api/state',undefined,headers))).json() as {autonomy:{mode:string;cycle:{status:string}}}).autonomy).toMatchObject({mode:'observe',cycle:{status:'succeeded'}});
+ });
 });
