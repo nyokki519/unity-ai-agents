@@ -1,3 +1,11 @@
+## Discord AI and helper rollout checkpoint (2026-12-24 JST)
+- PR #18 merged: /about, /faq, /channels, /contact; 114 tests, typecheck, build, Cloudflare dry-run, and Worker smoke passed. Command registration run 51585831044 confirmed 10 commands.
+- PR #20 merged: opt-in /ask using existing Workers AI Free binding; two requests/day server-wide, 256 output tokens, 1000-character input, no stored/logged questions or answers, and no automated side effects. Verification run 51586664061 passed 118 tests across 21 files, typecheck, build, Cloudflare dry-run, and Worker smoke.
+- Added guarded deploy workflow. Deployment run 51586694019 failed closed because repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not configured. No Worker deployment occurred.
+- The command-registration workflow is gated on successful deployment; run 51586725086 was skipped. /ask is not registered, and the new helper handlers must not be treated as live until deployment and command registration succeed.
+- Required owner action: add the two Cloudflare repository secrets, then run Deploy Unity Discord Worker. A successful deploy automatically triggers registration of all 11 commands. Do not paste the API token into ChatGPT or source code.
+- No paid service, new Worker, DO migration, additional Discord permissions, message monitoring, or Unity MIX/Analytics/Supabase changes.
+
 ## Unity Discord AI concierge (2026-12-24 JST・検証中)
 - Added opt-in /ask question handler using the existing Workers AI binding and fixed Free model. It defers the interaction and edits the ephemeral response after inference.
 - Added a durable, server-wide two-questions-per-UTC-day quota and interaction-ID replay protection in the existing Durable Object storage. No question or answer text is persisted.
