@@ -9,11 +9,19 @@ const UNITY_GUILD_ID = '1585593468904931341';
 const UNITY_APPLICATION_ID = '1585587756849958944';
 const MAX_ASK_CHARS = 1000;
 
+export interface DiscordAgentStatus {
+ stopped:boolean;
+ tasks:{open:number;failed:number;awaitingHuman:number;overdue:number;stalled:number};
+ experiments:{total:number;planned:number;implemented:number;evaluated:number};
+ daily:{status:string;created:number;startedAt:string}|null;
+ integrations:{analytics:boolean;github:boolean};
+}
 export interface DiscordAskServices {
  ai?: {run(model:string,input:{messages:{role:string;content:string}[];max_tokens:number;temperature:number;stream:false}):Promise<unknown>};
  freeConfirmed?: boolean;
  claimAsk?: (interactionId:string,userId:string)=>Promise<boolean>;
  completeAsk?: (token:string,applicationId:string,content:string)=>Promise<void>;
+ agentStatus?: ()=>Promise<DiscordAgentStatus>;
  waitUntil?: (promise:Promise<unknown>)=>void;
 }
 
@@ -123,6 +131,28 @@ export async function handleDiscordInteraction(
    })();
    services.waitUntil(task);
    return json({type:5,data:{flags:EPHEMERAL_FLAG}});
+  }
+  if(data.name==='agent-status'){
+   if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
+   const member=isRecord(payload.member)?payload.member:{},permissionText=typeof member.permissions==='string'?member.permissions:'0';
+   let canManage=false;
+   try{const permissions=BigInt(permissionText);canManage=(permissions&8n)!==0n||(permissions&32n)!==0n;}catch{canManage=false;}
+   if(!canManage)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはサーバー管理者またはサーバー管理権限を持つ運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
+   if(!services.agentStatus)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'管理状況を取得できませんでした。管理画面を確認してください。',flags:EPHEMERAL_FLAG}});
+   try{
+    const s=await services.agentStatus();
+    const daily=s.daily?s.daily.status+' / 確認タスク '+s.daily.created+'件':'実行記録なし';
+    const content=[
+     '**Unity AIエージェント 運営ステータス**',
+     '緊急停止: '+(s.stopped?'有効':'解除'),
+     'タスク: 未完了 '+s.tasks.open+' / 停滞 '+s.tasks.stalled+' / 期限超過 '+s.tasks.overdue+' / 失敗 '+s.tasks.failed+' / 人の確認待ち '+s.tasks.awaitingHuman,
+     '改善施策: 合計 '+s.experiments.total+' / 実施前 '+s.experiments.planned+' / 実施済み '+s.experiments.implemented+' / 効果記録あり '+s.experiments.evaluated,
+     '日次処理: '+daily,
+     '連携: Analytics '+(s.integrations.analytics?'接続確認済み':'未確認')+' / GitHub '+(s.integrations.github?'接続確認済み':'未確認'),
+     '※タスク名・依頼内容・参加者情報は表示しません。確認専用で、操作や通知は行いません。'
+    ].join('\\n');
+    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG}});
+   }catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'管理状況を取得できませんでした。時間をおいて管理画面を確認してください。',flags:EPHEMERAL_FLAG}});}
   }
   if(data.name==='ping')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Pong! Unity Discord integration is connected.',flags:EPHEMERAL_FLAG}});
   if(data.name==='serverid'){
