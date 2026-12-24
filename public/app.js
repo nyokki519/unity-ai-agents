@@ -92,17 +92,27 @@ function renderExperiments(){
 }
 function renderSystemDiagnostics(){
  const data=state.systemDiagnostics;
- if(!data){const c=card('システム診断');c.append(el('p','診断データを取得できません。状態を再取得してください。'));return;}
+ if(!data){const c=card('システム診断');c.append(el('p','診断データを取得できません。状態を再取得してください。'));button('状態を再取得',async()=>{},c);return;}
  const names={healthy:'正常',warning:'要確認',critical:'重大',unknown:'未確認'};
  const panel=card('システム全体の診断');
  panel.append(el('p','全体判定: '+names[data.overall]),el('p','診断時刻: '+date(data.generatedAt)));
- const refreshButton=el('button','診断を再取得');refreshButton.type='button';refreshButton.addEventListener('click',()=>perform(async()=>{}));panel.append(refreshButton);
+ button('診断を再取得',async()=>{},panel);
+ const report=['Unity AI Agents システム診断','診断日時: '+date(data.generatedAt),'全体判定: '+(names[data.overall]||data.overall),'',...data.items.flatMap(item=>[item.name+' ['+(names[item.status]||item.status)+']',item.summary,'原因候補: '+item.cause,'次の対応: '+item.action,'']) ,data.disclaimer].join('\n');
+ button('診断レポートをコピー',async()=>{await navigator.clipboard.writeText(report);$('notice').textContent='個人情報・秘密値を含まない診断概要をコピーしました。';},panel);
  for(const item of data.items){
   const section=card(item.name,panel);
   section.append(el('span',names[item.status]||item.status,'badge'),el('p',item.summary),el('h3','原因候補'),el('p',item.cause),el('h3','安全な次の対応'),el('p',item.action));
+  if(item.key==='cloud')button('Worker接続を再確認',async()=>{const response=await fetch('/api/health',{cache:'no-store'});const result=await response.json();if(!response.ok||result.status!=='cloud_ready')throw new Error('Worker health check failed');$('notice').textContent='Worker: cloud_ready';},section);
+  if(item.key==='discord')button('Discord設定の準備状態を再確認',async()=>{const response=await fetch('/api/discord/health',{cache:'no-store'});const result=await response.json();if(!response.ok||result.status!=='discord_ready')throw new Error(result.status||'discord_not_ready');$('notice').textContent='Discord設定: discord_ready（実コマンド応答は別途確認が必要です）';},section);
+  if(item.key==='analytics')button('Analytics連携状況を開く',async()=>{tab='連携状況';},section);
+  if(item.key==='github')button('GitHubを読み取り再確認',async()=>{const result=await request('/api/github/sync',{});if(result.status==='cooldown')$('notice').textContent='再確認はクールダウン中です。時間をおいてください。';},section);
+  if(item.key==='automation')button('自動運転の記録を確認',async()=>{tab='ダッシュボード';},section);
+  if(item.key==='tasks')button('対象タスクを確認',async()=>{tab='タスク';},section);
  }
- const note=card('診断の範囲と注意事項');note.append(el('p',data.disclaimer),el('p','この画面は保存済み記録と現在のWorker応答から状態を推定します。Discordコマンドの実動作、外部サービスへの実通信、CloudflareやGitHubの残り無料枠、保存容量の実測値は保証しません。'));
+ const note=card('診断の範囲と注意事項');
+ note.append(el('p',data.disclaimer),el('p','Analyticsの再取得は確認タスクを作成する場合があるため、この画面からは自動実行しません。連携状況タブで内容を確認してから操作してください。'),el('p','GitHubの再確認は読み取り専用です。Worker/Discordの再確認も状態取得のみで、設定変更や修復は行いません。'),el('p','この画面は保存済み記録とWorker応答から状態を推定します。Discordコマンドの実動作、外部サービスへの実通信全般、無料枠残量、保存容量の実測値は保証しません。'));
 }
+
 function render(){
  $('mode').textContent=state.stopped?'緊急停止中':state.usage.mode==='cloud_rules_only'?'クラウド・ルール実行':'ローカル・ルール実行';$('stop').textContent=state.stopped?'停止を解除':'緊急停止';
  const nav=$('tabs'),navScroll=nav.scrollLeft;nav.replaceChildren();for(const title of tabs){const b=el('button',title);b.setAttribute('aria-current',String(tab===title));b.addEventListener('click',()=>{tab=title;render();nav.querySelector('[aria-current=true]')?.focus({preventScroll:true});});nav.append(b);}nav.scrollLeft=navScroll;
