@@ -47,6 +47,22 @@ describe('cloud console security and persistence',()=>{
   const state=await (await restarted.fetch(req('/api/state',undefined,headers))).json() as {experiments:{status:string;effect:{delta:number;improved:boolean}}[]};
   expect(state.experiments[0]).toMatchObject({status:'evaluated',effect:{delta:2,improved:true}});
  });
+ it('adds and updates improvement roadmap items through authenticated CSRF-protected APIs',async()=>{
+  const app=new CloudConsole(new MemoryStorage(),env),headers=await login(app);
+  const state=await (await app.fetch(req('/api/state',undefined,headers))).json() as {incidentRecommendations:{key:string}[];improvementRoadmap:unknown[]};
+  const key=state.incidentRecommendations[0]!.key,payload={key};
+  expect((await app.fetch(req('/api/roadmap',payload))).status).toBe(401);
+  expect((await app.fetch(req('/api/roadmap',payload,{cookie:headers.cookie}))).status).toBe(403);
+  const created=await app.fetch(req('/api/roadmap',payload,headers));expect(created.status).toBe(201);
+  const item=await created.json() as {id:string;sourceKey:string;status:string};
+  expect(item).toMatchObject({sourceKey:key,status:'planned'});
+  const updated=await app.fetch(req('/api/roadmap/'+item.id,{status:'in_progress',dueDate:'2027-01-15'},headers));
+  expect(updated.status).toBe(200);expect(await updated.json()).toMatchObject({status:'in_progress',dueDate:'2027-01-15'});
+  expect((await app.fetch(req('/api/roadmap/'+item.id,{status:'completed',dueDate:'2027-02-30'},headers))).status).toBe(400);
+  expect((await app.fetch(req('/api/roadmap/'+item.id,{status:'completed',dueDate:null,note:'private'},headers))).status).toBe(400);
+  const next=await (await app.fetch(req('/api/state',undefined,headers))).json() as {improvementRoadmap:{status:string}[]};
+  expect(next.improvementRoadmap).toHaveLength(1);expect(next.improvementRoadmap[0]!.status).toBe('in_progress');
+ });
  it('requires authenticated CSRF protection to record structured incident responses',async()=>{
   const app=new CloudConsole(new MemoryStorage(),env),headers=await login(app);
   const state=await (await app.fetch(req('/api/state',undefined,headers))).json() as {incidentHistory:{id:string}[]};
