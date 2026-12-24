@@ -12,7 +12,7 @@ const MAX_ASK_CHARS = 1000;
 export interface DiscordAskServices {
  ai?: {run(model:string,input:{messages:{role:string;content:string}[];max_tokens:number;temperature:number;stream:false}):Promise<unknown>};
  freeConfirmed?: boolean;
- claimAsk?: (interactionId:string)=>Promise<boolean>;
+ claimAsk?: (interactionId:string,userId:string)=>Promise<boolean>;
  completeAsk?: (token:string,applicationId:string,content:string)=>Promise<void>;
  waitUntil?: (promise:Promise<unknown>)=>void;
 }
@@ -96,12 +96,16 @@ export async function handleDiscordInteraction(
    const interactionId=typeof payload.id==='string'?payload.id:'';
    const token=typeof payload.token==='string'?payload.token:'';
    const applicationId=typeof payload.application_id==='string'?payload.application_id:'';
-   if(!/^\d{17,20}$/.test(interactionId)||applicationId!==UNITY_APPLICATION_ID||!token)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'この質問を処理できませんでした。もう一度試してね。',flags:EPHEMERAL_FLAG}});
+   const member=isRecord(payload.member)?payload.member:{};
+   const memberUser=isRecord(member.user)?member.user:{};
+   const user=isRecord(payload.user)?payload.user:{};
+   const userId=typeof memberUser.id==='string'?memberUser.id:typeof user.id==='string'?user.id:'';
+   if(!/^\d{17,20}$/.test(interactionId)||applicationId!==UNITY_APPLICATION_ID||!token||!/^\d{17,20}$/.test(userId))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'利用者情報を確認できませんでした。サーバー内で再度実行してね。',flags:EPHEMERAL_FLAG}});
    if(!services.ai||!services.freeConfirmed||!services.claimAsk||!services.completeAsk||!services.waitUntil)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'AI案内は現在準備中です。/faq で基本案内を確認してね。',flags:EPHEMERAL_FLAG}});
    const task=(async()=>{
     let content='ごめんね、今は回答を作れませんでした。少し時間をおいてから /faq も確認してね。';
     try{
-     const allowed=await services.claimAsk!(interactionId);
+     const allowed=await services.claimAsk!(interactionId,userId);
      if(!allowed)content='今日のAI相談枠は上限に達したか、同じ質問がすでに処理されています。基本案内は /faq で確認できます。';
      else{
       const answer=await services.ai!.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast',{messages:[
@@ -126,7 +130,7 @@ export async function handleDiscordInteraction(
   }
   if(data.name==='intro')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'🌱 **Unityへようこそ！**\n\nまずは、話せる範囲で自己紹介してみよう。\n\n**自己紹介テンプレート**\n・呼ばれたい名前：\n・好きなこと／趣味：\n・参加してみたい活動：\n・ひとこと：\n\n全部埋めなくても大丈夫。書けるところだけでOK！',flags:EPHEMERAL_FLAG}});
   if(data.name==='guide')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity Discord ガイド**\n\n1. まずは自己紹介してみよう：/intro\n2. イベントや交流の案内は、各チャンネルの投稿を確認してね。\n3. 困ったときは運営メンバーに声をかけてね。\n\n初参加・ひとり参加も歓迎！自分のペースで楽しんでね。',flags:EPHEMERAL_FLAG}});
-  if(data.name==='help')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity Discord コマンド一覧**\n\n・/help — コマンド一覧\n・/about — Unityについて\n・/faq — よくある質問\n・/channels — チャンネル案内\n・/contact — 質問・相談先\n・/ask — UnityについてAIに質問（1日2回まで）\n・/intro — 自己紹介テンプレート\n・/guide — サーバーの使い方\n・/rules — コミュニティのルール\n・/ping — Botの接続確認\n・/serverid — サーバーIDの表示\n\nUnityはカフェや趣味を楽しむ普通のコミュニティです。初参加・ひとり参加も歓迎！',flags:EPHEMERAL_FLAG}});
+  if(data.name==='help')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity Discord コマンド一覧**\n\n・/help — コマンド一覧\n・/about — Unityについて\n・/faq — よくある質問\n・/channels — チャンネル案内\n・/contact — 質問・相談先\n・/ask — UnityについてAIに質問（1人1日2回・全体20回まで）\n・/intro — 自己紹介テンプレート\n・/guide — サーバーの使い方\n・/rules — コミュニティのルール\n・/ping — Botの接続確認\n・/serverid — サーバーIDの表示\n\nUnityはカフェや趣味を楽しむ普通のコミュニティです。初参加・ひとり参加も歓迎！',flags:EPHEMERAL_FLAG}});
   if(data.name==='about')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unityについて**\n\nUnityは、カフェや趣味をきっかけに人と人がつながる、20代中心のコミュニティです。\n\n「一生ものの仲間と成長する。」を大切に、カフェ・グルメ、ボードゲーム、ダーツ、読書会、ラテアート、フットサル、交流会などを楽しんでいます。\n\n初参加・ひとり参加も歓迎！自分のペースで気軽に参加してね。',flags:EPHEMERAL_FLAG}});
   if(data.name==='faq')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity よくある質問**\n\n**Q. 初参加・ひとり参加でも大丈夫？**\nもちろん歓迎！最初は見ているだけでも大丈夫です。\n\n**Q. どんな活動がある？**\nカフェ・グルメ、ボードゲーム、ダーツ、読書会、ラテアート、フットサル、交流会などです。\n\n**Q. イベントへの参加方法は？**\n#イベント情報 の案内から公式申込ページを確認してください。Discordでの発言だけでは参加確定になりません。\n\n**Q. キャンセルや支払いについて知りたい**\nイベントごとの公式案内を確認してください。案内に記載がない場合は #質問・お問い合わせ で運営へ確認してください。\n\n**Q. 何を話せばいい？**\n#自己紹介 や #雑談 で、話せる範囲から気軽にどうぞ！',flags:EPHEMERAL_FLAG}});
   if(data.name==='channels')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**チャンネル案内**\n\n・#はじめに — 最初の案内\n・#ルール・ガイド — 参加前に確認したいルール\n・#お知らせ — 運営からの案内\n・#自己紹介 — 自己紹介や挨拶\n・#質問・お問い合わせ — 困ったときの相談\n・#雑談 — 気軽なおしゃべり\n・#カフェ・グルメ — お店や食べ物の話\n・#イベント情報 — 開催予定・申込案内\n・#参加者交流 — 活動を横断した交流\n・#ボードゲーム / #ダーツ / #読書会 / #ラテアート / #フットサル — 活動ごとの交流\n・#趣味・おすすめ / #写真・思い出 — 好きなものや思い出の共有\n\n迷ったら #雑談 か #質問・お問い合わせ へどうぞ！',flags:EPHEMERAL_FLAG}});
