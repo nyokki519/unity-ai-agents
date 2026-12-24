@@ -417,3 +417,14 @@ api.github.comの許可は反映され、gh api userでnyokki519を確認した�
 - The dashboard shows add controls, progress selectors, optional due dates, and completion timestamps. It does not create tasks, execute recommendations, send notifications, or write to Analytics/Discord/other Unity services.
 - No new paid service, AI call, external write, permission or secret change.
 - Pending: CI verification, review, merge, production deploy and readiness checks.
+
+
+## Prioritized improvement roadmap (2026-12-25 JST・production deployed)
+- PR #42 merged as `a3dd14e86e1f700bc853b6d615710abce035a056`.
+- Free-only verification run `51688291772` passed: 160 tests across 28 files, TypeScript typecheck, build, Wrangler dry-run, and Worker/SQLite smoke.
+- Production deployment run `51688419782` succeeded, including existing read-only Analytics check, synchronization of the two existing Worker secrets, Worker deployment, and readiness checks. Live `/api/health` returned `cloud_ready`; `/api/discord/health` returned `discord_ready`.
+- Production `/app.js` confirms the Improvement Roadmap panel and `/api/roadmap` controls are served.
+- Stores selected diagnostic recommendations separately under `improvement-roadmap-v1`; existing task state/schema and task records are unchanged. The server derives recommendation content from current diagnostics and validated incident history.
+- Tracks priority, title/reason/next step, status (planned/in progress/completed/deferred), optional date, and completion timestamp. Duplicate adds are idempotent; 100-item cap fails closed without pruning; no free-text notes.
+- Authenticated and CSRF-protected API; no task creation/execution, notifications, Analytics/Discord writes, external writes, AI calls, paid services, secret or permission changes.
+- Dashboard location: reload the admin page, open **システム診断**, then use **改善ロードマップ**.
