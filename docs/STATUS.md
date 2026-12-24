@@ -1,3 +1,13 @@
+## Discord rollout final checkpoint (2026-12-24 JST)
+- PR #22 merged: deploy workflow now runs for any `src/**` change and checks both `/api/health` and `/api/discord/health` after deployment. Missing cloud settings, Discord public key, Workers AI binding, or Free confirmation fail readiness without exposing values.
+- Added read-only `GET /api/discord/health`; it returns only ready/not-ready and requires a valid Discord public key, AI binding, Free confirmation, admin secret length, and matching HTTPS origin.
+- Corrected `/channels` to match audited live channel names (`#ルール・ガイド`, `#参加者交流`); added tests for exact labels, wrong guild/app, and 1001-character /ask input.
+- Verification run 51593797636 succeeded: 121 tests across 21 files, typecheck, build, Cloudflare dry-run, and local Worker/SQLite smoke all passed.
+- Deployment run 51593911744 succeeded. Worker version `02c8d579-863a-4d26-9060-2438a4856f21`; both cloud and Discord readiness probes passed.
+- Command-registration run 51593975340 succeeded and Discord confirmed all 11 managed commands. Unrelated global commands were preserved.
+- Remaining live check: invoke `/ask` in Discord and confirm the model returns an ephemeral answer. CI and readiness probes do not prove a successful live model inference/webhook response.
+- No Gateway, message-content intent, DM monitoring, role assignment, moderation, paid fallback, or Unity MIX/Analytics/Supabase changes.
+
 ## Discord AI and helper rollout checkpoint (2026-12-24 JST)
 - PR #18 merged: /about, /faq, /channels, /contact; 114 tests, typecheck, build, Cloudflare dry-run, and Worker smoke passed. Command registration run 51585831044 confirmed 10 commands.
 - PR #20 merged: opt-in /ask using existing Workers AI Free binding; two requests/day server-wide, 256 output tokens, 1000-character input, no stored/logged questions or answers, and no automated side effects. Verification run 51586664061 passed 118 tests across 21 files, typecheck, build, Cloudflare dry-run, and Worker smoke.
