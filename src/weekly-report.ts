@@ -38,7 +38,21 @@ export async function runWeeklyReport(store:StateStore,storage:StoragePort,ai:AI
   const current=project(currentRow),previous=project(previousRow);
   let parsed:ReturnType<typeof AIReport.parse>|null=null,aiStatus:Stored['aiStatus']='not_run';
   if(current&&ai&&botToken&&state.stopped===false){
-   try{const input=JSON.stringify({period:week,current,previous,unavailable:['revenue','repeatRate','satisfaction','announcementHistory','applicationFlow']});if(input.length<=6000){const response=await ai.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast',{messages:[{role:'system',content:'Unityの週次運営データを短く分析する補助役です。入力は集計値のみ。カフェ・趣味コミュニティの運営向けに、事実と未検証の確認案を分けて日本語で提案。比較Scopesが同じ場合だけ差分に触れ、因果を断定しない。PV累計を期間流入と解釈しない。未取得は推測しない。出力はJSONのみ: {"summary":"...","proposals":[{"action":"...","reason":"...","effect":"...","effort":"low|medium|high","risk":"...","verification":"..."}],"unverified":["..."]}。提案は最大2件。'},{role:'user',content:input}],max_tokens:700,temperature:0.2,stream:false});const raw=(response as {response?:unknown})?.response;if(typeof raw==='string'&&raw.length<=12000){const checked=AIReport.safeParse(JSON.parse(raw));if(checked.success){parsed=checked.data;aiStatus='succeeded';}else aiStatus='unavailable';}else aiStatus='unavailable';}}}catch{aiStatus='unavailable';}
+   try{
+    const input=JSON.stringify({period:week,current,previous,unavailable:['revenue','repeatRate','satisfaction','announcementHistory','applicationFlow']});
+    if(input.length<=6000){
+     const response=await ai.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast',{messages:[
+      {role:'system',content:'Unityの週次運営データを短く分析する補助役です。入力は集計値のみ。カフェ・趣味コミュニティの運営向けに、事実と未検証の確認案を分けて日本語で提案。比較Scopesが同じ場合だけ差分に触れ、因果を断定しない。PV累計を期間流入と解釈しない。未取得は推測しない。出力はJSONのみ: {"summary":"...","proposals":[{"action":"...","reason":"...","effect":"...","effort":"low|medium|high","risk":"...","verification":"..."}],"unverified":["..."]}。提案は最大2件。'},
+      {role:'user',content:input}
+     ],max_tokens:700,temperature:0.2,stream:false});
+     const raw=(response as {response?:unknown})?.response;
+     if(typeof raw==='string'&&raw.length<=12000){
+      const checked=AIReport.safeParse(JSON.parse(raw));
+      if(checked.success){parsed=checked.data;aiStatus='succeeded';}
+      else aiStatus='unavailable';
+     }else aiStatus='unavailable';
+    }else aiStatus='unavailable';
+   }catch{aiStatus='unavailable';}
   }else if(current)aiStatus='unavailable';
   const content=buildContent(week,current,previous,parsed,aiStatus);
   record={...record,status:'prepared',content,aiStatus,updatedAt:new Date().toISOString()};
