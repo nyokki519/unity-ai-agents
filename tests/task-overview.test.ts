@@ -34,8 +34,8 @@ it('detects status-specific stagnation without flagging fresh or future-dated ta
  ];
  const result=taskOverview(s,now);
  expect(result.stagnation.items.map(x=>x.id)).toEqual(['queued-stale','running-stale','failed']);
- expect(result.stagnation.items[0].thresholdHours).toBe(24);
- expect(result.stagnation.items[1].thresholdHours).toBe(2);
+ expect(result.stagnation.items[0]!.thresholdHours).toBe(24);
+ expect(result.stagnation.items[1]!.thresholdHours).toBe(2);
 });
 it('does not mutate persisted tasks',()=>{
  const s=emptyState();s.tasks=[task('a','failed','2026-12-24T00:00:00.000Z')];const before=structuredClone(s.tasks);
