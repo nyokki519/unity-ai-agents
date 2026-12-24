@@ -1,0 +1,48 @@
+import {randomUUID} from 'node:crypto';
+import {z} from 'zod';
+import type {DiagnosticItem,DiagnosticStatus} from './system-diagnostics.js';
+
+const Transition=z.object({at:z.string().datetime(),status:z.enum(['healthy','warning','critical','unknown'])}).strict();
+const Incident=z.object({
+ id:z.string().uuid(),key:z.string().min(1).max(40),status:z.enum(['warning','critical','unknown']),
+ firstSeenAt:z.string().datetime(),lastSeenAt:z.string().datetime(),occurrenceCount:z.number().int().min(1),
+ resolvedAt:z.string().datetime().nullable(),transitions:z.array(Transition).max(20)
+}).strict();
+export type IncidentRecord=z.infer<typeof Incident>;
+type History={version:1;items:IncidentRecord[]};
+interface IncidentStorage{
+ get<T>(key:string):Promise<T|undefined>;
+ put(key:string,value:unknown):Promise<unknown>;
+ transaction<T>(fn:(storage:IncidentStorage)=>Promise<T>):Promise<T>;
+}
+const KEY='system-incidents-v1',MAX=100,COOLDOWN=60*60*1000;
+const HistorySchema=z.object({version:z.literal(1),items:z.array(Incident).max(MAX)}).strict();
+
+/** Record only diagnostic state transitions. No task text, integration payloads, or user data are stored. */
+export async function recordSystemIncidents(storage:IncidentStorage,items:DiagnosticItem[],now=new Date()):Promise<{items:IncidentRecord[];recordingStatus:'saved'|'capacity'}>{
+ return storage.transaction(async s=>{
+  const raw=await s.get<unknown>(KEY),history=raw===undefined?{version:1 as const,items:[]}:HistorySchema.parse(raw);
+  const rows=history.items.map(x=>({...x,transitions:[...x.transitions]}));
+  let changed=false;
+  for(const diagnostic of items){
+   const activeIndex=rows.findIndex(x=>x.key===diagnostic.key&&x.resolvedAt===null);
+   if(diagnostic.status==='healthy'){
+    if(activeIndex>=0){const active=rows[activeIndex]!;active.resolvedAt=now.toISOString();active.lastSeenAt=now.toISOString();active.transitions=[...active.transitions,{at:now.toISOString(),status:'healthy'}].slice(-20);changed=true;}
+    continue;
+   }
+   if(activeIndex<0){
+    if(rows.length>=MAX)return {items:rows,recordingStatus:'capacity' as const};
+    rows.push({id:randomUUID(),key:diagnostic.key,status:diagnostic.status,firstSeenAt:now.toISOString(),lastSeenAt:now.toISOString(),occurrenceCount:1,resolvedAt:null,transitions:[{at:now.toISOString(),status:diagnostic.status}]});
+    changed=true;continue;
+   }
+   const active=rows[activeIndex]!;
+   if(active.status!==diagnostic.status){
+    active.status=diagnostic.status;active.lastSeenAt=now.toISOString();active.occurrenceCount++;active.transitions=[...active.transitions,{at:now.toISOString(),status:diagnostic.status}].slice(-20);changed=true;
+   }else if(now.getTime()-Date.parse(active.lastSeenAt)>=COOLDOWN){
+    active.lastSeenAt=now.toISOString();active.occurrenceCount++;changed=true;
+   }
+  }
+  if(changed)await s.put(KEY,{version:1,items:rows});
+  return {items:rows,recordingStatus:'saved' as const};
+ });
+}
