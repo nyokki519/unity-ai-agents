@@ -117,7 +117,7 @@ function renderSystemDiagnostics(){
    ['対象インシデント',insights.sampleIncidents,'最大100件の保存履歴から'],
    ['未解決',insights.unresolved,'対象期間内の最終状態'],
    ['再発記録',insights.recurrentIncidents,'観測回数が2回以上の記録'],
-   ['再発観測',insights.recurrenceObservations,'初回を除く観測回数']
+   ['再発観測（累計）',insights.recurrenceObservations,'対象記録の保存期間全体・30日内に限定しない']
   ]){const tile=el('div',undefined,'metric-tile');tile.append(el('p',label,'metric-label'),el('p',String(value),'metric-value'),el('small',caption));grid.append(tile);}
   summary.append(grid,el('p','対応結果の記録 '+insights.responseCount+'件 / 期間開始 '+date(insights.windowStart)));
   summary.append(el('h3','繰り返し発生している領域'));
