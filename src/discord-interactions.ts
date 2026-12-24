@@ -96,12 +96,13 @@ export async function handleDiscordInteraction(
    const interactionId=typeof payload.id==='string'?payload.id:'';
    const token=typeof payload.token==='string'?payload.token:'';
    const applicationId=typeof payload.application_id==='string'?payload.application_id:'';
+   if(!/^\d{17,20}$/.test(interactionId)||applicationId!==UNITY_APPLICATION_ID||!token)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'この質問を処理できませんでした。もう一度試してね。',flags:EPHEMERAL_FLAG}});
+   if(!services.ai||!services.freeConfirmed||!services.claimAsk||!services.completeAsk||!services.waitUntil)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'AI案内は現在準備中です。/faq で基本案内を確認してね。',flags:EPHEMERAL_FLAG}});
    const member=isRecord(payload.member)?payload.member:{};
    const memberUser=isRecord(member.user)?member.user:{};
    const user=isRecord(payload.user)?payload.user:{};
    const userId=typeof memberUser.id==='string'?memberUser.id:typeof user.id==='string'?user.id:'';
-   if(!/^\d{17,20}$/.test(interactionId)||applicationId!==UNITY_APPLICATION_ID||!token||!/^\d{17,20}$/.test(userId))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'利用者情報を確認できませんでした。サーバー内で再度実行してね。',flags:EPHEMERAL_FLAG}});
-   if(!services.ai||!services.freeConfirmed||!services.claimAsk||!services.completeAsk||!services.waitUntil)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'AI案内は現在準備中です。/faq で基本案内を確認してね。',flags:EPHEMERAL_FLAG}});
+   if(!/^\d{17,20}$/.test(userId))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'利用者情報を確認できませんでした。サーバー内で再度実行してね。',flags:EPHEMERAL_FLAG}});
    const task=(async()=>{
     let content='ごめんね、今は回答を作れませんでした。少し時間をおいてから /faq も確認してね。';
     try{
