@@ -109,6 +109,21 @@ function renderSystemDiagnostics(){
   if(item.key==='automation')button('自動運転の記録を確認',async()=>{tab='ダッシュボード';},section);
   if(item.key==='tasks')button('対象タスクを確認',async()=>{tab='タスク';},section);
  }
+ const history=card('インシデント履歴');
+ const incidents=Array.isArray(state.incidentHistory)?state.incidentHistory:[];
+ const active=incidents.filter(x=>!x.resolvedAt),recent=[...incidents].sort((a,b)=>Date.parse(b.lastSeenAt)-Date.parse(a.lastSeenAt)).slice(0,20);
+ history.append(el('p','現在の未解決 '+active.length+'件 / 保存履歴 '+incidents.length+'件（最大100件・古い履歴は自動削除しません）'));
+ if(!incidents.length)history.append(el('p','まだインシデントはありません。診断で要確認・重大・未確認が検出されると、状態変化を記録します。'));
+ for(const incident of recent){
+  const section=el('section',undefined,'incident-entry');
+  const label={cloud:'Worker',discord:'Discord',analytics:'Analytics',github:'GitHub',automation:'定期処理・AI',tasks:'タスク'}[incident.key]||incident.key;
+  section.append(el('h3',label+' · '+({warning:'要確認',critical:'重大',unknown:'未確認'}[incident.status]||incident.status)+(incident.resolvedAt?' · 解決済み':' · 未解決')));
+  section.append(el('p','初回検知: '+date(incident.firstSeenAt)),el('p','最終確認: '+date(incident.lastSeenAt)),el('p','観測回数: '+incident.occurrenceCount+'回'));
+  if(incident.resolvedAt)section.append(el('p','正常復帰: '+date(incident.resolvedAt)));
+  if(incident.transitions?.length)section.append(el('p','状態変化: '+incident.transitions.map(x=>({healthy:'正常',warning:'要確認',critical:'重大',unknown:'未確認'}[x.status]||x.status)+' ('+date(x.at)+')').join(' → ')));
+  history.append(section);
+ }
+ if(state.incidentHistoryStatus==='capacity')history.append(el('p','履歴が100件に達したため、新しいインシデントの追加を停止しています。過去の記録は削除していません。','status-warning'));
  const note=card('診断の範囲と注意事項');
  note.append(el('p',data.disclaimer),el('p','Analyticsの再取得は確認タスクを作成する場合があるため、この画面からは自動実行しません。連携状況タブで内容を確認してから操作してください。'),el('p','GitHubの再確認は読み取り専用です。Worker/Discordの再確認も状態取得のみで、設定変更や修復は行いません。'),el('p','この画面は保存済み記録とWorker応答から状態を推定します。Discordコマンドの実動作、外部サービスへの実通信全般、無料枠残量、保存容量の実測値は保証しません。'));
 }
