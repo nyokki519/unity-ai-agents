@@ -287,19 +287,19 @@ function render(){
   const a=state.autonomy||{mode:'disabled',cycle:{status:'idle',reason:null,startedAt:null,finishedAt:null,candidates:0},lease:null};
   const c=card('Unity 自律運転コントロール');
   c.append(el('p','現在のモード: '+({disabled:'無効',observe:'観測',plan:'計画プレビュー'}[a.mode]||a.mode),'badge'));
-  c.append(el('p','この段階は管理画面からの手動サイクルのみです。保存済みの診断・タスク概要を読むだけで、AI呼び出し・外部通信・タスク作成・タスク実行・Discord通知は行いません。定期スケジュールはまだ追加していません。'));
+  c.append(el('p','管理画面からの手動サイクルのみです。観測モードは読み取り専用、計画モードは保存済み診断から最大3件の内部レビュータスクを重複なく登録します。タスクは実行せず、AI呼び出し・外部通信・Discord通知も行いません。定期スケジュールはまだ追加していません。'));
   c.append(el('p','前回の状態: '+({idle:'未実行',running:'実行中',succeeded:'完了',skipped:'見送り',failed:'失敗'}[a.cycle.status]||a.cycle.status)+' / 候補数 '+a.cycle.candidates));
   if(a.cycle.startedAt)c.append(el('p','開始: '+date(a.cycle.startedAt)));
   if(a.cycle.finishedAt)c.append(el('p','終了: '+date(a.cycle.finishedAt)));
   if(a.cycle.reason)c.append(el('p','理由コード: '+a.cycle.reason));
   if(a.lease)c.append(el('p','実行リース期限: '+date(a.lease.expiresAt)));
   const modes=el('div',undefined,'button-row');
-  for(const [mode,label] of [['disabled','無効にする'],['observe','観測モード'],['plan','計画プレビューモード']]){
+  for(const [mode,label] of [['disabled','無効にする'],['observe','観測モード'],['plan','計画モード（内部タスク作成）']]){
    const b=el('button',label);b.type='button';b.disabled=a.mode===mode;b.addEventListener('click',()=>perform(async()=>{await request('/api/autonomy/mode',{mode});}));modes.append(b);
   }
   c.append(modes);
-  const run=el('button','1回だけ手動チェック');run.type='button';run.disabled=a.mode==='disabled'||!!a.lease;run.addEventListener('click',()=>perform(async()=>{const result=await request('/api/autonomy/cycle',{});$('notice').textContent='サイクル結果: '+result.status+' / '+(result.reason||'')+' / 候補 '+(result.candidates||0)+'件';}));c.append(run);
-  c.append(el('small','計画プレビューは候補件数の確認までです。タスクの自動登録・実行はまだ実装していません。緊急停止が有効な場合はサイクルを開始しません。'));
+  const run=el('button','1回だけ手動チェック');run.type='button';run.disabled=a.mode==='disabled'||!!a.lease;run.addEventListener('click',()=>perform(async()=>{const result=await request('/api/autonomy/cycle',{});$('notice').textContent='サイクル結果: '+result.status+' / 候補 '+(result.candidates||0)+'件 / 新規タスク '+(result.createdTasks||0)+'件 / 重複 '+(result.existingTasks||0)+'件';}));c.append(run);
+  c.append(el('small','計画モードでは内部レビュータスクを最大3件登録します。登録タスクは人が確認するまで実行されません。緊急停止時は新規登録を拒否します。'));
  }
  if(tab==='監査ログ'){const c=card('操作・エラー・監査ログ');for(const a of [...state.audit].reverse().slice(0,100))c.append(el('p',`${date(a.at)} / ${a.event} / ${a.code||'—'} / ${a.taskId||''}`));if(!state.audit.length)c.append(el('p','操作記録はありません。'));}
  if(tab==='設定'){const c=card('安全な初期設定');c.append(el('p','許可リポジトリ: nyokki519/unity-ai-agents'),el('p','外部接続先: api.github.com / unity-analytics.vercel.app（GETのみ） / 無料推論: 固定Workers AI binding / 有料推論・有料fallbackなし / 定期監視: ダッシュボードで確認'),el('p','追加費用0円の構成です。Cloudflare版はWorkers Free限定で、無料上限時は処理が停止します。'),el('p','GitHub Actions無料枠利用量: 未接続 / クラウド利用量: 未接続'),el('p','認証済みセッションは1時間。管理者トークンはブラウザ保存しません。'),el('p','iPhone対応。クラウド版は設定したHTTPSアドレスで利用できます。ローカル版は端末内でのみ接続できます。'));details(c,'利用状況',JSON.stringify(state.usage,null,2));details(c,'権限レベルと固定ポリシー',JSON.stringify(state.policy,null,2));}
