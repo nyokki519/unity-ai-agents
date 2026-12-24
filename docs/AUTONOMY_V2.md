@@ -64,7 +64,7 @@ Implement the control-plane primitives before any unattended AI inference or cod
 - Create at most 3 idempotent internal review tasks per cycle. Never auto-advance tasks in this milestone.
 - Skip on stale/missing/partial inputs, emergency stop, missing owner/free confirmation, active lease, storage capacity, or malformed state.
 - Authenticated CSRF-protected dashboard controls to inspect status, change mode, and invoke one manual read-only cycle. Enabling `observe` or `plan` must be an explicit owner action; no default enablement.
-- Structured audit entries with allowlisted reason codes only; no arbitrary free text.
+- This slice retains only bounded cycle status and allowlisted reason codes. A dedicated autonomy audit event stream is deferred until scheduled execution is introduced; no arbitrary free text is stored.
 - Unit tests for overlap, lease expiry, stop during run, bounded candidate count, malformed state, authentication, CSRF, and persistence. Stale-input and task-idempotency tests are required when task generation is introduced.
 - No new cron trigger until the primitive is tested. Then add a separate low-frequency trigger only after a PR review and verification. Preserve existing cron schedules.
 
