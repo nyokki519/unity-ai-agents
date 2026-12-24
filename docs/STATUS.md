@@ -1,7 +1,8 @@
-## Task portfolio overview (2026-12-25 JST・PR検証待ち)
-- Added a read-only task portfolio summary for the dashboard: open/completed/failed counts, human handoff/approval waiting, status breakdown, priority distribution, and oldest actionable task age.
+## Task portfolio overview (2026-12-25 JST・本番反映済み)
+- PR #27 merged to main as `b479565`. Added a read-only dashboard portfolio: open/completed/failed counts, human handoff/approval waiting, status breakdown, priority distribution, and oldest actionable task age.
 - Failed and approval-waiting tasks remain actionable; only succeeded tasks count as completed. Future-dated records are excluded from oldest-age calculation. No state schema, storage, permissions, network calls, AI calls, or task execution changes.
-- Added focused tests for status classification, empty/future-dated queues, and input immutability. Pending CI, review, and merge.
+- Verification run 51610466895 passed: 126 tests across 23 files, typecheck, build, Wrangler dry-run, and Worker/SQLite smoke.
+- Production deployment run 51610581308 succeeded. Existing Worker deployed as version `04da151f-b8d5-4189-ac04-86d022c1526d`; Analytics/Discord secret sync succeeded and both `/api/health` and `/api/discord/health` readiness checks passed. Existing daily and weekly Cron triggers were retained.
 
 ## Weekly Discord report production rollout (2026-12-24 JST)
 - PR #25 merged (`b8766f9`): weekly report implementation and tests. Final verification on the implementation branch passed: 123 tests across 22 files, typecheck, build, Wrangler dry-run, and Worker/SQLite smoke.
