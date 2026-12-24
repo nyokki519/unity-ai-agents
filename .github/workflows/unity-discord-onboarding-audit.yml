@@ -24,7 +24,7 @@ jobs:
           const token = process.env.DISCORD_BOT_TOKEN;
           const guildId = process.env.GUILD_ID;
           if (!token || token.length < 20) throw new Error('Missing DISCORD_BOT_TOKEN repository secret.');
-          if (!/^\\d{17,20}$/.test(guildId ?? '')) throw new Error('Guild ID is invalid.');
+          if (!/^\d{17,20}$/.test(guildId ?? '')) throw new Error('Guild ID is invalid.');
           const base = 'https://discord.com/api/v10';
           const headers = { Authorization: `Bot ${token}` };
           async function api(path) {
