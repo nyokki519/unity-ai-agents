@@ -62,6 +62,19 @@ export class CloudConsole {
   if(mutation&&req.headers.get('Origin')!==origin)return json({error:'origin_rejected'},403);
   if(req.headers.get('Sec-Fetch-Site')==='cross-site')return json({error:'origin_rejected'},403);
   const path=url.pathname;
+  if(path==='/_internal/discord-agent-status'){
+   if(req.method!=='GET'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
+   try{
+    const state=await this.store.read(),summary=view(state),experiments=await readExperiments(this.storage),dailyValue=await this.storage.get(DAILY_KEY),daily=dailyValue?DailyRecord.parse(dailyValue):null;
+    return json({
+     stopped:state.stopped,
+     tasks:{open:summary.taskOverview.open,failed:summary.taskOverview.failed,awaitingHuman:summary.taskOverview.awaitingHuman,overdue:summary.taskOverview.overdue.count,stalled:summary.taskOverview.stagnation.items.length},
+     experiments:{total:experiments.length,planned:experiments.filter(x=>x.status==='planned').length,implemented:experiments.filter(x=>x.status==='implemented').length,evaluated:experiments.filter(x=>x.status==='evaluated').length},
+     daily:daily?{status:daily.status,created:daily.created,startedAt:daily.startedAt}:null,
+     integrations:{analytics:!!state.analytics?.snapshot&&!state.analytics.error,github:!!state.github?.snapshot&&!state.github.error}
+    });
+   }catch{return json({error:'status_unavailable'},503);}
+  }
   if(path==='/_internal/discord-ai-claim'){
    if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
    try{
