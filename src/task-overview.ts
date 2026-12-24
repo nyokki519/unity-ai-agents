@@ -1,6 +1,7 @@
 import type {StateData} from './model.js';
 
 const openStatuses=['queued','running','awaiting_inference','awaiting_approval','blocked','paused','failed'] as const;
+const stagnationThresholdHours:Partial<Record<typeof openStatuses[number],number>>={queued:24,running:2,awaiting_inference:48,awaiting_approval:48,blocked:24,paused:168};
 
 /** Read-only task portfolio summary. Failed and approval-waiting tasks remain actionable. */
 export function taskOverview(s:Pick<StateData,'tasks'>,now=new Date()){
@@ -19,5 +20,20 @@ export function taskOverview(s:Pick<StateData,'tasks'>,now=new Date()){
   counts,
   oldestOpen:oldest?{...oldest,ageHours:Math.floor((now.getTime()-Date.parse(oldest.createdAt))/3600000)}:null,
   priority:{high:open.filter(t=>t.priority===1).length,normal:open.filter(t=>t.priority===2).length,low:open.filter(t=>t.priority===3).length},
+  stagnation:(()=>{
+   const items:Array<{id:string;status:string;updatedAt:string;ageHours:number|null;thresholdHours:number;reason:string}>=[];
+   for(const task of open){
+    const updated=Date.parse(task.updatedAt);
+    const ageHours=Number.isFinite(updated)&&updated<=now.getTime()?Math.floor((now.getTime()-updated)/3600000):null;
+    if(task.status==='failed'){
+     items.push({id:task.id,status:task.status,updatedAt:task.updatedAt,ageHours,thresholdHours:0,reason:'失敗状態のため確認が必要'});
+     continue;
+    }
+    const threshold=stagnationThresholdHours[task.status as keyof typeof stagnationThresholdHours];
+    if(ageHours!==null&&threshold!==undefined&&ageHours>=threshold)items.push({id:task.id,status:task.status,updatedAt:task.updatedAt,ageHours,thresholdHours:threshold,reason:'状態更新から'+threshold+'時間以上経過'});
+   }
+   items.sort((a,b)=>(b.ageHours??-1)-(a.ageHours??-1));
+   return {thresholdHours:stagnationThresholdHours,items:items.slice(0,20)};
+  })(),
  };
 }

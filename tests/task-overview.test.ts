@@ -24,6 +24,19 @@ it('handles empty queues and ignores future-dated tasks when finding the oldest'
  const s=emptyState();expect(taskOverview(s,now).open).toBe(0);s.tasks=[task('future','paused','2026-12-26T00:00:00.000Z')];
  expect(taskOverview(s,now).oldestOpen).toBeNull();expect(taskOverview(s,now).counts.paused).toBe(1);
 });
+it('detects status-specific stagnation without flagging fresh or future-dated tasks',()=>{
+ const s=emptyState();s.tasks=[
+  {...task('queued-stale','queued','2026-12-24T00:00:00.000Z'),updatedAt:'2026-12-24T00:00:00.000Z'},
+  {...task('running-stale','running','2026-12-24T23:00:00.000Z'),updatedAt:'2026-12-24T21:00:00.000Z'},
+  {...task('human-fresh','awaiting_approval','2026-12-24T23:30:00.000Z'),updatedAt:'2026-12-24T23:30:00.000Z'},
+  {...task('future','blocked','2026-12-24T00:00:00.000Z'),updatedAt:'2026-12-26T00:00:00.000Z'},
+  {...task('failed','failed','2026-12-24T23:00:00.000Z'),updatedAt:'2026-12-24T23:00:00.000Z'},
+ ];
+ const result=taskOverview(s,now);
+ expect(result.stagnation.items.map(x=>x.id)).toEqual(['queued-stale','running-stale','failed']);
+ expect(result.stagnation.items[0]!.thresholdHours).toBe(24);
+ expect(result.stagnation.items[1]!.thresholdHours).toBe(2);
+});
 it('does not mutate persisted tasks',()=>{
  const s=emptyState();s.tasks=[task('a','failed','2026-12-24T00:00:00.000Z')];const before=structuredClone(s.tasks);
  taskOverview(s,now);expect(s.tasks).toEqual(before);

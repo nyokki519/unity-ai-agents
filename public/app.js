@@ -71,6 +71,13 @@ function render(){
    c.append(el('p','対応中の優先度: 高 '+r.priority.high+' / 通常 '+r.priority.normal+' / 低 '+r.priority.low));
    if(r.oldestOpen)c.append(el('p','最も古い未完了タスク: '+date(r.oldestOpen.createdAt)+'（'+r.oldestOpen.ageHours+'時間経過・'+labels[r.oldestOpen.status]+ '）'));
    else c.append(el('p','対応が必要な未完了タスクはありません。'));
+   const stalled=r.stagnation?.items??[],alert=el('div',undefined,'stagnation-summary');
+   alert.append(el('h3','停滞・要確認タスク（読み取り専用）'));
+   alert.append(el('p',stalled.length+'件を検出。実行待ち24h・実行中2h・人の確認待ち48h・依存/確認待ち24h・中断7日を目安にしています。失敗は即時表示。'));
+   if(stalled.length){const list=el('ul');for(const item of stalled){const row=el('li');row.append(el('strong',(labels[item.status]||item.status)+' · '+(item.ageHours===null?'経過時間不明':item.ageHours+'時間経過')),el('p',item.reason));list.append(row);}alert.append(list);}
+   else alert.append(el('p','現在、設定した停滞基準に該当するタスクはありません。'));
+   alert.append(el('small','この第1段階では期限日時の項目がタスクに存在しないため、期限超過は判定しません。タスクの保存内容・状態は変更しません。'));
+   c.append(alert);
    button('タスク一覧を開く',async()=>{tab='タスク';},c);
   }
 
