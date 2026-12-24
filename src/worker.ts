@@ -10,13 +10,14 @@ interface Env extends CloudEnv {
 export class UnityConsole {
  private console:CloudConsole;
  constructor(private ctx:Context,env:CloudEnv){this.console=new CloudConsole(ctx.storage,env);}
- fetch(request:Request){if(new URL(request.url).pathname==='/_internal/daily')return this.console.fetch(request);return this.ctx.blockConcurrencyWhile(()=>this.console.fetch(request));}
+ fetch(request:Request){if(['/_internal/daily','/_internal/weekly-report'].includes(new URL(request.url).pathname))return this.console.fetch(request);return this.ctx.blockConcurrencyWhile(()=>this.console.fetch(request));}
 }
 export default {
- async scheduled(_event:unknown,env:Env):Promise<void>{
+ async scheduled(event:{cron?:string},env:Env):Promise<void>{
   if(env.UNITY_FREE_CLOUD_CONFIRMED!=='true'||(env.UNITY_ADMIN_TOKEN?.length??0)<32||!env.UNITY_PUBLIC_ORIGIN?.startsWith('https://'))return;
-  const req=new Request(env.UNITY_PUBLIC_ORIGIN+'/_internal/daily',{method:'POST',headers:{Origin:env.UNITY_PUBLIC_ORIGIN,Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN}});
-  const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(req);if(!response.ok)throw new Error('daily_run_failed');
+  const weekly=event.cron==='30 23 * * 0',path=weekly?'/_internal/weekly-report':'/_internal/daily';
+  const req=new Request(env.UNITY_PUBLIC_ORIGIN+path,{method:'POST',headers:{Origin:env.UNITY_PUBLIC_ORIGIN,Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN}});
+  const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(req);if(!response.ok)throw new Error(weekly?'weekly_report_failed':'daily_run_failed');
  },
  async fetch(request:Request,env:Env,ctx?:{waitUntil(promise:Promise<unknown>):void}):Promise<Response>{
   const url=new URL(request.url);

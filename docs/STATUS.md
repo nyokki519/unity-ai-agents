@@ -1,3 +1,11 @@
+## Weekly staff report implementation (2026-12-24 JST・CI待ち)
+- Added a Monday 08:30 JST cron (Sunday 23:30 UTC) alongside the existing daily 07:40 JST Analytics job.
+- Weekly report reads only the latest successful, complete daily aggregate snapshot for the previous Monday–Sunday week from the existing 90-day OperationsHistory. It compares with the prior week's latest complete snapshot only when metric scope hashes match; no event names, IDs, member data, or free text are included.
+- Uses the existing Workers AI Free binding/model once per week for a bounded Japanese summary and up to two unverified operational checks. Deterministic numeric report remains available if AI is unavailable. No paid fallback.
+- Posts only to the unique exact text channel `モデレーション記録` in the fixed Unity guild, resolved through Discord's guild-channel API at runtime; fails closed on zero/multiple matches and requires an @everyone VIEW_CHANNEL deny on the channel or inherited category before posting. No mentions. Uses a stable weekly nonce and durable per-week state to avoid duplicate posts.
+- Emergency stop blocks delivery. Report is held if the current week's complete snapshot is missing/stale; null values remain unavailable, and revenue/repeat/satisfaction are never inferred. Discord bot token is synchronized from the existing GitHub Actions secret to the existing Worker secret without printing it.
+- Added focused delivery/idempotency/stop tests. Pending: CI, code review, merge, production Worker deployment, and first live scheduled/manual delivery check. Do not call this live until those checks pass.
+
 ## Discord rollout final checkpoint (2026-12-24 JST)
 - PR #22 merged: deploy workflow now runs for any `src/**` change and checks both `/api/health` and `/api/discord/health` after deployment. Missing cloud settings, Discord public key, Workers AI binding, or Free confirmation fail readiness without exposing values.
 - Added read-only `GET /api/discord/health`; it returns only ready/not-ready and requires a valid Discord public key, AI binding, Free confirmation, admin secret length, and matching HTTPS origin.
