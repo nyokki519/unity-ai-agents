@@ -154,13 +154,16 @@ export class CloudConsole {
       const allowedKeys=new Set(['cloud','discord','analytics','github','automation','tasks']);
       for(const item of actionable){
        if(!allowedKeys.has(item.key))continue;
+       const idempotencyKey=`autonomy:v1:${today}:${item.key}`;
+       const prior=await this.store.read();
+       const knownTaskIds=new Set(prior.tasks.map(task=>task.id));
        const task=await this.engine.create({
         instruction:`このシステムの稼働状態を確認し、診断項目 ${item.key} (${item.status}) の原因と安全な確認手順を整理してください。外部操作・設定変更・通知・実行は行わないでください。`,
-        idempotencyKey:`autonomy:v1:${today}:${item.key}`,
+        idempotencyKey,
         priority:item.status==='critical'?1:2
        },{stopCount:claim.stopCount});
-       if(task.createdAt===today||task.status==='queued')createdTasks++;
-       else existingTasks++;
+       if(knownTaskIds.has(task.id))existingTasks++;
+       else createdTasks++;
       }
      }
      const after=await this.store.read();
