@@ -1,10 +1,10 @@
-## Read-only system diagnostics and recovery guidance (2026-12-25 JST・CI verified / deployment pending)
+## Read-only system diagnostics and recovery guidance (2026-12-25 JST・production deployed)
 - Adds a new dashboard tab that summarizes Worker reachability, Discord configuration readiness, Analytics/GitHub saved-read freshness and read errors, scheduled automation/Workers AI records, and failed/stalled tasks.
 - Each diagnostic shows severity, a likely cause, and safe manual next steps. Unknown or never-observed integrations are not reported as healthy.
 - Uses the existing authenticated `/api/state` request and saved records only. It does not perform active external probes, mutate task or integration data, change configuration/permissions/secrets, retry work, send notifications, or invoke paid services.
 - Error details are sanitized; raw integration responses, task instructions, credentials, and participant information are not displayed.
 - Focused tests cover unknown states, error sanitization, emergency stop, failed tasks, and read-only behavior. Verification run `51621520831` passed: 142 tests across 25 files, typecheck, build, Wrangler dry-run, and Worker/SQLite smoke.
-- PR #35 is open. Production deployment and live dashboard verification are pending; do not treat this feature as live until merge, deployment, and health checks succeed.
+- PR #35 merged as `bde6a85394e2cfe6ec76b25f1080af6c2e636c9f`. Verification run `51621520831` passed; final PR-head verification run `51621630892` also passed. Production deployment run `51621661196` succeeded, including existing secret synchronization and Worker readiness checks. Live `/api/health` returned `cloud_ready`, `/api/discord/health` returned `discord_ready`, and `/app.js` serves the new diagnostics tab. The authenticated dashboard view itself has not been manually exercised in a browser.
 
 ## Discord admin status bridge (2026-12-25 JST・production deployed / command registered)
 - Adds `/agent-status`, restricted to the Unity guild and invoking members with Discord Administrator or Manage Server permissions. Responses are ephemeral.
