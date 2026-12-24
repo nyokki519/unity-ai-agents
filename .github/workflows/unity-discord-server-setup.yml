@@ -40,7 +40,7 @@ jobs:
           const guildId = process.env.GUILD_ID;
           const mode = process.env.MODE;
           if (!token || token.length < 20) throw new Error('Missing DISCORD_BOT_TOKEN repository secret.');
-          if (!/^\\d{17,20}$/.test(guildId ?? '')) throw new Error('Guild ID must be a Discord snowflake.');
+          if (!/^[0-9]{17,20}$/.test(guildId ?? '')) throw new Error('Guild ID must be a Discord snowflake.');
           if (!['audit', 'provision'].includes(mode)) throw new Error('Invalid mode.');
           if (mode === 'provision' && process.env.CONFIRMATION !== 'PROVISION UNITY SERVER') throw new Error('Provisioning requires the exact confirmation phrase.');
           const base = 'https://discord.com/api/v10';
