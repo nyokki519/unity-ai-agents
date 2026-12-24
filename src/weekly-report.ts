@@ -61,10 +61,14 @@ export async function runWeeklyReport(store:StateStore,storage:StoragePort,ai:AI
  if(!botToken||botToken.length<20)return {status:'discord_not_configured',week};
  const channelResponse=await fetch(`https://discord.com/api/v10/guilds/${GUILD_ID}/channels`,{headers:{Authorization:'Bot '+botToken}});
  if(!channelResponse.ok)throw new Error('discord_channel_lookup_failed');
- const channels=await channelResponse.json() as Array<{id:string;name:string;type:number;guild_id?:string}>;
+ const channels=await channelResponse.json() as Array<{id:string;name:string;type:number;guild_id?:string;parent_id?:string|null;permission_overwrites?:Array<{id:string;type:number;allow:string;deny:string}>}>;
  const matches=channels.filter(c=>c.name===CHANNEL_NAME&&c.type===0&&(!c.guild_id||c.guild_id===GUILD_ID));
  if(matches.length!==1)throw new Error('discord_target_channel_not_unique');
  const channel=matches[0];if(!channel||!record.content)throw new Error('weekly_content_missing');
+ const direct=channel.permission_overwrites?.find(o=>o.type===0&&o.id===GUILD_ID);
+ const parent=channel.parent_id?channels.find(c=>c.id===channel.parent_id&&c.type===4):undefined;
+ const everyone=direct??parent?.permission_overwrites?.find(o=>o.type===0&&o.id===GUILD_ID);
+ if(!everyone||((BigInt(everyone.deny)&1024n)===0n)||((BigInt(everyone.allow)&1024n)!==0n))throw new Error('discord_target_channel_not_private');
  const nonce='unityweekly'+week.start.replaceAll('-','');
  const post=()=>fetch(`https://discord.com/api/v10/channels/${channel.id}/messages`,{method:'POST',headers:{Authorization:'Bot '+botToken,'Content-Type':'application/json'},body:JSON.stringify({content:record.content,nonce,enforce_nonce:true,allowed_mentions:{parse:[]}})});
  let sent=await post();if(!sent.ok&&[429,500,502,503,504].includes(sent.status)){await new Promise(r=>setTimeout(r,1500));sent=await post();}
