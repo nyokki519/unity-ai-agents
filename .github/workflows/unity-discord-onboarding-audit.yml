@@ -1,0 +1,92 @@
+name: Unity Discord onboarding audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/unity-discord-onboarding-audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read-only audit of onboarding permissions and role hierarchy
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          GUILD_ID: "1585593468904931341"
+        run: |
+          node --input-type=module <<'NODE'
+          const token = process.env.DISCORD_BOT_TOKEN;
+          const guildId = process.env.GUILD_ID;
+          if (!token || token.length < 20) throw new Error('Missing DISCORD_BOT_TOKEN repository secret.');
+          if (!/^\\d{17,20}$/.test(guildId ?? '')) throw new Error('Guild ID is invalid.');
+          const base = 'https://discord.com/api/v10';
+          const headers = { Authorization: `Bot ${token}` };
+          async function api(path) {
+            const response = await fetch(base + path, { headers });
+            const body = await response.text();
+            let data; try { data = body ? JSON.parse(body) : null; } catch { data = body; }
+            if (!response.ok) throw new Error(`Discord API GET ${path} failed: HTTP ${response.status} ${JSON.stringify(data).slice(0, 400)}`);
+            return data;
+          }
+          const [bot, guild, channels, roles] = await Promise.all([
+            api('/users/@me'),
+            api(`/guilds/${guildId}?with_counts=true`),
+            api(`/guilds/${guildId}/channels`),
+            api(`/guilds/${guildId}/roles`)
+          ]);
+          if (guild.id !== guildId) throw new Error('Guild ID mismatch.');
+          const member = await api(`/guilds/${guildId}/members/${bot.id}`);
+          const roleById = new Map(roles.map(role => [role.id, role]));
+          const bit = n => 1n << BigInt(n);
+          const has = (permissions, n) => (BigInt(permissions ?? '0') & bit(n)) !== 0n;
+          const botRoles = (member.roles ?? []).map(id => roleById.get(id)).filter(Boolean);
+          const botTop = botRoles.sort((a,b) => b.position-a.position)[0] ?? null;
+          const channelById = new Map(channels.map(channel => [channel.id, channel]));
+          const overwriteSummary = overwrites => (overwrites ?? []).map(o => ({
+            target: o.type === 0 ? (roleById.get(o.id)?.name ?? (o.id === guildId ? '@everyone' : 'unknown-role')) : (o.id === bot.id ? 'Unity bot user' : 'member/user'),
+            type: o.type,
+            view_allow: has(o.allow, 10),
+            view_deny: has(o.deny, 10),
+            send_allow: has(o.allow, 11),
+            send_deny: has(o.deny, 11),
+            manage_messages_allow: has(o.allow, 13),
+            manage_messages_deny: has(o.deny, 13)
+          }));
+          const requiredRoles = ['運営','モデレーター','メンバー','カフェ','ボードゲーム','ダーツ','読書','ラテアート','フットサル','イベント通知'];
+          const requiredChannels = ['はじめに','ルール・ガイド','お知らせ','自己紹介','質問・お問い合わせ','雑談','カフェ・グルメ','趣味・おすすめ','写真・思い出','イベント情報','参加者交流','ボードゲーム','ダーツ','読書会','ラテアート','フットサル','交流ラウンジ','作業・ゆる雑談','イベント当日','運営連絡','モデレーション記録','イベント準備','bot・障害通知'];
+          const categories = channels.filter(c => c.type === 4);
+          const staff = categories.find(c => c.name === 'STAFF');
+          const summary = {
+            audit_only: true,
+            server: guild.name,
+            member_count: guild.approximate_member_count ?? null,
+            bot: bot.username,
+            bot_top_role: botTop ? { name: botTop.name, position: botTop.position } : null,
+            bot_permissions: {
+              manage_channels: botRoles.some(r => has(r.permissions,4)),
+              manage_roles: botRoles.some(r => has(r.permissions,28)),
+              view_channels: botRoles.some(r => has(r.permissions,10)),
+              send_messages: botRoles.some(r => has(r.permissions,11)),
+              manage_messages: botRoles.some(r => has(r.permissions,13))
+            },
+            roles: roles.filter(r => r.name !== '@everyone').map(r => ({ name:r.name, position:r.position, managed:r.managed, permissions:r.permissions })),
+            missing_roles: requiredRoles.filter(name => !roles.some(r => r.name === name)),
+            categories: categories.map(c => ({ name:c.name, overwrites:overwriteSummary(c.permission_overwrites) })),
+            channels: channels.filter(c => c.type !== 4).map(c => ({
+              name:c.name,
+              type:c.type,
+              category: c.parent_id ? channelById.get(c.parent_id)?.name ?? null : null,
+              explicit_overwrites: overwriteSummary(c.permission_overwrites)
+            })),
+            missing_channels: requiredChannels.filter(name => !channels.some(c => c.name === name)),
+            staff_category_present: Boolean(staff)
+          };
+          console.log('UNITY_DISCORD_ONBOARDING_AUDIT=' + JSON.stringify(summary, null, 2));
+          console.log('AUDIT ONLY: no Discord settings, roles, channels, or messages were changed.');
+          NODE
