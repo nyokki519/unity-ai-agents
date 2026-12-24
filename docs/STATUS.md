@@ -1,9 +1,11 @@
-## Discord admin status bridge (2026-12-25 JST・PR検証中)
+## Discord admin status bridge (2026-12-25 JST・production deployed / command registered)
 - Adds `/agent-status`, restricted to the Unity guild and invoking members with Discord Administrator or Manage Server permissions. Responses are ephemeral.
 - The command calls a Worker-internal endpoint protected by the existing `UNITY_ADMIN_TOKEN`; the endpoint returns aggregate counts only (open/failed/overdue/stalled tasks, improvement experiment states, daily run status, and integration readiness).
 - No task titles/instructions, member identifiers, questions, or participant data are returned. No task mutations, role changes, public-channel posts, DMs, or external writes.
 - The slash command is registered by the existing post-deploy workflow; no bot permission expansion is required.
-- PR verification and production deployment are pending.
+- PR #34 merged as `b993f379c2f7489b0be6161756ca73ab004c1eed`. Verification run `51618697613` passed tests, typecheck, build, Cloudflare dry-run and workerd smoke.
+- Production deployment run `51618815524` succeeded. Command registration run `51618905289` succeeded and confirmed all 12 Unity commands, including `/agent-status`. Live `/api/health` returned `cloud_ready`; `/api/discord/health` returned `discord_ready`.
+- The command's live invocation in Discord has not yet been manually exercised; automated signature, permission, privacy, and summary tests passed.
 
 ## Improvement effect tracking (2026-12-25 JST・production verified)
 - Added a separate bounded `experiments-v1` Durable Object record; existing task-state JSON/schema and task records are unchanged.
