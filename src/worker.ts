@@ -28,10 +28,10 @@ export default {
    ai:env.AI,
    freeConfirmed:env.UNITY_FREE_CLOUD_CONFIRMED==='true',
    waitUntil:ctx?promise=>ctx.waitUntil(promise):undefined,
-   claimAsk:async interactionId=>{
+   claimAsk:async (interactionId,userId)=>{
     if(!env.UNITY_ADMIN_TOKEN||!env.UNITY_PUBLIC_ORIGIN||env.UNITY_FREE_CLOUD_CONFIRMED!=='true')return false;
     const origin=env.UNITY_PUBLIC_ORIGIN;
-    const internal=new Request(origin+'/_internal/discord-ai-claim',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({interactionId})});
+    const internal=new Request(origin+'/_internal/discord-ai-claim',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({interactionId,userId})});
     const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(internal);
     if(!response.ok)return false;
     const result=await response.json() as {allowed?:unknown};return result.allowed===true;
