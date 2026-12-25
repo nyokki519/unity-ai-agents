@@ -81,6 +81,16 @@ export class CloudConsole {
     });
    }catch{return json({error:'status_unavailable'},503);}
   }
+  if(path==='/_internal/discord-approval-queue'){
+   if(req.method!=='GET'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
+   try{
+    await this.engine.expireApprovals();
+    const state=await this.store.read();
+    const pending=state.tasks.filter(task=>task.status==='awaiting_approval');
+    const items=pending.sort((a,b)=>a.priority-b.priority||a.createdAt.localeCompare(b.createdAt)).slice(0,10).map(task=>({id:task.id.slice(0,8),priority:task.priority,createdAt:task.createdAt}));
+    return json({total:pending.length,items});
+   }catch{return json({error:'approval_queue_unavailable'},503);}
+  }
   if(path==='/_internal/discord-ai-claim'){
    if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
    try{
