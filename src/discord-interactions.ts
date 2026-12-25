@@ -53,6 +53,7 @@ export interface DiscordAgentStatus {
 }
 export interface DiscordApprovalQueue { total:number; items:{id:string;priority:number;createdAt:string}[]; }
 export interface DiscordIncidentSummary { total:number; unresolved:number; items:{key:string;status:'warning'|'critical'|'unknown';occurrenceCount:number;lastSeenAt:string;resolved:boolean}[]; }
+export interface DiscordWeeklyReport {report:{week:{start:string;end:string};status:'running'|'prepared'|'posted';aiStatus:'succeeded'|'unavailable'|'not_run';updatedAt:string;content:string}|null;}
 export interface DiscordAskServices {
  ai?: {run(model:string,input:{messages:{role:string;content:string}[];max_tokens:number;temperature:number;stream:false}):Promise<unknown>};
  freeConfirmed?: boolean;
@@ -61,6 +62,7 @@ export interface DiscordAskServices {
  agentStatus?: ()=>Promise<DiscordAgentStatus>;
  approvalQueue?: ()=>Promise<DiscordApprovalQueue>;
  incidentSummary?: ()=>Promise<DiscordIncidentSummary>;
+ weeklyReport?: ()=>Promise<DiscordWeeklyReport>;
  waitUntil?: (promise:Promise<unknown>)=>void;
 }
 
@@ -171,6 +173,18 @@ export async function handleDiscordInteraction(
    services.waitUntil(task);
    return json({type:5,data:{flags:EPHEMERAL_FLAG}});
   }
+  if(data.name==='agent-report'){
+   if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
+   if(!services.weeklyReport)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'週次レポートを取得できませんでした。管理画面を確認してください。',flags:EPHEMERAL_FLAG}});
+   try{
+    const result=await services.weeklyReport(),report=result.report;
+    if(!report)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'保存済みの週次レポートはまだありません。週次集計の実行後に確認してください。',flags:EPHEMERAL_FLAG}});
+    const status=report.status==='posted'?'Discord投稿済み':'作成済み・未投稿';
+    const ai=report.aiStatus==='succeeded'?'AI分析あり':report.aiStatus==='not_run'?'AI分析未実施':'AI分析なし（数値のみ）';
+    const content=['**Unity 週次運営レポート**','対象期間：'+report.week.start+'〜'+report.week.end,status+' / '+ai,'',report.content,'','※保存済みレポートの閲覧専用です。再分析・再投稿は行いません。'].join('\n').slice(0,1950);
+    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG}});
+   }catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'週次レポートを取得できませんでした。時間をおいて再度確認してください。',flags:EPHEMERAL_FLAG}});}
+  }
   if(data.name==='incident'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
    if(!services.incidentSummary)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'インシデント履歴を取得できませんでした。管理画面を確認してください。',flags:EPHEMERAL_FLAG}});
@@ -226,7 +240,7 @@ export async function handleDiscordInteraction(
   }
   if(data.name==='ops-help'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
-   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity 運営コマンド案内**\\n\\n・/agent-status — AIエージェント・タスクの稼働状況を確認\\n・/approval-queue — 重要操作の承認待ち一覧を確認（閲覧専用）\\n・/incident — 直近の障害・診断履歴を確認（閲覧専用）\\n・/event-checklist — 活動別のイベント準備チェックリストを表示\\n・/event-draft — イベント告知文の下書きを作成（投稿は手動）\\n・/ops-help — この案内\\n\\n**基本運用**\\n1. イベント情報は公式申込ページを正として更新する。\\n2. Discordの発言数を申込数・参加確定・実参加として扱わない。\\n3. 問い合わせやモデレーション対応は必要な範囲だけ記録し、公開チャンネルに個人情報を書かない。\\n4. 重大な対応・権限変更・告知送信は人が内容を確認して実施する。\\n\\nこのBotは現時点で一斉DM、BAN、決済、参加確定、ロール変更を行いません。',flags:EPHEMERAL_FLAG}});
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity 運営コマンド案内**\\n\\n・/agent-status — AIエージェント・タスクの稼働状況を確認\\n・/approval-queue — 重要操作の承認待ち一覧を確認（閲覧専用）\\n・/incident — 直近の障害・診断履歴を確認（閲覧専用）\\n・/agent-report — 保存済み週次運営レポートを確認（閲覧専用）\\n・/event-checklist — 活動別のイベント準備チェックリストを表示\\n・/event-draft — イベント告知文の下書きを作成（投稿は手動）\\n・/ops-help — この案内\\n\\n**基本運用**\\n1. イベント情報は公式申込ページを正として更新する。\\n2. Discordの発言数を申込数・参加確定・実参加として扱わない。\\n3. 問い合わせやモデレーション対応は必要な範囲だけ記録し、公開チャンネルに個人情報を書かない。\\n4. 重大な対応・権限変更・告知送信は人が内容を確認して実施する。\\n\\nこのBotは現時点で一斉DM、BAN、決済、参加確定、ロール変更を行いません。',flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='event-draft'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
