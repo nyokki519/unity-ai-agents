@@ -42,6 +42,7 @@ jobs:
             { name: 'faq', description: 'よくある質問と回答を表示する', type: 1 },
             { name: 'channels', description: '各チャンネルの用途を案内する', type: 1 },
             { name: 'contact', description: '質問・相談・不具合の問い合わせ先を案内する', type: 1 },
+            { name: 'ops-panel', description: 'ボタン操作で運営状況を確認・管理する（運営限定）', type: 1 },
             { name: 'agent-status', description: 'AIエージェント・運営状況を確認する（運営限定）', type: 1 },
             { name: 'approval-queue', description: '重要操作の承認待ち一覧を確認する（運営限定）', type: 1 },
             { name: 'incident', description: '最近のシステム障害・対応履歴を確認する（運営限定）', type: 1 },
@@ -83,5 +84,5 @@ jobs:
           if (!updateResponse.ok) throw new Error(`Discord command registration failed (HTTP ${updateResponse.status}).`);
           const registered = await updateResponse.json();
           if (!Array.isArray(registered) || managed.some(command => !registered.some(item => item.name === command.name))) throw new Error('Discord did not confirm all Unity commands.');
-          process.stdout.write('Registered 34 Unity commands. Existing unrelated global commands were preserved.\n');
+          process.stdout.write('Registered Unity commands including the operations dashboard. Existing unrelated global commands were preserved.\n');
           NODE
