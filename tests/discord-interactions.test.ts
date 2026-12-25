@@ -211,6 +211,19 @@ describe('Discord HTTP interactions',()=>{
   expect(payload.data.content).toContain('#イベント情報');expect(payload.data.content).toContain('#ルール・ガイド');
   expect(payload.data.content).toContain('#参加者交流');
  });
+ it('shows the official live event list without inventing dates or availability',async()=>{
+  const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'events'}}),f.publicKey,f.now);
+  const payload=await response.json();
+  expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('https://tunagate.com/circle/93279');
+  expect(payload.data.content).toContain('空席');
+  expect(payload.data.content).toContain('Discordでの発言だけでは申込・参加確定になりません');
+  expect(payload.data.content).not.toContain('12/26');
+ });
+ it('keeps the event list shortcut inside the Unity guild',async()=>{
+  const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'111111111111111111',data:{name:'events'}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('Unityサーバー内')}});
+ });
  it('answers the contact command with a safe support route',async()=>{
   const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'contact'}}),f.publicKey,f.now);
   expect(response.status).toBe(200);const payload=await response.json();
