@@ -89,6 +89,14 @@ async function participantEventFeed(services:DiscordAskServices,now:Date){
 }
 function eventLinkComponents(){return [{type:1,components:[{type:2,style:5,label:'イベント詳細・参加申込',url:'https://tunagate.com/circle/93279'}]}];}
 
+function participantStartHome():string{
+ return ['🌱 **Unityへようこそ！まずはここから**','','**Unityってどんな場所？**','カフェや趣味をきっかけに、自然な交流を楽しむ20代中心のコミュニティです。初参加・ひとり参加も歓迎。','', '**最初の一歩**','気になる案内を下のボタンから選んでね。自己紹介や発言は任意です。見るだけ・自分のペースでも大丈夫！','', '**イベントに参加するには**','詳細・参加条件を公式ページで確認して申し込んでね。Discordでの発言だけでは申込・参加確定になりません。'].join('\n');
+}
+function participantStartButtons(home=false){
+ const button=(label:string,view:string)=>({type:2,style:2,label,custom_id:'unity_start:'+view});
+ return [{type:1,components:home?[button('イベントを見る','events'),button('チャンネル案内','channels'),button('よくある質問','faq'),button('自己紹介テンプレ','intro')]:[button('最初の案内に戻る','home')]}];
+}
+
 function opsPanelComponents(extraRows:Record<string,unknown>[]=[] ){
  const button=(label:string,view:string,style=2)=>({type:2,style,label,custom_id:'unity_ops:'+view});
  return [{type:1,components:[button('概要','home',1),button('イベント','events'),button('問い合わせ','inquiries'),button('Analytics','metrics'),button('システム','system')]},{type:1,components:[button('運営タスク','tasks')]},...extraRows];
@@ -268,12 +276,29 @@ export async function handleDiscordInteraction(
   if(modalData.custom_id!=='unity_ops:create_event')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'この入力フォームは利用できません。',flags:EPHEMERAL_FLAG}});
   try{
    const result=await services.operations?.('event_create',{title:modalInput(modalData,'title'),date:modalInput(modalData,'date'),activity:modalInput(modalData,'activity')});
-   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**イベント準備ボードを作成しました**\\n企画：'+String(result?.title??'')+'\\n開催日：'+String(result?.date??'')+'\\n準備項目：6件\\n\\n/ops-panel の「イベント」から開いて更新できます。\\n※告知投稿・参加者への連絡は行いません。',flags:EPHEMERAL_FLAG}});
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**イベント準備ボードを作成しました**\n企画：'+String(result?.title??'')+'\n開催日：'+String(result?.date??'')+'\n準備項目：6件\n\n/ops-panel の「イベント」から開いて更新できます。\n※告知投稿・参加者への連絡は行いません。',flags:EPHEMERAL_FLAG}});
   }catch(error){const message=error instanceof Error?error.message:'';return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:message.includes('invalid')?'入力内容を確認してください。企画名・開催日（YYYY-MM-DD）・活動種別を確認してください。':'イベント準備ボードを作成できませんでした。',flags:EPHEMERAL_FLAG}});}
  }
  if(payload.type===3){
-  if(!isUnityManager(payload))return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この画面はUnityの運営メンバーのみ利用できます。',components:[]}});
   const componentData=isRecord(payload.data)?payload.data:{},customId=typeof componentData.custom_id==='string'?componentData.custom_id:'';
+  if(customId.startsWith('unity_start:')){
+   if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で利用できる案内です。',components:[]}});
+   const view=customId.slice('unity_start:'.length),now=new Date(nowSeconds*1000);
+   if(view==='home')return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:participantStartHome(),components:participantStartButtons(true),allowed_mentions:{parse:[]}}});
+   if(view==='events'){
+    const feed=await participantEventFeed(services,now),lines=feed.events.slice(0,6).map(event=>'・'+eventDateTime(String(event.startsAt))+'　'+eventTitle(String(event.title??'イベント名未取得')));
+    const content=['**Unityの開催予定**','',...(lines.length?lines:['現在表示できる最新の開催予定はありません。']),'',feed.fresh?'日程は最新の同期データから表示しています。':'最新データを確認できないため、公式ページで開催予定を確認してください。','空席・参加条件は公式ページで確認してね。','初参加・ひとり参加も歓迎！','', '※Discordでの発言だけでは申込・参加確定になりません。'].join('\n').slice(0,1800);
+    return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content,components:[{type:1,components:[{type:2,style:5,label:'イベント詳細・参加申込',url:'https://tunagate.com/circle/93279'},{type:2,style:2,label:'最初の案内に戻る',custom_id:'unity_start:home'}]}],allowed_mentions:{parse:[]}}});
+   }
+   const pages:Record<string,string>={
+    channels:'**チャンネル案内**\n\n・#はじめに — 最初の案内\n・#ルール・ガイド — 安心して楽しむためのルール\n・#お知らせ — 運営からの案内\n・#自己紹介 — 挨拶や自己紹介（任意）\n・#質問・お問い合わせ — 困ったときの相談\n・#雑談 — 気軽なおしゃべり\n・#カフェ・グルメ — お店や食べ物の話\n・#イベント情報 — 開催予定・申込案内\n・#参加者交流 — 活動を横断した交流\n・#ボードゲーム / #ダーツ / #読書会 / #ラテアート / #フットサル — 活動ごとの交流\n\n迷ったら #雑談 か #質問・お問い合わせ へどうぞ！',
+    faq:'**Unity よくある質問**\n\n**Q. 初参加・ひとり参加でも大丈夫？**\nもちろん歓迎！最初は見ているだけでも大丈夫です。\n\n**Q. どんな活動がある？**\nカフェ・グルメ、ボードゲーム、ダーツ、読書会、ラテアート、フットサル、交流会などです。\n\n**Q. イベントへの参加方法は？**\n#イベント情報 の案内から公式申込ページを確認してください。Discordでの発言だけでは参加確定になりません。\n\n**Q. キャンセルや支払いについて知りたい**\nイベントごとの公式案内を確認してください。案内に記載がない場合は #質問・お問い合わせ で運営へ確認してください。\n\n**Q. 何を話せばいい？**\n#自己紹介 や #雑談 で、話せる範囲から気軽にどうぞ！',
+    intro:'🌱 **自己紹介テンプレート**\n\n・呼ばれたい名前：\n・好きなこと／趣味：\n・参加してみたい活動：\n・ひとこと：\n\n全部埋めなくても大丈夫。書けるところだけでOK！自己紹介は任意です。'
+   };
+   if(!pages[view])return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この案内は利用できません。',components:participantStartButtons(true)}});
+   return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:pages[view],components:participantStartButtons(false),allowed_mentions:{parse:[]}}});
+  }
+  if(!isUnityManager(payload))return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この画面はUnityの運営メンバーのみ利用できます。',components:[]}});
   try{
    if(customId==='unity_ops:event_new')return json({type:9,data:{custom_id:'unity_ops:create_event',title:'イベント準備ボードを作成',components:[
     {type:1,components:[{type:4,custom_id:'title',style:1,label:'企画名',min_length:2,max_length:60,required:true,placeholder:'例：Unity カフェ交流会'}]},
@@ -290,13 +315,13 @@ export async function handleDiscordInteraction(
    if(customId.startsWith('unity_ops:inquiry_status:')){
     const parts=customId.split(':'),caseId=parts[2]??'',status=parts[3]??'';if(!caseId||!['in_progress','follow_up','resolved'].includes(status))throw new Error('inquiry_update_invalid');
     await services.operations?.('inquiry_update',{caseId,status});const content=await opsPanelContent('inquiries',services),rows=await opsPanelExtraRows('inquiries',services);
-    return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'案件 '+caseId+' の状態を更新しました。\\n\\n'+content,components:opsPanelComponents(rows),allowed_mentions:{parse:[]} }});
+    return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'案件 '+caseId+' の状態を更新しました。\n\n'+content,components:opsPanelComponents(rows),allowed_mentions:{parse:[]} }});
    }
    if(customId.startsWith('unity_ops:task:')){const result=await opsTaskDetail(customId.slice('unity_ops:task:'.length),services);return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{...result,allowed_mentions:{parse:[]}}});}
    if(customId.startsWith('unity_ops:task_priority:')){
     const parts=customId.split(':'),taskId=parts[2]??'',priorityText=parts[3]??'',priority=Number(priorityText);if(!taskId||![1,2,3].includes(priority))throw new Error('task_priority_invalid');
     await services.operations?.('task_priority',{taskId,priority:String(priority)});const result=await opsTaskDetail(taskId,services);
-    return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'優先順位を P'+priority+' に更新しました。\\n\\n'+result.content,components:result.components,allowed_mentions:{parse:[]} }});
+    return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'優先順位を P'+priority+' に更新しました。\n\n'+result.content,components:result.components,allowed_mentions:{parse:[]} }});
    }
    const view=customId.startsWith('unity_ops:')?customId.slice('unity_ops:'.length):'';
    if(!['home','events','inquiries','metrics','system','tasks'].includes(view))return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この操作は利用できません。',components:[]}});
@@ -402,7 +427,7 @@ export async function handleDiscordInteraction(
      'Unity運営: 未解決問い合わせ '+(s.communityOps?.openInquiries??0)+'（未対応 '+(s.communityOps?.unassignedInquiries??0)+'） / 進行中イベント '+(s.communityOps?.activeEventPlans??0)+'（開催日超過 '+(s.communityOps?.overdueEventPlans??0)+'）',
      '連携: Analytics '+(s.integrations.analytics?'接続確認済み':'未確認')+' / GitHub '+(s.integrations.github?'接続確認済み':'未確認'),
      '※タスク名・依頼内容・参加者情報は表示しません。確認専用で、操作や通知は行いません。'
-    ].join('\\n');
+    ].join('\n');
     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG}});
    }catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'管理状況を取得できませんでした。時間をおいて管理画面を確認してください。',flags:EPHEMERAL_FLAG}});}
   }
@@ -421,7 +446,7 @@ export async function handleDiscordInteraction(
      attempt=(same?'今週末':'直近（'+week+'）')+'：'+label+' / 開始 '+String(last.startedAt);
      if(typeof last.sentAt==='string')attempt+=' / 投稿 '+last.sentAt;
     }
-    const content=['**Unity 週末イベント自動告知状況**','告知先：'+channel,'対象週末：'+String(result.currentWeekKey),'直近の実行：'+attempt,'','※確認専用です。再送・設定変更・投稿は行いません。送信失敗時はBotの閲覧/送信権限とAnalytics同期状態を確認してください。'].join('\\n').slice(0,1800);
+    const content=['**Unity 週末イベント自動告知状況**','告知先：'+channel,'対象週末：'+String(result.currentWeekKey),'直近の実行：'+attempt,'','※確認専用です。再送・設定変更・投稿は行いません。送信失敗時はBotの閲覧/送信権限とAnalytics同期状態を確認してください。'].join('\n').slice(0,1800);
     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG}});
    }catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'告知状況を取得できませんでした。時間をおいて再度確認してください。',flags:EPHEMERAL_FLAG}});}
   }
@@ -437,7 +462,7 @@ export async function handleDiscordInteraction(
   if(data.name==='events'){
    if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
    const now=new Date(nowSeconds*1000),feed=await participantEventFeed(services,now),lines=feed.events.slice(0,6).map(event=>'・'+eventDateTime(String(event.startsAt))+'　'+eventTitle(String(event.title??'イベント名未取得')));
-   const content=['**Unityの開催予定**','',...(lines.length?lines:['現在表示できる最新の開催予定はありません。']),'',feed.fresh?'日程は最新の同期データから表示しています。':'最新データを確認できないため、公式ページで開催予定を確認してください。','空席・参加条件は公式ページで確認してね。気になる企画は詳細を見て申し込んでね。','初参加・ひとり参加も歓迎！','', '※Discordでの発言だけでは申込・参加確定になりません。'].join('\\n').slice(0,1800);
+   const content=['**Unityの開催予定**','',...(lines.length?lines:['現在表示できる最新の開催予定はありません。']),'',feed.fresh?'日程は最新の同期データから表示しています。':'最新データを確認できないため、公式ページで開催予定を確認してください。','空席・参加条件は公式ページで確認してね。気になる企画は詳細を見て申し込んでね。','初参加・ひとり参加も歓迎！','', '※Discordでの発言だけでは申込・参加確定になりません。'].join('\n').slice(0,1800);
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,components:eventLinkComponents(),allowed_mentions:{parse:[]},flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='weekend'){
@@ -445,17 +470,17 @@ export async function handleDiscordInteraction(
    const now=new Date(nowSeconds*1000),window=weekendWindow(now),feed=await participantEventFeed(services,now),start=Date.parse(window.start+'T00:00:00+09:00'),end=Date.parse(window.endExclusive+'T00:00:00+09:00');
    const events=feed.events.filter(event=>Date.parse(String(event.startsAt))>=start&&Date.parse(String(event.startsAt))<end),lines=events.slice(0,6).map(event=>'・'+eventDateTime(String(event.startsAt))+'　'+eventTitle(String(event.title??'イベント名未取得')));
    const range=(value:string)=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',weekday:'short'}).format(new Date(value+'T12:00:00+09:00'));
-   const content=['**今週末のUnityイベント**','',range(window.start)+'〜'+range(new Date(Date.parse(window.endExclusive+'T00:00:00Z')-86400000).toISOString().slice(0,10)),'',...(lines.length?lines:['この週末の開催予定は現在表示できません。']),'',feed.fresh?'最新の同期データをもとに表示しています。':'最新データを確認できないため、公式ページで確認してください。','参加条件・詳細を見て、気になる企画があればぜひ参加してね！','初参加・ひとり参加も歓迎 ☕','', '🔗 https://tunagate.com/circle/93279','※Discordでの発言だけでは申込・参加確定になりません。'].join('\\n').slice(0,1800);
+   const content=['**今週末のUnityイベント**','',range(window.start)+'〜'+range(new Date(Date.parse(window.endExclusive+'T00:00:00Z')-86400000).toISOString().slice(0,10)),'',...(lines.length?lines:['この週末の開催予定は現在表示できません。']),'',feed.fresh?'最新の同期データをもとに表示しています。':'最新データを確認できないため、公式ページで確認してください。','参加条件・詳細を見て、気になる企画があればぜひ参加してね！','初参加・ひとり参加も歓迎 ☕','', '🔗 https://tunagate.com/circle/93279','※Discordでの発言だけでは申込・参加確定になりません。'].join('\n').slice(0,1800);
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,components:eventLinkComponents(),allowed_mentions:{parse:[]},flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='start'){
    if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
-   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'🌱 **Unityへようこそ！まずはここから**\\n\\n**1. どんなコミュニティ？**\\nUnityはカフェや趣味をきっかけに、自然な交流を楽しむコミュニティです。初参加・ひとり参加も歓迎。\\n\\n**2. 最初に見る場所**\\n・#はじめに — サーバーの案内\\n・#ルール・ガイド — 安心して楽しむための約束\\n・#イベント情報 — 開催予定と公式申込リンク\\n\\n**3. 交流を始める**\\n・気が向いたら /intro で自己紹介（任意）\\n・#雑談 や興味のある活動チャンネルをのぞいてみよう\\n・迷ったら /channels や /faq で確認\\n\\n**4. イベントに参加する**\\n/events で開催予定を確認し、週末だけ見たいときは /weekend。イベントごとの詳細・公式申込ページから申し込んでね。Discordでの発言だけでは申込・参加確定になりません。\\n\\n自己紹介や発言は強制ではありません。見るだけ・自分のペースでも大丈夫！',flags:EPHEMERAL_FLAG}});
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:participantStartHome(),components:participantStartButtons(true),flags:EPHEMERAL_FLAG,allowed_mentions:{parse:[]}}});
   }
   if(data.name==='icebreaker'){
    if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
    const prompt=ICEBREAKERS[Math.floor(Math.random()*ICEBREAKERS.length)];
-   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'💬 **Unityのゆるトークテーマ**\\n'+prompt+'\\n\\n答えたい人だけ気軽にどうぞ。パスしても、見るだけでもOK！',allowed_mentions:{parse:[]}}});
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'💬 **Unityのゆるトークテーマ**\n'+prompt+'\n\n答えたい人だけ気軽にどうぞ。パスしても、見るだけでもOK！',allowed_mentions:{parse:[]}}});
   }
   if(data.name==='ops-help'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
@@ -467,15 +492,15 @@ export async function handleDiscordInteraction(
    const title=safeDraftField(interactionOption(data,'title'),80),date=safeDraftField(interactionOption(data,'date'),40),time=safeDraftField(interactionOption(data,'time'),40),venue=safeDraftField(interactionOption(data,'venue'),100),fee=safeDraftField(interactionOption(data,'fee'),60),signup=interactionOption(data,'signup_url').trim(),notes=safeDraftField(interactionOption(data,'notes'),300);
    if(!title||!date||!time||!venue||!fee)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'タイトル・日程・時間・場所・参加費を入力してください。',flags:EPHEMERAL_FLAG}});
    let signupLine='';
-   if(signup){try{const url=new URL(signup);if(url.protocol!=='https:'||url.username||url.password)throw new Error('invalid');signupLine='\\n\\n**参加申込**\\n'+url.toString();}catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'申込URLはユーザー名・パスワードを含まないHTTPSリンクで入力してください。',flags:EPHEMERAL_FLAG}});}}
-   const content=['📢 **Unity イベントのお知らせ**','', '**'+title+'**','', '【日時】\\n'+date+'\\n'+time,'【場所】\\n'+venue,'【参加費】\\n'+fee,notes?'【補足】\\n'+notes:'','初参加・ひとり参加も歓迎です。気軽にご参加ください！',signupLine,'','※投稿前に日時・場所・料金・申込リンク・キャンセル条件を公式案内と照合してください。'].filter(Boolean).join('\\n').slice(0,1900);
+   if(signup){try{const url=new URL(signup);if(url.protocol!=='https:'||url.username||url.password)throw new Error('invalid');signupLine='\n\n**参加申込**\n'+url.toString();}catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'申込URLはユーザー名・パスワードを含まないHTTPSリンクで入力してください。',flags:EPHEMERAL_FLAG}});}}
+   const content=['📢 **Unity イベントのお知らせ**','', '**'+title+'**','', '【日時】\n'+date+'\n'+time,'【場所】\n'+venue,'【参加費】\n'+fee,notes?'【補足】\n'+notes:'','初参加・ひとり参加も歓迎です。気軽にご参加ください！',signupLine,'','※投稿前に日時・場所・料金・申込リンク・キャンセル条件を公式案内と照合してください。'].filter(Boolean).join('\n').slice(0,1900);
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG,allowed_mentions:{parse:[]}}});
   }
   if(data.name==='event-retro'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
    if(interactionOption(data,'event_id')){
     if(!services.operations)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'振り返り保存機能に接続できません。',flags:EPHEMERAL_FLAG}});
-    try{const result=await services.operations('event_retro_save',{eventId:interactionOption(data,'event_id').toUpperCase(),applications:String(interactionOptionNumber(data,'applications')),attended:String(interactionOptionNumber(data,'attended')),satisfaction:String(interactionOptionNumber(data,'satisfaction'))});return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'✅ **イベント振り返りを保存しました**\\n申込 '+String(result.applications)+'件 / 実参加 '+String(result.attended)+'人 / 参加率 '+String(result.attendanceRate??'未算出')+'% / 満足度 '+String(result.satisfaction)+'/5\\n\\n集計値のみ保存しています。個人名・自由記述・参加者情報は保存しません。',flags:EPHEMERAL_FLAG}});}catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'保存できませんでした。イベントID、申込数、実参加数（申込数以下）、満足度1〜5を確認してください。',flags:EPHEMERAL_FLAG}});}
+    try{const result=await services.operations('event_retro_save',{eventId:interactionOption(data,'event_id').toUpperCase(),applications:String(interactionOptionNumber(data,'applications')),attended:String(interactionOptionNumber(data,'attended')),satisfaction:String(interactionOptionNumber(data,'satisfaction'))});return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'✅ **イベント振り返りを保存しました**\n申込 '+String(result.applications)+'件 / 実参加 '+String(result.attended)+'人 / 参加率 '+String(result.attendanceRate??'未算出')+'% / 満足度 '+String(result.satisfaction)+'/5\n\n集計値のみ保存しています。個人名・自由記述・参加者情報は保存しません。',flags:EPHEMERAL_FLAG}});}catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'保存できませんでした。イベントID、申込数、実参加数（申込数以下）、満足度1〜5を確認してください。',flags:EPHEMERAL_FLAG}});}
    }
    const content=[
     '**Unity イベント振り返りテンプレート**','','**1. 開催結果（事実）**',
@@ -497,16 +522,16 @@ export async function handleDiscordInteraction(
     }
     if(data.name==='event-ops-digest'){
      const result=await services.operations('event_ops_digest'),items=Array.isArray(result.items)?result.items as Record<string,unknown>[]:[],lines=items.flatMap(x=>['・'+String(x.date)+'「'+safeDraftField(String(x.title),80)+'」：'+(x.due==='overdue'?'開催日超過':x.due==='today'?'本日':x.due==='1_day'?'開催前日':x.due==='3_days'?'開催3日前':'開催7日前')+' / 準備 '+String(x.completed)+'/'+String(x.total),...(Array.isArray(x.remaining)?(x.remaining as Record<string,unknown>[]).slice(0,3).map(y=>'  - '+String(y.label)):[])]),retro=result.retrospectives&&typeof result.retrospectives==='object'?result.retrospectives as Record<string,unknown>:{};
-     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity イベント運営リマインド**','未完了の要確認イベント：'+String(result.pending??0),'',...(lines.length?lines:['期限が近い未完了チェックはありません。']),'','**振り返り実績（直近10件）**','保存件数：'+String(retro.total??0),'平均参加率：'+String(retro.averageAttendanceRate??'未取得')+'% / 平均満足度：'+String(retro.averageSatisfaction??'未取得')+'/5',...(retro.comparison&&typeof retro.comparison==='object'?['前5件との比較：参加率差 '+String((retro.comparison as Record<string,unknown>).attendanceRateDelta??'比較データ不足')+'pt / 満足度差 '+String((retro.comparison as Record<string,unknown>).satisfactionDelta??'比較データ不足')]:[]),...(Array.isArray(result.improvementHints)?['','**改善候補**',...(result.improvementHints as string[]).slice(0,3).map(x=>'・'+x)]:[]),'','/event-retro で集計を保存できます。','※運営向け表示のみ。参加者へのDM・公開投稿は行いません。'].join('\\n').slice(0,1800),flags:EPHEMERAL_FLAG}});
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity イベント運営リマインド**','未完了の要確認イベント：'+String(result.pending??0),'',...(lines.length?lines:['期限が近い未完了チェックはありません。']),'','**振り返り実績（直近10件）**','保存件数：'+String(retro.total??0),'平均参加率：'+String(retro.averageAttendanceRate??'未取得')+'% / 平均満足度：'+String(retro.averageSatisfaction??'未取得')+'/5',...(retro.comparison&&typeof retro.comparison==='object'?['前5件との比較：参加率差 '+String((retro.comparison as Record<string,unknown>).attendanceRateDelta??'比較データ不足')+'pt / 満足度差 '+String((retro.comparison as Record<string,unknown>).satisfactionDelta??'比較データ不足')]:[]),...(Array.isArray(result.improvementHints)?['','**改善候補**',...(result.improvementHints as string[]).slice(0,3).map(x=>'・'+x)]:[]),'','/event-retro で集計を保存できます。','※運営向け表示のみ。参加者へのDM・公開投稿は行いません。'].join('\n').slice(0,1800),flags:EPHEMERAL_FLAG}});
     }
     if(data.name==='inquiry-log'){
      const category=interactionOption(data,'category'),result=await services.operations('inquiry_create',{category});
-     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**匿名問い合わせ案件を登録しました**\\n案件ID：'+String(result.id)+'\\n分類：'+String(result.category)+'\\n状態：未対応\\n\\n※相談本文・DiscordユーザーID・連絡先は保存していません。相談内容の詳細は公式フォーム／LINEで受け付けてください。',flags:EPHEMERAL_FLAG}});
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**匿名問い合わせ案件を登録しました**\n案件ID：'+String(result.id)+'\n分類：'+String(result.category)+'\n状態：未対応\n\n※相談本文・DiscordユーザーID・連絡先は保存していません。相談内容の詳細は公式フォーム／LINEで受け付けてください。',flags:EPHEMERAL_FLAG}});
     }
     if(data.name==='inquiry-queue'){
      const result=await services.operations('inquiry_list'),items=Array.isArray(result.items)?result.items as Record<string,unknown>[]:[];
      const lines=items.map(x=>String(x.id)+' · '+String(x.category)+' · '+String(x.status)+' · '+String(x.createdAt).slice(0,10));
-     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity 問い合わせ対応キュー**','未解決：'+String(result.total??0),'未対応：'+String((result.counts as Record<string,unknown>|undefined)?.open??0)+' / 対応中：'+String((result.counts as Record<string,unknown>|undefined)?.inProgress??0)+' / 要フォロー：'+String((result.counts as Record<string,unknown>|undefined)?.followUp??0),'',...(lines.length?lines:['未解決案件はありません。']),'','状態更新：/inquiry-update','※匿名の分類・状態のみ。相談本文や個人情報は表示・保存しません。'].join('\\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity 問い合わせ対応キュー**','未解決：'+String(result.total??0),'未対応：'+String((result.counts as Record<string,unknown>|undefined)?.open??0)+' / 対応中：'+String((result.counts as Record<string,unknown>|undefined)?.inProgress??0)+' / 要フォロー：'+String((result.counts as Record<string,unknown>|undefined)?.followUp??0),'',...(lines.length?lines:['未解決案件はありません。']),'','状態更新：/inquiry-update','※匿名の分類・状態のみ。相談本文や個人情報は表示・保存しません。'].join('\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
     }
     if(data.name==='inquiry-update'){
      const caseId=interactionOption(data,'case_id').toUpperCase(),status=interactionOption(data,'status'),result=await services.operations('inquiry_update',{caseId,status});
@@ -514,7 +539,7 @@ export async function handleDiscordInteraction(
     }
     if(data.name==='event-create'){
      const result=await services.operations('event_create',{title:interactionOption(data,'title'),date:interactionOption(data,'date'),activity:interactionOption(data,'activity')});
-     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**イベント運営ボードを作成しました**\\nID：'+String(result.id)+'\\n企画：'+String(result.title)+'\\n開催日：'+String(result.date)+'\\n準備項目：6件\\n\\n/event-board で進捗確認、/event-step で更新できます。\\n※参加者情報・申込・決済・告知投稿は扱いません。',flags:EPHEMERAL_FLAG}});
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**イベント運営ボードを作成しました**\nID：'+String(result.id)+'\n企画：'+String(result.title)+'\n開催日：'+String(result.date)+'\n準備項目：6件\n\n/event-board で進捗確認、/event-step で更新できます。\n※参加者情報・申込・決済・告知投稿は扱いません。',flags:EPHEMERAL_FLAG}});
     }
     if(data.name==='event-board'){
      const result=await services.operations('event_list'),items=Array.isArray(result.items)?result.items as Record<string,unknown>[]:[];
@@ -522,17 +547,17 @@ export async function handleDiscordInteraction(
      const sourceLines=sourceEvents.slice(0,4).map(x=>String(x.date)+' · '+safeDraftField(String(x.title),100)+' · 登録 '+String(x.applications??'未取得')+' · 予約 '+String(x.bookingsActive??'未取得')+'/'+String(x.capacity??'未取得')+' · 実参加 '+String(x.attended??'未取得')+' · 新規/リピーター '+String(x.firstTime??'未取得')+'/'+String(x.repeat??'未取得'));
      const lines=items.map(x=>String(x.id)+' · '+String(x.date)+' · '+String(x.title)+' · '+String(x.progress)+'/'+String(x.totalSteps)+' · '+String(x.status));
      const sync=String(result.sourceSyncStatus??'unknown')==='complete'?'完全同期':String(result.sourceSyncStatus??'unknown')==='partial'?'部分同期':'同期状態不明';
-     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity イベント運営ボード**','**公式イベントデータ（Tunagate / Analytics）**',sync+' · 観測 '+String(result.sourceObservedAt??'未取得'),...(sourceLines.length?sourceLines:['同期済みイベントはありません。']),'','**運営準備チェックリスト**',...(lines.length?lines:['運営チェックリストはまだありません。']),'','/event-create で計画作成、/event-step で準備項目を更新。','※新規/リピーターは実測値が揃った開催回のみ表示。欠損は0人と扱いません。'].join('\\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity イベント運営ボード**','**公式イベントデータ（Tunagate / Analytics）**',sync+' · 観測 '+String(result.sourceObservedAt??'未取得'),...(sourceLines.length?sourceLines:['同期済みイベントはありません。']),'','**運営準備チェックリスト**',...(lines.length?lines:['運営チェックリストはまだありません。']),'','/event-create で計画作成、/event-step で準備項目を更新。','※新規/リピーターは実測値が揃った開催回のみ表示。欠損は0人と扱いません。'].join('\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
     }
     if(data.name==='event-step'){
      const result=await services.operations('event_step',{eventId:interactionOption(data,'event_id').toUpperCase(),stepId:interactionOption(data,'step_id'),status:interactionOption(data,'status')});
-     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'イベント '+String(result.id)+' の準備項目 '+String(result.step)+' を更新しました。\\n進捗：'+String(result.progress)+'/'+String(result.totalSteps),flags:EPHEMERAL_FLAG}});
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'イベント '+String(result.id)+' の準備項目 '+String(result.step)+' を更新しました。\n進捗：'+String(result.progress)+'/'+String(result.totalSteps),flags:EPHEMERAL_FLAG}});
     }
     const result=await services.operations('event_metrics');
     if(result.available!==true)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Analytics集計はまだ取得できません。日次同期の状態を確認してください。',flags:EPHEMERAL_FLAG}});
     const metric=(key:string,label:string)=>{const m=result[key] as Record<string,unknown>|null;return label+'：'+(m?.value??'未取得')+'（対象 '+String(m?.knownEvents??0)+'/'+String(m?.totalEvents??0)+' 件）';};
     const findings=Array.isArray(result.findings)?(result.findings as Record<string,unknown>[]).map(x=>'・'+String(x.title)+'：'+String(x.check)): [];
-    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity Analytics 集計サマリー**','同期状態：'+String(result.syncStatus),'更新観測：'+String(result.observedAt??'不明'),'イベント数：'+String(result.events??'未取得')+'（過去 '+String(result.pastEvents??'—')+' / 今後 '+String(result.upcomingEvents??'—')+'）',metric('applications','登録'),metric('bookings','予約中'),metric('attendance','実参加'),metric('firstTime','新規参加'),metric('repeat','リピーター'),metric('pageviews','PV'),'新規/リピーター履歴：'+String((result.repeatHistoryCoverage as Record<string,unknown>|undefined)?.knownEvents??0)+'/'+String((result.repeatHistoryCoverage as Record<string,unknown>|undefined)?.totalEvents??0)+'開催回','', '**確認候補**',...(findings.length?findings:['現時点で表示できる指摘はありません。']),'','※新規/リピーターは実測が整合する開催回のみ集計。個人情報は含みません。'].join('\\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
+    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity Analytics 集計サマリー**','同期状態：'+String(result.syncStatus),'更新観測：'+String(result.observedAt??'不明'),'イベント数：'+String(result.events??'未取得')+'（過去 '+String(result.pastEvents??'—')+' / 今後 '+String(result.upcomingEvents??'—')+'）',metric('applications','登録'),metric('bookings','予約中'),metric('attendance','実参加'),metric('firstTime','新規参加'),metric('repeat','リピーター'),metric('pageviews','PV'),'新規/リピーター履歴：'+String((result.repeatHistoryCoverage as Record<string,unknown>|undefined)?.knownEvents??0)+'/'+String((result.repeatHistoryCoverage as Record<string,unknown>|undefined)?.totalEvents??0)+'開催回','', '**確認候補**',...(findings.length?findings:['現時点で表示できる指摘はありません。']),'','※新規/リピーターは実測が整合する開催回のみ集計。個人情報は含みません。'].join('\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
    }catch(error){
     const message=error instanceof Error?error.message:'';
     const text=message.includes('missing')?'対象が見つかりません。IDを確認してください。':message.includes('invalid')?'入力内容を確認してください。':message==='discord_ops_not_configured'?'運営データ連携の設定が不足しています。管理者はWorkerの設定と接続状態を確認してください。':message==='discord_ops_unavailable'?'運営データの保存・取得先に接続できませんでした。管理者は /agent-status と管理画面の「システム診断」を確認してください。':'運営データを処理できませんでした。管理者は /agent-status と管理画面の「システム診断」を確認してください。';
@@ -544,7 +569,7 @@ export async function handleDiscordInteraction(
    const key=interactionOption(data,'activity'),selected=EVENT_CHECKLISTS[key];
    if(!selected)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'活動種別を選択してください。',flags:EPHEMERAL_FLAG}});
    const items=['**共通確認**','開催日時・集合場所・終了時刻を確定','定員・参加費・支払方法・キャンセル条件を公式案内と一致させる','申込ページ・申込締切・問い合わせ先のリンクを確認','初参加者向けの案内、遅刻時の合流方法、当日担当を決める','開催前の人数確認と会場への最終連絡を行う','終了後の忘れ物・片付け・振り返り担当を決める','', '**'+selected.label+' 固有の確認**',...selected.items.map(item=>'□ '+item),'','※このリストは準備補助です。申込・決済・参加確定・告知送信は行いません。'];
-   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity イベント準備チェックリスト：'+selected.label+'**\\n\\n'+items.join('\\n'),flags:EPHEMERAL_FLAG}});
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity イベント準備チェックリスト：'+selected.label+'**\n\n'+items.join('\n'),flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='ping')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unity Botは正常に接続されています。',flags:EPHEMERAL_FLAG}});
   if(data.name==='serverid'){
@@ -553,7 +578,7 @@ export async function handleDiscordInteraction(
   }
   if(data.name==='intro')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'🌱 **Unityへようこそ！**\n\nまずは、話せる範囲で自己紹介してみよう。\n\n**自己紹介テンプレート**\n・呼ばれたい名前：\n・好きなこと／趣味：\n・参加してみたい活動：\n・ひとこと：\n\n全部埋めなくても大丈夫。書けるところだけでOK！',flags:EPHEMERAL_FLAG}});
   if(data.name==='guide')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity Discord ガイド**\n\n1. まずは自己紹介してみよう：/intro\n2. イベントや交流の案内は、各チャンネルの投稿を確認してね。\n3. 困ったときは運営メンバーに声をかけてね。\n\n初参加・ひとり参加も歓迎！自分のペースで楽しんでね。',flags:EPHEMERAL_FLAG}});
-  if(data.name==='help')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity Discord コマンド一覧**','','**参加者向け**','・/help — コマンド一覧','・/start — 初参加ガイド','・/events — 公式イベント一覧・申込ページ','・/weekend — 今週末の開催予定','・/intro — 自己紹介テンプレート','・/guide / /faq / /channels — 使い方・FAQ・チャンネル案内','・/contact — 質問・相談先','・/icebreaker — ゆるい交流テーマ','・/about / /rules — Unityについて・ルール','・/ask — Unity AIに質問（回数制限あり）','・/ping — Bot接続確認','・/serverid — サーバーID表示','','**運営向け（権限が必要）**','・/agent-status / /approval-queue / /incident / /agent-report','・/inquiry-log / /inquiry-queue / /inquiry-update','・/event-channel-setup — #イベント情報の週次自動告知先設定（初回のみ）','・/announcement-status — 自動告知の設定・実行状況（確認専用）','・/event-create / /event-board / /event-step','・/event-checklist / /event-draft / /event-retro / /event-metrics','・/ops-help — 運営コマンド案内','','Unityはカフェや趣味を楽しむ普通のコミュニティです。初参加・ひとり参加も歓迎！'].join('\\n'),flags:EPHEMERAL_FLAG}});
+  if(data.name==='help')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity Discord コマンド一覧**','','**参加者向け**','・/help — コマンド一覧','・/start — 初参加ガイド','・/events — 公式イベント一覧・申込ページ','・/weekend — 今週末の開催予定','・/intro — 自己紹介テンプレート','・/guide / /faq / /channels — 使い方・FAQ・チャンネル案内','・/contact — 質問・相談先','・/icebreaker — ゆるい交流テーマ','・/about / /rules — Unityについて・ルール','・/ask — Unity AIに質問（回数制限あり）','・/ping — Bot接続確認','・/serverid — サーバーID表示','','**運営向け（権限が必要）**','・/agent-status / /approval-queue / /incident / /agent-report','・/inquiry-log / /inquiry-queue / /inquiry-update','・/event-channel-setup — #イベント情報の週次自動告知先設定（初回のみ）','・/announcement-status — 自動告知の設定・実行状況（確認専用）','・/event-create / /event-board / /event-step','・/event-checklist / /event-draft / /event-retro / /event-metrics','・/ops-help — 運営コマンド案内','','Unityはカフェや趣味を楽しむ普通のコミュニティです。初参加・ひとり参加も歓迎！'].join('\n'),flags:EPHEMERAL_FLAG}});
   if(data.name==='about')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unityについて**\n\nUnityは、カフェや趣味をきっかけに人と人がつながる、20代中心のコミュニティです。\n\n「一生ものの仲間と成長する。」を大切に、カフェ・グルメ、ボードゲーム、ダーツ、読書会、ラテアート、フットサル、交流会などを楽しんでいます。\n\n初参加・ひとり参加も歓迎！自分のペースで気軽に参加してね。',flags:EPHEMERAL_FLAG}});
   if(data.name==='faq')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity よくある質問**\n\n**Q. 初参加・ひとり参加でも大丈夫？**\nもちろん歓迎！最初は見ているだけでも大丈夫です。\n\n**Q. どんな活動がある？**\nカフェ・グルメ、ボードゲーム、ダーツ、読書会、ラテアート、フットサル、交流会などです。\n\n**Q. イベントへの参加方法は？**\n#イベント情報 の案内から公式申込ページを確認してください。Discordでの発言だけでは参加確定になりません。\n\n**Q. キャンセルや支払いについて知りたい**\nイベントごとの公式案内を確認してください。案内に記載がない場合は #質問・お問い合わせ で運営へ確認してください。\n\n**Q. 何を話せばいい？**\n#自己紹介 や #雑談 で、話せる範囲から気軽にどうぞ！',flags:EPHEMERAL_FLAG}});
   if(data.name==='channels')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**チャンネル案内**\n\n・#はじめに — 最初の案内\n・#ルール・ガイド — 参加前に確認したいルール\n・#お知らせ — 運営からの案内\n・#自己紹介 — 自己紹介や挨拶\n・#質問・お問い合わせ — 困ったときの相談\n・#雑談 — 気軽なおしゃべり\n・#カフェ・グルメ — お店や食べ物の話\n・#イベント情報 — 開催予定・申込案内\n・#参加者交流 — 活動を横断した交流\n・#ボードゲーム / #ダーツ / #読書会 / #ラテアート / #フットサル — 活動ごとの交流\n・#趣味・おすすめ / #写真・思い出 — 好きなものや思い出の共有\n\n迷ったら #雑談 か #質問・お問い合わせ へどうぞ！',flags:EPHEMERAL_FLAG}});

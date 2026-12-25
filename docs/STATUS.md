@@ -1,3 +1,10 @@
+## Discord participant start navigation (2026-12-26 JST・実装中)
+- Turns /start into a private button-driven guide for upcoming official events, channel guide, FAQ, and optional self-introduction template.
+- Buttons update the ephemeral guide in place; each subpage has a return-to-start button.
+- Event data is shown only from a fresh, complete Analytics snapshot; the official signup link remains the single source of truth.
+- Participant navigation is permitted to ordinary Unity guild members, but is rejected outside the exact Unity application/guild.
+- No member data, DMs, role changes, public posts, new commands, secrets, paid services, or persistent storage.
+
 ## Discord event checklist status controls (2026-12-26 JST・実装中)
 - Event detail buttons now expose the next valid status transitions with explicit Japanese labels: 未着手→進行中/完了、進行中→完了/未着手、完了→進行中/未着手.
 - Keeps two controls per step so the existing Discord component-row limit remains respected alongside dashboard navigation.
