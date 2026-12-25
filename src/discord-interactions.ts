@@ -45,7 +45,7 @@ function safeDraftField(value:string,max:number):string{
 
 export interface DiscordAgentStatus {
  stopped:boolean;
- tasks:{open:number;failed:number;awaitingHuman:number;awaitingApproval:number;overdue:number;stalled:number};
+ tasks:{open:number;failed:number;awaitingHuman:number;awaitingApproval:number;approvalExpired:number;overdue:number;stalled:number};
  roadmap:{open:number;overdue:number};
  experiments:{total:number;planned:number;implemented:number;evaluated:number};
  daily:{status:string;created:number;startedAt:string}|null;
@@ -180,7 +180,7 @@ export async function handleDiscordInteraction(
     const content=[
      '**Unity AIエージェント 運営ステータス**',
      '緊急停止: '+(s.stopped?'有効':'解除'),
-     'タスク: 未完了 '+s.tasks.open+' / 停滞 '+s.tasks.stalled+' / 期限超過 '+s.tasks.overdue+' / 失敗 '+s.tasks.failed+' / 人の確認待ち '+s.tasks.awaitingHuman+'（重要操作の承認待ち '+s.tasks.awaitingApproval+'）',
+     'タスク: 未完了 '+s.tasks.open+' / 停滞 '+s.tasks.stalled+' / 期限超過 '+s.tasks.overdue+' / 失敗 '+s.tasks.failed+' / 人の確認待ち '+s.tasks.awaitingHuman+'（重要操作の承認待ち '+s.tasks.awaitingApproval+' / 承認期限切れ '+s.tasks.approvalExpired+'）',
      '改善ロードマップ: 未完了 '+s.roadmap.open+' / 期限超過 '+s.roadmap.overdue,
      '改善施策: 合計 '+s.experiments.total+' / 実施前 '+s.experiments.planned+' / 実施済み '+s.experiments.implemented+' / 効果記録あり '+s.experiments.evaluated,
      '日次処理: '+daily,
