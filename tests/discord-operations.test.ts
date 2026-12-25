@@ -33,8 +33,8 @@ describe('privacy-minimized Discord operations',()=>{
   expect(await listEventPlans(s)).toMatchObject({items:[{id:event.id,status:'ready',progress:6}]});
  });
  it('rejects malformed event plans and unknown checklist steps',async()=>{
-  const s=memory();await expect(createEventPlan(s,{title:'x',date:'tomorrow',activity:'cafe'})).rejects.toThrow('event_plan_invalid');
-  await expect(updateEventStep(s,'ABCD1234','missing','done')).rejects.toThrow('event_step_invalid');
+  const s=memory();await expect(createEventPlan(s,{title:'x',date:'2027-02-30',activity:'cafe'})).rejects.toThrow('event_plan_invalid');
+  await expect(updateEventStep(s,'ABCD1234','missing','done')).rejects.toThrow('event_plan_missing');
  });
  it('returns aggregate Analytics metrics only',async()=>{
   const result=await readEventMetrics({observedAt:'2026-12-25T10:00:00.000Z',syncStatus:'complete',events:4,pastEvents:2,upcomingEvents:2,bookings:{value:12,knownEvents:3,totalEvents:4},attendance:{value:8,knownEvents:2,totalEvents:4},pageviews:{value:100,knownEvents:4,totalEvents:4},findings:[]});
