@@ -179,7 +179,7 @@ describe('Discord HTTP interactions',()=>{
   expect(response.status).toBe(200);
   const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});
-  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/start','/weekend','/event-channel-setup','/icebreaker','/ops-help','/event-checklist','/event-retro','/inquiry-log','/inquiry-queue','/inquiry-update','/event-create','/event-board','/event-step','/event-metrics','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
+  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/start','/weekend','/event-channel-setup','/icebreaker','/ops-help','/event-checklist','/event-retro','/inquiry-log','/inquiry-queue','/inquiry-update','/event-create','/event-board','/event-step','/event-metrics','/announcement-status','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
  });
  it('keeps inquiry and event operations commands manager-only',async()=>{
   const f=await fixture();
@@ -394,6 +394,22 @@ describe('Discord HTTP interactions',()=>{
  it('denies event retrospective templates to ordinary members',async()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'event-retro'}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営メンバーのみ')}});
+ });
+ it('shows weekly announcement configuration and delivery status only to managers',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'announcement-status'}}),f.publicKey,f.now,{
+   operations:async(action)=>{expect(action).toBe('event_announcement_status');return {channelConfigured:true,currentWeekKey:'2026-12-25',lastAttempt:{weekKey:'2026-12-25',status:'sent',startedAt:'2026-12-21T00:00:00.000Z',sentAt:'2026-12-21T00:00:03.000Z'}};}
+  });
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('告知先：設定済み');
+  expect(payload.data.content).toContain('投稿完了');
+  expect(payload.data.content).toContain('確認専用');
+ });
+ it('denies weekly announcement status to ordinary members',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'announcement-status'}}),f.publicKey,f.now,{operations:async()=>{throw new Error('must not run');}});
   expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営メンバーのみ')}});
  });
  it('returns operations guidance only to managers',async()=>{

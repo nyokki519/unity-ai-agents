@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {buildWeeklyEventAnnouncement,weekendWindow,isFreshCompleteSnapshot,claimWeeklyAnnouncement,finishWeeklyAnnouncement} from '../src/weekly-event-announcement.js';
+import {buildWeeklyEventAnnouncement,weekendWindow,isFreshCompleteSnapshot,claimWeeklyAnnouncement,finishWeeklyAnnouncement,readWeeklyAnnouncementStatus} from '../src/weekly-event-announcement.js';
 import type {StoragePort} from '../src/cloud.js';
 
 function memory():StoragePort{
@@ -43,6 +43,20 @@ describe('weekly Unity event announcements',()=>{
   expect(buildWeeklyEventAnnouncement(null,now)).toMatchObject({status:'skipped',reason:'snapshot_missing'});
   expect(buildWeeklyEventAnnouncement(snapshot({syncStatus:'partial'}),now)).toMatchObject({status:'skipped',reason:'snapshot_stale_or_partial'});
   expect(buildWeeklyEventAnnouncement(snapshot({eventDetails:[]}),now)).toMatchObject({status:'skipped',reason:'no_weekend_events'});
+ });
+ it('reports channel setup and a sent announcement without exposing the Discord message ID',async()=>{
+  const storage=memory();
+  expect(await readWeeklyAnnouncementStatus(storage,false,now)).toEqual({channelConfigured:false,currentWeekKey:'2026-12-25',lastAttempt:null});
+  await claimWeeklyAnnouncement(storage,'2026-12-25',now);
+  await finishWeeklyAnnouncement(storage,'2026-12-25',{status:'sent',messageId:'123456789012345678'},now);
+  const result=await readWeeklyAnnouncementStatus(storage,true,new Date(now.getTime()+60_000));
+  expect(result).toMatchObject({channelConfigured:true,currentWeekKey:'2026-12-25',lastAttempt:{weekKey:'2026-12-25',status:'sent',sentAt:now.toISOString()}});
+  expect(JSON.stringify(result)).not.toContain('123456789012345678');
+ });
+ it('marks abandoned sending attempts as stalled after fifteen minutes',async()=>{
+  const storage=memory();
+  await claimWeeklyAnnouncement(storage,'2026-12-25',now);
+  expect(await readWeeklyAnnouncementStatus(storage,true,new Date(now.getTime()+16*60_000))).toMatchObject({lastAttempt:{status:'stalled'}});
  });
  it('claims each weekend once and allows retry after a failed attempt',async()=>{
   const storage=memory(),key='2026-12-25';

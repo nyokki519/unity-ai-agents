@@ -1,3 +1,9 @@
+## Weekly announcement operations visibility (2026-12-26 JST・PR pending)
+- Adds manager-only /announcement-status to show whether the verified #イベント情報 destination is configured, the current Tokyo weekend key, and the most recent attempt state (sent/failed/sending/stalled).
+- The command is ephemeral and read-only. It never retries, posts, changes settings, or exposes Discord message IDs, channel IDs, member data, or message content.
+- A sending record older than 15 minutes is shown as potentially stalled; this is a diagnostic hint, not an automatic retry.
+- Adds focused tests for status projection, message-ID minimization, stale in-progress detection, and manager-only access.
+
 ## Scheduled autonomous operations planner (2026-12-25 JST・PR #54)
 - Runs after the 07:40 JST daily Analytics workflow and during the 08:15 JST watchdog.
 - Reuses deterministic system diagnostics and bounded incident history to add actionable P0/P1/P2 recommendations to the internal improvement roadmap.
