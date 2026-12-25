@@ -456,4 +456,62 @@ describe('Discord HTTP interactions',()=>{
   ]}}),f.publicKey,f.now);
   expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('HTTPSリンク')}});
  });
+ it('shows event boards and a create button in the interactive operations panel',async()=>{
+  const f=await fixture();
+  const services={operations:async(action:string)=>action==='event_list'?{items:[{id:'AB12CD34',title:'Unity Cafe',date:'2027-01-10',progress:1,totalSteps:6,steps:[]}],sourceEvents:[]}:{}};
+  const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:events'}}),f.publicKey,f.now,services);
+  const payload=await response.json();expect(payload.type).toBe(7);
+  expect(payload.data.content).toContain('Unity Cafe');
+  const ids=payload.data.components.flatMap((row:any)=>row.components??[]).map((button:any)=>button.custom_id);
+  expect(ids).toContain('unity_ops:event_new');expect(ids).toContain('unity_ops:event:AB12CD34');
+ });
+ it('opens an event preparation board and updates a checklist item from a button',async()=>{
+  const f=await fixture();let updated:unknown;
+  const event={id:'AB12CD34',title:'Unity Cafe',date:'2027-01-10',progress:0,totalSteps:1,steps:[{id:'venue',label:'会場確認',status:'todo'}]};
+  const services={operations:async(action:string,input?:Record<string,string>)=>{
+   if(action==='event_list')return {items:[event]};
+   if(action==='event_step'){updated={action,input};event.steps[0]!.status='done';event.progress=1;return {};}
+   return {};
+  }};
+  const open=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:event:AB12CD34'}}),f.publicKey,f.now,services);
+  expect((await open.json()).data.content).toContain('会場確認');
+  const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:step:AB12CD34:venue:done'}}),f.publicKey,f.now,services);
+  const payload=await response.json();expect(updated).toEqual({action:'event_step',input:{eventId:'AB12CD34',stepId:'venue',status:'done'}});
+  expect(payload.data.content).toContain('1/1');
+ });
+ it('updates an inquiry status from the private dashboard',async()=>{
+  const f=await fixture();let updated:unknown;
+  const services={operations:async(action:string,input?:Record<string,string>)=>{
+   if(action==='inquiry_list')return {total:1,counts:{open:1,inProgress:0,followUp:0},items:[{id:'AB12CD34',category:'event',status:'open',createdAt:'2026-12-26T00:00:00.000Z'}]};
+   if(action==='inquiry_update'){updated={action,input};return {id:'AB12CD34',status:'in_progress'};}
+   return {};
+  }};
+  const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:inquiry_status:AB12CD34:in_progress'}}),f.publicKey,f.now,services);
+  const payload=await response.json();expect(updated).toEqual({action:'inquiry_update',input:{caseId:'AB12CD34',status:'in_progress'}});
+  expect(payload.data.content).toContain('AB12CD34 の状態を更新しました');
+ });
+ it('opens a modal and creates an event board from its submitted fields',async()=>{
+  const f=await fixture();let received:unknown;
+  const open=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:event_new'}}),f.publicKey,f.now);
+  const modal=await open.json();expect(modal.type).toBe(9);expect(modal.data.custom_id).toBe('unity_ops:create_event');
+  const submit=await handleDiscordInteraction(await f.signedRequest({type:5,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:create_event',components:[
+   {type:1,components:[{type:4,custom_id:'title',value:'Unity Cafe'}]},
+   {type:1,components:[{type:4,custom_id:'date',value:'2027-01-10'}]},
+   {type:1,components:[{type:4,custom_id:'activity',value:'cafe'}]}
+  ]}}),f.publicKey,f.now,{operations:async(action,input)=>{received={action,input};return {title:'Unity Cafe',date:'2027-01-10'};}});
+  const payload=await submit.json();expect(received).toEqual({action:'event_create',input:{title:'Unity Cafe',date:'2027-01-10',activity:'cafe'}});
+  expect(payload.data.content).toContain('イベント準備ボードを作成しました');
+ });
+ it('shows task details and changes priority without executing the task',async()=>{
+  const f=await fixture();let changed:unknown;
+  const services={operations:async(action:string,input?:Record<string,string>)=>{
+   if(action==='task_priority'){changed={action,input};return {};}
+   if(action==='task_detail')return {id:'12345678-1234-1234-1234-123456789012',priority:1,status:'queued',createdAt:'2026-12-25',updatedAt:'2026-12-26',attempts:0,error:null,steps:[{agent:'Research',action:'local.report',status:'pending'}]};
+   return {total:1,items:[]};
+  }};
+  const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:task_priority:12345678-1234-1234-1234-123456789012:1'}}),f.publicKey,f.now,services);
+  const payload=await response.json();expect(changed).toEqual({action:'task_priority',input:{taskId:'12345678-1234-1234-1234-123456789012',priority:'1'}});
+  expect(payload.data.content).toContain('優先順位を P1 に更新しました');expect(payload.data.content).toContain('local.report');
+ });
+
 });
