@@ -40,7 +40,7 @@ function interactionOption(data:Record<string,unknown>,name:string):string{
  return isRecord(found)&&typeof found.value==='string'?found.value:'';
 }
 function safeDraftField(value:string,max:number):string{
- return value.trim().replace(/[\\u0000-\\u001f\\u007f]/g,' ').replace(/@everyone/gi,'＠everyone').replace(/@here/gi,'＠here').replace(/<@/g,'＜＠').replace(/\\s+/g,' ').slice(0,max);
+ return value.trim().replace(/[\u0000-\u001f\u007f]/g,' ').replace(/@everyone/gi,'＠everyone').replace(/@here/gi,'＠here').replace(/<@/g,'＜＠').replace(/\s+/g,' ').slice(0,max);
 }
 
 export interface DiscordAgentStatus {
