@@ -18,12 +18,14 @@ const snapshot=(overrides:Record<string,unknown>={})=>({syncStatus:'complete',ob
 describe('weekly Unity event announcements',()=>{
  it('calculates the next weekend in Tokyo time',()=>{
   expect(weekendWindow(now)).toEqual({start:'2026-12-25',endExclusive:'2026-12-28',weekKey:'2026-12-25'});
-  expect(weekendWindow(new Date('2026-12-26T00:00:00+09:00')).start).toBe('2026-12-25');\n  expect(weekendWindow(new Date('2026-12-27T00:00:00+09:00')).endExclusive).toBe('2026-12-28');
+  expect(weekendWindow(new Date('2026-12-26T00:00:00+09:00')).start).toBe('2026-12-25');
+  expect(weekendWindow(new Date('2026-12-27T00:00:00+09:00')).endExclusive).toBe('2026-12-28');
  });
  it('requires complete and fresh Analytics data',()=>{
   expect(isFreshCompleteSnapshot(snapshot(),now)).toBe(true);
   expect(isFreshCompleteSnapshot(snapshot({syncStatus:'partial'}),now)).toBe(false);
-  expect(isFreshCompleteSnapshot(snapshot({sourceUpdatedAt:null}),now)).toBe(true);\n  expect(isFreshCompleteSnapshot(snapshot({sourceUpdatedAt:'2026-12-01T00:00:00.000Z'}),now)).toBe(true);
+  expect(isFreshCompleteSnapshot(snapshot({sourceUpdatedAt:null}),now)).toBe(true);
+  expect(isFreshCompleteSnapshot(snapshot({sourceUpdatedAt:'2026-12-01T00:00:00.000Z'}),now)).toBe(true);
   expect(isFreshCompleteSnapshot(snapshot({observedAt:'2026-12-20T00:00:00.000Z'}),now)).toBe(false);
  });
  it('creates a concise weekend announcement with only open and scheduled events',()=>{
