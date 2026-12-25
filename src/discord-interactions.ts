@@ -390,7 +390,7 @@ export async function handleDiscordInteraction(
    const items=['**共通確認**','開催日時・集合場所・終了時刻を確定','定員・参加費・支払方法・キャンセル条件を公式案内と一致させる','申込ページ・申込締切・問い合わせ先のリンクを確認','初参加者向けの案内、遅刻時の合流方法、当日担当を決める','開催前の人数確認と会場への最終連絡を行う','終了後の忘れ物・片付け・振り返り担当を決める','', '**'+selected.label+' 固有の確認**',...selected.items.map(item=>'□ '+item),'','※このリストは準備補助です。申込・決済・参加確定・告知送信は行いません。'];
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity イベント準備チェックリスト：'+selected.label+'**\\n\\n'+items.join('\\n'),flags:EPHEMERAL_FLAG}});
   }
-  if(data.name==='ping')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Pong! Unity Discord integration is connected.',flags:EPHEMERAL_FLAG}});
+  if(data.name==='ping')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unity Botは正常に接続されています。',flags:EPHEMERAL_FLAG}});
   if(data.name==='serverid'){
    const guildId=typeof payload.guild_id==='string'?payload.guild_id:null;
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:guildId?'このサーバーのID：\n'+guildId+'\n\nこの数字をコピーしてね。':'サーバー内でこのコマンドを実行してね。',flags:EPHEMERAL_FLAG}});
