@@ -89,7 +89,7 @@ async function participantEventFeed(services:DiscordAskServices,now:Date){
 }
 function eventLinkComponents(){return [{type:1,components:[{type:2,style:5,label:'イベント詳細・参加申込',url:'https://tunagate.com/circle/93279'}]}];}
 
-function opsPanelComponents(extraRows:Record<string,unknown>[][]=[]){
+function opsPanelComponents(extraRows:Record<string,unknown>[]=[] ){
  const button=(label:string,view:string,style=2)=>({type:2,style,label,custom_id:'unity_ops:'+view});
  return [{type:1,components:[button('概要','home',1),button('イベント','events'),button('問い合わせ','inquiries'),button('Analytics','metrics'),button('システム','system')]},{type:1,components:[button('運営タスク','tasks')]},...extraRows];
 }
@@ -98,7 +98,7 @@ function opsButtonRows(buttons:Record<string,unknown>[]):Record<string,unknown>[
  for(let i=0;i<buttons.length;i+=5)rows.push({type:1,components:buttons.slice(i,i+5)});
  return rows;
 }
-async function opsPanelExtraRows(view:string,services:DiscordAskServices):Promise<Record<string,unknown>[][]>{
+async function opsPanelExtraRows(view:string,services:DiscordAskServices):Promise<Record<string,unknown>[]>{
  if(!services.operations)return [];
  if(view==='events'){
   const result=await services.operations('event_list'),items=Array.isArray(result.items)?result.items as Record<string,unknown>[]:[];
@@ -282,19 +282,19 @@ export async function handleDiscordInteraction(
    ]}});
    if(customId.startsWith('unity_ops:event:')){const result=await opsEventDetail(customId.slice('unity_ops:event:'.length),services);return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{...result,allowed_mentions:{parse:[]}}});}
    if(customId.startsWith('unity_ops:step:')){
-    const [, ,eventId,stepId,status]=customId.split(':');if(!eventId||!stepId||!['todo','in_progress','done'].includes(status??''))throw new Error('event_step_invalid');
+    const parts=customId.split(':'),eventId=parts[2]??'',stepId=parts[3]??'',status=parts[4]??'';if(!eventId||!stepId||!['todo','in_progress','done'].includes(status))throw new Error('event_step_invalid');
     await services.operations?.('event_step',{eventId,stepId,status});const result=await opsEventDetail(eventId,services);
     return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{...result,allowed_mentions:{parse:[]}}});
    }
    if(customId.startsWith('unity_ops:inquiry:')){const result=await opsInquiryDetail(customId.slice('unity_ops:inquiry:'.length),services);return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{...result,allowed_mentions:{parse:[]}}});}
    if(customId.startsWith('unity_ops:inquiry_status:')){
-    const [, ,caseId,status]=customId.split(':');if(!caseId||!['in_progress','follow_up','resolved'].includes(status??''))throw new Error('inquiry_update_invalid');
+    const parts=customId.split(':'),caseId=parts[2]??'',status=parts[3]??'';if(!caseId||!['in_progress','follow_up','resolved'].includes(status))throw new Error('inquiry_update_invalid');
     await services.operations?.('inquiry_update',{caseId,status});const content=await opsPanelContent('inquiries',services),rows=await opsPanelExtraRows('inquiries',services);
     return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'案件 '+caseId+' の状態を更新しました。\\n\\n'+content,components:opsPanelComponents(rows),allowed_mentions:{parse:[]} }});
    }
    if(customId.startsWith('unity_ops:task:')){const result=await opsTaskDetail(customId.slice('unity_ops:task:'.length),services);return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{...result,allowed_mentions:{parse:[]}}});}
    if(customId.startsWith('unity_ops:task_priority:')){
-    const [, ,taskId,priorityText]=customId.split(':');const priority=Number(priorityText);if(!taskId||![1,2,3].includes(priority))throw new Error('task_priority_invalid');
+    const parts=customId.split(':'),taskId=parts[2]??'',priorityText=parts[3]??'',priority=Number(priorityText);if(!taskId||![1,2,3].includes(priority))throw new Error('task_priority_invalid');
     await services.operations?.('task_priority',{taskId,priority:String(priority)});const result=await opsTaskDetail(taskId,services);
     return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'優先順位を P'+priority+' に更新しました。\\n\\n'+result.content,components:result.components,allowed_mentions:{parse:[]} }});
    }
