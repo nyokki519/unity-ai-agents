@@ -251,7 +251,7 @@ export async function handleDiscordInteraction(
   if(data.name==='event-channel-setup'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
    const channelId=typeof payload.channel_id==='string'?payload.channel_id:'';
-   if(!/^\\d{17,20}$/.test(channelId)||!services.operations)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'チャンネル情報を取得できませんでした。#イベント情報内で実行してください。',flags:EPHEMERAL_FLAG}});
+   if(!/^\d{17,20}$/.test(channelId)||!services.operations)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'チャンネル情報を取得できませんでした。#イベント情報内で実行してください。',flags:EPHEMERAL_FLAG}});
    try{
     const result=await services.operations('event_channel_set',{channelId});
     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'✅ 自動告知先を **#イベント情報** に設定しました。毎週月曜09:00（日本時間）に、次の週末の開催予定がある場合だけ自動告知します。',flags:EPHEMERAL_FLAG}});
