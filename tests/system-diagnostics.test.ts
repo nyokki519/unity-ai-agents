@@ -32,3 +32,13 @@ it('surfaces emergency stop and failed tasks without attempting recovery',()=>{
  expect(result.items.find(x=>x.key==='tasks')?.summary).toContain('失敗 1件');
  expect(JSON.stringify(result)).not.toContain('private task text');
 });
+
+it('does not count completed tasks as stagnant and keeps counts consistent',()=>{
+ const state=emptyState();
+ const base={repository:'nyokki519/unity-ai-agents' as const,fingerprint:'a'.repeat(64),priority:2 as const,dependencies:[],steps:[{id:'00000000-0000-4000-8000-000000000002',agent:'Auditor' as const,action:'local.audit' as const,status:'pending' as const}],attempts:0,retryAt:null,lease:null,leaseUntil:null,handoff:null,error:null};
+ for(let i=0;i<44;i++)state.tasks.push({...base,id:'00000000-0000-4000-8000-'+String(i+10).padStart(12,'0'),instruction:'open',idempotencyKey:'open-task-'+String(i).padStart(4,'0'),status:'queued',createdAt:'2026-12-20T00:00:00.000Z',updatedAt:'2026-12-20T00:00:00.000Z'});
+ for(let i=0;i<46;i++)state.tasks.push({...base,id:'00000000-0000-4000-8000-'+String(i+100).padStart(12,'0'),instruction:'completed',idempotencyKey:'done-task-'+String(i).padStart(4,'0'),status:'succeeded',createdAt:'2026-12-20T00:00:00.000Z',updatedAt:'2026-12-20T00:00:00.000Z'});
+ const result=systemDiagnostics(state,null,false,false,now);
+ const tasks=result.items.find(x=>x.key==='tasks')!;
+ expect(tasks.summary).toContain('未完了 44件 / 失敗 0件 / 停滞・要確認 44件');
+});
