@@ -294,8 +294,11 @@ export async function handleDiscordInteraction(
     }
     if(data.name==='event-board'){
      const result=await services.operations('event_list'),items=Array.isArray(result.items)?result.items as Record<string,unknown>[]:[];
+     const sourceEvents=Array.isArray(result.sourceEvents)?result.sourceEvents as Record<string,unknown>[]:[];
+     const sourceLines=sourceEvents.slice(0,4).map(x=>String(x.date)+' · '+String(x.title)+' · 申込 '+String(x.applications??'未取得')+' · 予約 '+String(x.bookingsActive??'未取得')+'/'+String(x.capacity??'未取得')+' · 実参加 '+String(x.attended??'未取得')+' · 新規/リピーター '+String(x.firstTime??'未取得')+'/'+String(x.repeat??'未取得'));
      const lines=items.map(x=>String(x.id)+' · '+String(x.date)+' · '+String(x.title)+' · '+String(x.progress)+'/'+String(x.totalSteps)+' · '+String(x.status));
-     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity イベント運営ボード**',...(lines.length?lines:['イベント計画はまだありません。']),'','/event-create で計画作成、/event-step で準備項目を更新。','項目ID：announce / venue / staff / reminder / materials / closeout','※このボードは運営用チェックリストです。公式申込情報の代替にはなりません。'].join('\\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
+     const sync=String(result.sourceSyncStatus??'unknown')==='complete'?'完全同期':String(result.sourceSyncStatus??'unknown')==='partial'?'部分同期':'同期状態不明';
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity イベント運営ボード**','**公式イベントデータ（Tunagate / Analytics）**',sync+' · 観測 '+String(result.sourceObservedAt??'未取得'),...(sourceLines.length?sourceLines:['同期済みイベントはありません。']),'','**運営準備チェックリスト**',...(lines.length?lines:['運営チェックリストはまだありません。']),'','/event-create で計画作成、/event-step で準備項目を更新。','※新規/リピーターは実測値が揃った開催回のみ表示。欠損は0人と扱いません。'].join('\\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
     }
     if(data.name==='event-step'){
      const result=await services.operations('event_step',{eventId:interactionOption(data,'event_id').toUpperCase(),stepId:interactionOption(data,'step_id'),status:interactionOption(data,'status')});
@@ -305,7 +308,7 @@ export async function handleDiscordInteraction(
     if(result.available!==true)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Analytics集計はまだ取得できません。日次同期の状態を確認してください。',flags:EPHEMERAL_FLAG}});
     const metric=(key:string,label:string)=>{const m=result[key] as Record<string,unknown>|null;return label+'：'+(m?.value??'未取得')+'（対象 '+String(m?.knownEvents??0)+'/'+String(m?.totalEvents??0)+' 件）';};
     const findings=Array.isArray(result.findings)?(result.findings as Record<string,unknown>[]).map(x=>'・'+String(x.title)+'：'+String(x.check)): [];
-    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity Analytics 集計サマリー**','同期状態：'+String(result.syncStatus),'更新観測：'+String(result.observedAt??'不明'),'イベント数：'+String(result.events??'未取得')+'（過去 '+String(result.pastEvents??'—')+' / 今後 '+String(result.upcomingEvents??'—')+'）',metric('bookings','申込'),metric('attendance','参加'),metric('pageviews','PV'),'','**確認候補**',...(findings.length?findings:['現時点で表示できる指摘はありません。']),'','※個人単位の情報は含まず、公式Analyticsの集計値のみ表示します。'].join('\\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
+    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity Analytics 集計サマリー**','同期状態：'+String(result.syncStatus),'更新観測：'+String(result.observedAt??'不明'),'イベント数：'+String(result.events??'未取得')+'（過去 '+String(result.pastEvents??'—')+' / 今後 '+String(result.upcomingEvents??'—')+'）',metric('applications','登録'),metric('bookings','予約'),metric('attendance','実参加'),metric('firstTime','新規参加'),metric('repeat','リピーター'),metric('pageviews','PV'),'新規/リピーター履歴：'+String((result.repeatHistoryCoverage as Record<string,unknown>|undefined)?.knownEvents??0)+'/'+String((result.repeatHistoryCoverage as Record<string,unknown>|undefined)?.totalEvents??0)+'開催回','', '**確認候補**',...(findings.length?findings:['現時点で表示できる指摘はありません。']),'','※新規/リピーターは実測が整合する開催回のみ集計。個人情報は含みません。'].join('\\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
    }catch(error){
     const message=error instanceof Error?error.message:'';
     const text=message.includes('missing')?'対象が見つかりません。IDを確認してください。':message.includes('invalid')?'入力内容を確認してください。':'運営データを処理できませんでした。時間をおいて再度お試しください。';
