@@ -9,15 +9,15 @@ const safeCauseCodes=new Set(['ETIMEDOUT','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEA
 const safeErrorName=(error:unknown)=>error instanceof Error&&['TypeError','Error','TimeoutError','AbortError'].includes(error.name)?error.name:'Error';
 const safeCauseCode=(error:unknown)=>{const cause=error instanceof Error?(error as Error&{cause?:{code?:unknown}}).cause:null;return typeof cause?.code==='string'&&safeCauseCodes.has(cause.code)?cause.code:null;};
 const fetchFailureCode=(error:unknown)=>{const cause=safeCauseCode(error),name=error instanceof Error?error.name:'';if(name==='TimeoutError'||name==='AbortError'||['ETIMEDOUT','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT'].includes(cause??''))return 'github_timeout';if(['ENOTFOUND','EAI_AGAIN'].includes(cause??''))return 'github_dns_failed';if(['ECONNRESET','ECONNREFUSED','EHOSTUNREACH','ENETUNREACH','UND_ERR_SOCKET'].includes(cause??''))return 'github_connection_reset';if((cause??'').startsWith('CERT_')||['DEPTH_ZERO_SELF_SIGNED_CERT','UNABLE_TO_VERIFY_LEAF_SIGNATURE'].includes(cause??''))return 'github_tls_failed';return 'github_network_error';};
-const title=(text:string)=>text.replace(/\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/gi,'[非公開]').replace(/(?:sk-[a-zA-Z0-9_-]{16,}|gh[pousr]_[a-zA-Z0-9_]{20,}|github_pat_[a-zA-Z0-9_]{20,}|Bearer\\s+\\S+)/g,'[非公開]').replace(/[\\r\\n\\0<>]/g,' ').slice(0,240);
+const title=(text:string)=>text.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,'[非公開]').replace(/(?:sk-[a-zA-Z0-9_-]{16,}|gh[pousr]_[a-zA-Z0-9_]{20,}|github_pat_[a-zA-Z0-9_]{20,}|Bearer\s+\S+)/g,'[非公開]').replace(/[\r\n\0<>]/g,' ').slice(0,240);
 export class GitHubReader{
  apiCalls=0;private remaining:number|null=null;private endpoint: z.infer<typeof Endpoint>='repository';diagnostic:GitHubDiagnosticData|null=null;
  constructor(private transport:typeof fetch=fetch,private clock=()=>new Date(),private token=process.env.UNITY_GITHUB_TOKEN??process.env.GITHUB_TOKEN??process.env.GH_TOKEN??''){}
  private record(stage:GitHubDiagnosticData['stage'],endpoint:z.infer<typeof Endpoint>,error:unknown=null,httpStatus:number|null=null,response?:Response){
   const header=(name:string)=>{const value=response?.headers.get(name);return value&&/^[a-zA-Z0-9-]{1,80}$/.test(value)?value:null;};
   const remaining=response?.headers.get('x-ratelimit-remaining'),retry=response?.headers.get('retry-after');
-  const parsedRemaining=remaining!==null&&remaining!==undefined&&/^\\d+$/.test(remaining)?Number(remaining):null;
-  const parsedRetry=retry!==null&&retry!==undefined&&/^\\d+$/.test(retry)?Math.min(86400,Number(retry)):null;
+  const parsedRemaining=remaining!==null&&remaining!==undefined&&/^\d+$/.test(remaining)?Number(remaining):null;
+  const parsedRetry=retry!==null&&retry!==undefined&&/^\d+$/.test(retry)?Math.min(86400,Number(retry)):null;
   this.diagnostic=Diagnostic.parse({stage,endpoint,errorName:error?safeErrorName(error):null,causeCode:error?safeCauseCode(error):null,httpStatus,requestId:header('x-github-request-id'),rateLimitRemaining:parsedRemaining,retryAfterSeconds:parsedRetry,observedAt:this.clock().toISOString()});
  }
  private async get(endpoint:z.infer<typeof Endpoint>,suffix:string){
@@ -26,7 +26,7 @@ export class GitHubReader{
   if(this.transport===fetch&&(process.env.HTTPS_PROXY||process.env.HTTP_PROXY)&&process.env.NODE_USE_ENV_PROXY!=='1'&&!process.execArgv.includes('--use-env-proxy')){this.record('configuration',endpoint);throw new Error('github_proxy_configuration_required');}
   this.apiCalls++;
   let response:Response;try{response=await this.transport(`https://api.github.com/repos/${REPOSITORY}${suffix}`,{method:'GET',redirect:'manual',headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...this.token?{Authorization:'Bearer '+this.token}:{}},signal:AbortSignal.timeout(10000)});}catch(error){this.record('transport',endpoint,error);throw new Error(fetchFailureCode(error));}
-  const remaining=response.headers.get('x-ratelimit-remaining');if(remaining!==null&&/^\\d+$/.test(remaining))this.remaining=Number(remaining);
+  const remaining=response.headers.get('x-ratelimit-remaining');if(remaining!==null&&/^\d+$/.test(remaining))this.remaining=Number(remaining);
   if(!response.ok||response.status<200||response.status>=300){this.record('http',endpoint,null,response.status,response);throw new Error(response.status>=300&&response.status<400?'github_redirect_rejected':'github_http_'+response.status);}
   const reader=response.body?.getReader();if(!reader){this.record('body',endpoint);throw new Error('github_response_invalid');}
   const chunks:Uint8Array[]=[];let size=0;
@@ -51,6 +51,6 @@ export async function syncGitHub(store:StateStore,client=new GitHubReader(),cloc
  const claim=await store.transaction(state=>{const now=clock();if(state.stopped)return {status:'stopped' as const};if(state.github?.leaseUntil&&Date.parse(state.github.leaseUntil)>now.getTime())return {status:'busy' as const};if(state.github&&now.getTime()-Date.parse(state.github.lastAttemptAt)<300000)return {status:'cooldown' as const};if(state.audit.length>998)throw new Error('audit_capacity_exceeded');const lease=randomUUID();state.github={lastAttemptAt:now.toISOString(),lastSuccessAt:state.github?.lastSuccessAt??null,error:null,diagnostic:null,lease,leaseUntil:new Date(now.getTime()+45000).toISOString(),snapshot:state.github?.snapshot??null};audit(state,'github_scan_started',now.toISOString());return {status:'claimed' as const,lease};});
  if(claim.status!=='claimed')return claim;
  let snapshot:GitHubSnapshotData|undefined,error:string|null=null;
- try{snapshot=await client.scan();}catch(e){const code=e instanceof Error?e.message:'';error=/^github_(?:http_\\d{3}|repository_not_public|schema_invalid|connection_failed|timeout|dns_failed|connection_reset|network_error|tls_failed|proxy_configuration_required|redirect_rejected|response_invalid|response_too_large|request_budget)$/.test(code)?code:'github_scan_failed';}
+ try{snapshot=await client.scan();}catch(e){const code=e instanceof Error?e.message:'';error=/^github_(?:http_\d{3}|repository_not_public|schema_invalid|connection_failed|timeout|dns_failed|connection_reset|network_error|tls_failed|proxy_configuration_required|redirect_rejected|response_invalid|response_too_large|request_budget)$/.test(code)?code:'github_scan_failed';}
  return store.transaction(state=>{state.usage.externalApiCalls+=client.apiCalls;const current=state.github;if(!current||current.lease!==claim.lease)return {status:'interrupted',apiCalls:client.apiCalls};current.lease=null;current.leaseUntil=null;if(state.stopped)error='github_scan_interrupted';current.error=error;current.diagnostic=error?client.diagnostic:null;if(snapshot&&!error){current.snapshot=snapshot;current.lastSuccessAt=clock().toISOString();}if(state.audit.length<1000)audit(state,'github_scan_finished',clock().toISOString(),undefined,error??'success');return {status:error?'failed':'success',error,diagnostic:current.diagnostic,apiCalls:client.apiCalls,issueCount:snapshot?.issues.length??null,findingCount:snapshot?.findings.length??null};});
 }
