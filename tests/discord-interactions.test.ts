@@ -225,7 +225,7 @@ describe('Discord HTTP interactions',()=>{
   expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('Unityサーバー内')}});
  });
  it('answers the contact command with official private support routes and no bot-side intake',async()=>{
-  const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'contact'}}),f.publicKey,f.now);
+  const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'contact'}}),f.publicKey,f.now);
   expect(response.status).toBe(200);const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});expect(payload.data.content).toContain('#質問・お問い合わせ');
   expect(payload.data.content).toContain('https://unity-analytics.vercel.app/report');expect(payload.data.content).toContain('https://lin.ee/Srq0w9s');expect(payload.data.content).toContain('自動収集・保存しません');
