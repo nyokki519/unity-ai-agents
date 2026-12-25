@@ -180,7 +180,8 @@ export async function handleDiscordInteraction(
     const content=[
      '**Unity AIエージェント 運営ステータス**',
      '緊急停止: '+(s.stopped?'有効':'解除'),
-     'タスク: 未完了 '+s.tasks.open+' / 停滞 '+s.tasks.stalled+' / 期限超過 '+s.tasks.overdue+' / 失敗 '+s.tasks.failed+' / 人の確認待ち '+s.tasks.awaitingHuman+'（重要操作の承認待ち '+s.tasks.awaitingApproval+'）,\n     '改善ロードマップ: 未完了 '+s.roadmap.open+' / 期限超過 '+s.roadmap.overdue,
+     'タスク: 未完了 '+s.tasks.open+' / 停滞 '+s.tasks.stalled+' / 期限超過 '+s.tasks.overdue+' / 失敗 '+s.tasks.failed+' / 人の確認待ち '+s.tasks.awaitingHuman+'（重要操作の承認待ち '+s.tasks.awaitingApproval+'）, 
+     '改善ロードマップ: 未完了 '+s.roadmap.open+' / 期限超過 '+s.roadmap.overdue,
      '改善施策: 合計 '+s.experiments.total+' / 実施前 '+s.experiments.planned+' / 実施済み '+s.experiments.implemented+' / 効果記録あり '+s.experiments.evaluated,
      '日次処理: '+daily,
      '連携: Analytics '+(s.integrations.analytics?'接続確認済み':'未確認')+' / GitHub '+(s.integrations.github?'接続確認済み':'未確認'),
