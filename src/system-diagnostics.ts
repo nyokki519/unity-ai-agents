@@ -2,6 +2,7 @@ import type {z} from 'zod';
 import type {DailyRecord} from './daily.js';
 import type {StateData} from './model.js';
 import {automationHealth} from './automation-health.js';
+import {taskOverview} from './task-overview.js';
 
 export type DiagnosticStatus='healthy'|'warning'|'critical'|'unknown';
 export interface DiagnosticItem{
@@ -38,10 +39,10 @@ export function systemDiagnostics(
  else if(health.level==='attention')add({key:'automation',name:'定期処理・無料AI',status:'warning',summary:'定期処理またはAI分析に確認事項があります。',cause:health.issues.map(x=>x.message).join(' / '),action:health.issues.map(x=>x.check).join(' ' )});
  else if(health.level==='waiting')add({key:'automation',name:'定期処理・無料AI',status:'unknown',summary:'初回記録または処理完了を待っています。',cause:health.issues.map(x=>x.message).join(' / '),action:health.issues.map(x=>x.check).join(' ')});
  else add({key:'automation',name:'定期処理・無料AI',status:'healthy',summary:'保存済みの定期処理・AI記録に異常は検出されていません。',cause:'実行記録ベースの診断です。',action:'追加対応は不要です。'});
- const overview=state.tasks;
- const failed=overview.filter(t=>t.status==='failed').length;
- const active=overview.filter(t=>['queued','running','awaiting_inference','awaiting_approval','blocked','paused'].includes(t.status)).length;
- const stale=overview.filter(t=>t.status==='failed'||(Number.isFinite(Date.parse(t.updatedAt))&&Date.parse(t.updatedAt)<=now.getTime()&&now.getTime()-Date.parse(t.updatedAt)>(t.status==='running'?2:t.status==='queued'||t.status==='blocked'?24:t.status==='awaiting_inference'||t.status==='awaiting_approval'?48:t.status==='paused'?168:1)*3600000)).length;
+ const taskSummary=taskOverview(state,now);
+ const failed=taskSummary.failed;
+ const active=taskSummary.open-failed;
+ const stale=taskSummary.stagnation.items.length;
  add({key:'tasks',name:'タスクキュー',status:failed||stale?'warning':'healthy',summary:'未完了 '+active+'件 / 失敗 '+failed+'件 / 停滞・要確認 '+stale+'件。',cause:failed||stale?'失敗または一定時間更新されていないタスクがあります。':'失敗・停滞の基準に該当するタスクはありません。',action:failed||stale?'タスクタブで対象を確認し、原因を読んでから個別に対応してください。自動再実行はしません。':'追加対応は不要です。'});
  const warnings=items.filter(x=>x.status==='warning').length,critical=items.some(x=>x.status==='critical'),unknown=items.some(x=>x.status==='unknown');
  return {generatedAt:now.toISOString(),overall:critical?'critical':warnings?'warning':unknown?'unknown':'healthy',items,disclaimer:'読み取り専用の推定診断です。外部サービスへの実通信やDiscordコマンド実行、保存容量・無料枠残量の保証は行いません。異常原因を断定せず、設定変更・自動修復・通知は実行しません。'};
