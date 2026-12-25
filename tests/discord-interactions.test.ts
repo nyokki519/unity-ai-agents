@@ -242,7 +242,7 @@ describe('Discord HTTP interactions',()=>{
   const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'events'}}),f.publicKey,f.now);
   const payload=await response.json();
   expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
-  expect(payload.data.content).toContain('https://tunagate.com/circle/93279');
+  expect(payload.data.components[0].components[0]).toMatchObject({style:5,url:'https://tunagate.com/circle/93279'});
   expect(payload.data.content).toContain('空席');
   expect(payload.data.content).toContain('Discordでの発言だけでは申込・参加確定になりません');
   expect(payload.data.content).not.toContain('12/26');
