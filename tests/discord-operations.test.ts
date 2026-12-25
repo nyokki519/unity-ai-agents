@@ -41,4 +41,12 @@ describe('privacy-minimized Discord operations',()=>{
   expect(result).toMatchObject({available:true,bookings:{value:12},attendance:{value:8},pageviews:{value:100}});
   expect(result).toMatchObject({applications:{value:5,knownEvents:1,totalEvents:2},firstTime:{value:2,knownEvents:1,totalEvents:1},repeat:{value:1,knownEvents:1,totalEvents:1},repeatHistoryCoverage:{knownEvents:1,totalEvents:2}});expect(JSON.stringify(result)).not.toContain('userId');
  });
+
+ it('shows official Analytics events separately from manual checklists',async()=>{
+  const store=memory(),manual=await createEventPlan(store,{title:'Manual plan',date:'2027-01-12',activity:'cafe'});
+  const result=await listEventPlans(store,{observedAt:'2026-12-25T10:00:00.000Z',syncStatus:'partial',eventDetails:[{eventId:'event-uuid',title:'Tunagate event',startsAt:'2027-01-10T10:00:00+09:00',status:'open',capacity:20,applications:8,bookingsActive:7,cancelled:1,attended:null,pageviews:120,firstTime:null,repeat:null,memberHistoryComplete:false}]});
+  expect(result.items[0].id).toBe(manual.id);
+  expect(result).toMatchObject({sourceSyncStatus:'partial',sourceTotal:1,sourceEvents:[{eventId:'event-uuid',title:'Tunagate event',applications:8,bookingsActive:7,capacity:20,attended:null,firstTime:null,repeat:null}]});
+  expect(JSON.stringify(result)).not.toContain('participantName');
+ });
 });
