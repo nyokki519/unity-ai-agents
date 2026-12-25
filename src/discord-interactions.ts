@@ -15,7 +15,7 @@ export interface DiscordAgentStatus {
  experiments:{total:number;planned:number;implemented:number;evaluated:number};
  daily:{status:string;created:number;startedAt:string}|null;
  integrations:{analytics:boolean;github:boolean};
- analytics:{observedAt:string;sourceUpdatedAt:string|null;lastSuccessAt:string|null;stale:boolean;syncStatus:'complete'|'partial';events:number;pastEvents:number;upcomingEvents:number;bookings:{value:number|null;knownEvents:number;totalEvents:number};attendance:{value:number|null;knownEvents:number;totalEvents:number};pageviews:{value:number|null;knownEvents:number;totalEvents:number}}|null;
+ analytics?:{observedAt:string;sourceUpdatedAt:string|null;lastSuccessAt:string|null;stale:boolean;syncStatus:'complete'|'partial';events:number;pastEvents:number;upcomingEvents:number;bookings:{value:number|null;knownEvents:number;totalEvents:number};attendance:{value:number|null;knownEvents:number;totalEvents:number};pageviews:{value:number|null;knownEvents:number;totalEvents:number}}|null;
 }
 export interface DiscordAskServices {
  ai?: {run(model:string,input:{messages:{role:string;content:string}[];max_tokens:number;temperature:number;stream:false}):Promise<unknown>};
