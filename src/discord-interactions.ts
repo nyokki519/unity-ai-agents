@@ -36,6 +36,7 @@ function isUnityManager(payload:Record<string,unknown>):boolean{
  const member=isRecord(payload.member)?payload.member:{},raw=typeof member.permissions==='string'?member.permissions:'0';
  try{const permissions=BigInt(raw);return (permissions&8n)!==0n||(permissions&32n)!==0n;}catch{return false;}
 }
+function interactionOptionNumber(data:Record<string,unknown>,name:string):number{const options=Array.isArray(data.options)?data.options:[];const found=options.find(option=>isRecord(option)&&option.name===name);return isRecord(found)&&typeof found.value==='number'&&Number.isSafeInteger(found.value)?found.value:-1;}
 function interactionOption(data:Record<string,unknown>,name:string):string{
  const options=Array.isArray(data.options)?data.options:[];
  const found=options.find(option=>isRecord(option)&&option.name===name);
@@ -316,6 +317,10 @@ export async function handleDiscordInteraction(
   }
   if(data.name==='event-retro'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
+   if(interactionOption(data,'event_id')){
+    if(!services.operations)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'振り返り保存機能に接続できません。',flags:EPHEMERAL_FLAG}});
+    try{const result=await services.operations('event_retro_save',{eventId:interactionOption(data,'event_id').toUpperCase(),applications:String(interactionOptionNumber(data,'applications')),attended:String(interactionOptionNumber(data,'attended')),satisfaction:String(interactionOptionNumber(data,'satisfaction'))});return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'✅ **イベント振り返りを保存しました**\\n申込 '+String(result.applications)+'件 / 実参加 '+String(result.attended)+'人 / 参加率 '+String(result.attendanceRate??'未算出')+'% / 満足度 '+String(result.satisfaction)+'/5\\n\\n集計値のみ保存しています。個人名・自由記述・参加者情報は保存しません。',flags:EPHEMERAL_FLAG}});}catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'保存できませんでした。イベントID、申込数、実参加数（申込数以下）、満足度1〜5を確認してください。',flags:EPHEMERAL_FLAG}});}
+   }
    const content=[
     '**Unity イベント振り返りテンプレート**','','**1. 開催結果（事実）**',
     '・開催企画／開催日：','・申込人数／実参加人数：※公式記録の集計値のみ','・定員／会場費／実費：','・予定と実績の差：',
@@ -326,10 +331,14 @@ export async function handleDiscordInteraction(
    ].join('\n');
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG}});
   }
-  if(['inquiry-log','inquiry-queue','inquiry-update','event-create','event-board','event-step','event-metrics'].includes(String(data.name))){
+  if(['inquiry-log','inquiry-queue','inquiry-update','event-create','event-board','event-step','event-metrics','event-ops-digest'].includes(String(data.name))){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
    if(!services.operations)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'運営データ機能に接続できません。管理画面を確認してください。',flags:EPHEMERAL_FLAG}});
    try{
+    if(data.name==='event-ops-digest'){
+     const result=await services.operations('event_ops_digest'),items=Array.isArray(result.items)?result.items as Record<string,unknown>[]:[],lines=items.flatMap(x=>['・'+String(x.date)+'「'+safeDraftField(String(x.title),80)+'」：'+(x.due==='overdue'?'開催日超過':x.due==='today'?'本日':x.due==='1_day'?'開催前日':x.due==='3_days'?'開催3日前':'開催7日前')+' / 準備 '+String(x.completed)+'/'+String(x.total),...(Array.isArray(x.remaining)?(x.remaining as Record<string,unknown>[]).slice(0,3).map(y=>'  - '+String(y.label)):[])]),retro=result.retrospectives&&typeof result.retrospectives==='object'?result.retrospectives as Record<string,unknown>:{};
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity イベント運営リマインド**','未完了の要確認イベント：'+String(result.pending??0),'',...(lines.length?lines:['期限が近い未完了チェックはありません。']),'','**振り返り実績（直近10件）**','保存件数：'+String(retro.total??0),'平均参加率：'+String(retro.averageAttendanceRate??'未取得')+'% / 平均満足度：'+String(retro.averageSatisfaction??'未取得')+'/5','','/event-retro で集計を保存できます。','※運営向け表示のみ。参加者へのDM・公開投稿は行いません。'].join('\\n').slice(0,1800),flags:EPHEMERAL_FLAG}});
+    }
     if(data.name==='inquiry-log'){
      const category=interactionOption(data,'category'),result=await services.operations('inquiry_create',{category});
      return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**匿名問い合わせ案件を登録しました**\\n案件ID：'+String(result.id)+'\\n分類：'+String(result.category)+'\\n状態：未対応\\n\\n※相談本文・DiscordユーザーID・連絡先は保存していません。相談内容の詳細は公式フォーム／LINEで受け付けてください。',flags:EPHEMERAL_FLAG}});
