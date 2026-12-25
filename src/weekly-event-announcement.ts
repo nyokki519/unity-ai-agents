@@ -57,6 +57,19 @@ function validState(value:unknown):value is AnnouncementState{
  const s=value as Record<string,unknown>;
  return typeof s.weekKey==='string'&&['sending','sent','failed'].includes(String(s.status))&&typeof s.startedAt==='string';
 }
+
+export async function readWeeklyAnnouncementStatus(storage:StoragePort,channelConfigured:boolean,now=new Date()){
+ const value=await storage.get<unknown>(ANNOUNCEMENT_STATE);
+ if(!validState(value)||!Number.isFinite(Date.parse(value.startedAt))){
+  return {channelConfigured,currentWeekKey:weekendWindow(now).weekKey,lastAttempt:null};
+ }
+ const age=now.getTime()-Date.parse(value.startedAt);
+ const status=value.status==='sending'&&age>15*60*1000?'stalled':value.status;
+ return {channelConfigured,currentWeekKey:weekendWindow(now).weekKey,lastAttempt:{
+  weekKey:value.weekKey,status,startedAt:value.startedAt,
+  ...(typeof value.sentAt==='string'&&Number.isFinite(Date.parse(value.sentAt))?{sentAt:value.sentAt}:{})
+ }};
+}
 export async function claimWeeklyAnnouncement(storage:StoragePort,weekKey:string,now=new Date()){
  return storage.transaction(async s=>{
   const previous=await s.get<unknown>(ANNOUNCEMENT_STATE);
