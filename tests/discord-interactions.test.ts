@@ -465,19 +465,25 @@ describe('Discord HTTP interactions',()=>{
   const ids=payload.data.components.flatMap((row:any)=>row.components??[]).map((button:any)=>button.custom_id);
   expect(ids).toContain('unity_ops:event_new');expect(ids).toContain('unity_ops:event:AB12CD34');
  });
- it('opens an event preparation board and updates a checklist item from a button',async()=>{
-  const f=await fixture();let updated:unknown;
+ it('offers clear in-progress/completed/not-started controls for event checklist items',async()=>{
+  const f=await fixture();const updates:unknown[]=[];
   const event={id:'AB12CD34',title:'Unity Cafe',date:'2027-01-10',progress:0,totalSteps:1,steps:[{id:'venue',label:'会場確認',status:'todo'}]};
   const services={operations:async(action:string,input?:Record<string,string>)=>{
    if(action==='event_list')return {items:[event]};
-   if(action==='event_step'){updated={action,input};event.steps[0]!.status='done';event.progress=1;return {};}
+   if(action==='event_step'){updates.push({action,input});event.steps[0]!.status=input?.status??'todo';event.progress=event.steps[0]!.status==='done'?1:0;return {};}
    return {};
   }};
   const open=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:event:AB12CD34'}}),f.publicKey,f.now,services);
-  expect((await open.json()).data.content).toContain('会場確認');
-  const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:step:AB12CD34:venue:done'}}),f.publicKey,f.now,services);
-  const payload=await response.json();expect(updated).toEqual({action:'event_step',input:{eventId:'AB12CD34',stepId:'venue',status:'done'}});
-  expect(payload.data.content).toContain('1/1');
+  const opened=await open.json();expect(opened.data.content).toContain('会場確認');expect(opened.data.content).toContain('実際に確認・対応できた項目だけ');
+  const controls=opened.data.components.flatMap((row:any)=>row.components??[]);
+  expect(controls.map((button:any)=>button.label)).toContain('1 対応中');
+  expect(controls.map((button:any)=>button.label)).toContain('1 完了');
+  const progress=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:step:AB12CD34:venue:in_progress'}}),f.publicKey,f.now,services);
+  expect(updates[0]).toEqual({action:'event_step',input:{eventId:'AB12CD34',stepId:'venue',status:'in_progress'}});
+  expect((await progress.json()).data.content).toContain('進行中');
+  const done=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:step:AB12CD34:venue:done'}}),f.publicKey,f.now,services);
+  expect(updates[1]).toEqual({action:'event_step',input:{eventId:'AB12CD34',stepId:'venue',status:'done'}});
+  expect((await done.json()).data.content).toContain('1/1');
  });
  it('updates an inquiry status from the private dashboard',async()=>{
   const f=await fixture();let updated:unknown;

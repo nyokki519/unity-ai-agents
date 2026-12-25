@@ -121,12 +121,12 @@ async function opsEventDetail(eventId:string,services:DiscordAskServices){
  const steps=Array.isArray(event.steps)?event.steps as Record<string,unknown>[]:[];
  const buttons:Record<string,unknown>[]=[];
  const lines=steps.map((step,index)=>{
-  const status=String(step.status),done=status==='done';
-  buttons.push({type:2,style:done?2:3,label:(index+1)+' ✓',custom_id:'unity_ops:step:'+eventId+':'+String(step.id)+':done'});
-  buttons.push({type:2,style:done?4:2,label:(index+1)+' 戻す',custom_id:'unity_ops:step:'+eventId+':'+String(step.id)+':todo'});
-  return (done?'☑':'□')+' '+String(step.label)+'（'+(status==='done'?'完了':status==='in_progress'?'進行中':'未着手')+'）';
+  const status=String(step.status),done=status==='done',inProgress=status==='in_progress';
+  const actions=inProgress?[['done','完了',3],['todo','未着手',2]] as const:done?[['in_progress','対応中',1],['todo','未着手',2]] as const:[['in_progress','対応中',1],['done','完了',3]] as const;
+  for(const [next,label,style] of actions)buttons.push({type:2,style,label:(index+1)+' '+label,custom_id:'unity_ops:step:'+eventId+':'+String(step.id)+':'+next});
+  return (done?'☑':inProgress?'◐':'□')+' '+String(step.label)+'（'+(done?'完了':inProgress?'進行中':'未着手')+'）';
  });
- const content=['**イベント準備ボード**',safeDraftField(String(event.title),80),'開催日：'+String(event.date),'進捗：'+String(event.progress)+'/'+String(event.totalSteps),'',...lines,'','各項目の「✓」で完了、「戻す」で未着手に変更できます。'].join('\n');
+ const content=['**イベント準備ボード**',safeDraftField(String(event.title),80),'開催日：'+String(event.date),'進捗：'+String(event.progress)+'/'+String(event.totalSteps),'',...lines,'','各項目のボタンで「進行中・完了・未着手」を切り替えられます。','※実際に確認・対応できた項目だけを「完了」にしてください。'].join('\n');
  return {content,components:opsPanelComponents(opsButtonRows(buttons))};
 }
 async function opsInquiryDetail(caseId:string,services:DiscordAskServices){
