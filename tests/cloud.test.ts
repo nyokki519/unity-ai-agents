@@ -83,7 +83,7 @@ describe('cloud console security and persistence',()=>{
   expect(summary).toMatchObject({stopped:false,tasks:{open:0,failed:0,overdue:0,stalled:0},experiments:{total:0},daily:null,integrations:{analytics:false,github:false}});
   expect(JSON.stringify(summary)).not.toContain('instruction');
  });
- it('keeps login throttling across restarts and rejects oversized bodies',async()=>{
+ it('protects the scheduled watchdog endpoint and never reruns daily work',async()=>{\n  const app=new CloudConsole(new MemoryStorage(),env);\n  const unauthorized=await app.fetch(new Request(origin+'/_internal/daily-watchdog',{method:'POST',headers:{Origin:origin}}));\n  expect(unauthorized.status).toBe(401);\n  const authorized=await app.fetch(new Request(origin+'/_internal/daily-watchdog',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token}}));\n  expect(authorized.status).toBe(200);\n  expect(await authorized.json()).toMatchObject({status:'watchdog_checked',alert:{status:'discord_not_configured'}});\n });\n it('keeps login throttling across restarts and rejects oversized bodies',async()=>{
   const storage=new MemoryStorage();for(let i=0;i<5;i++)expect((await new CloudConsole(storage,env).fetch(req('/api/login',{token:'wrong'}))).status).toBe(401);
   expect((await new CloudConsole(storage,env).fetch(req('/api/login',{token}))).status).toBe(429);
   expect((await new CloudConsole(new MemoryStorage(),env).fetch(req('/api/login',{token:'x'.repeat(65000)}))).status).toBe(400);
