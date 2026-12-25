@@ -43,8 +43,8 @@ export async function readEventMetrics(snapshot:unknown){
 }
 
 export async function operationsOverview(storage:StoragePort,now=new Date()){
- const [inquiries,events]=await Promise.all([listInquiries(storage),listEventPlans(storage)]);
- const today=now.toISOString().slice(0,10);
+ const inquiries=await listInquiries(storage),events=await listEventPlans(storage);
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
  const active=events.items.filter(x=>x.status!=='ready');
  return {openInquiries:inquiries.total,unassignedInquiries:inquiries.counts.open,activeEventPlans:active.length,overdueEventPlans:active.filter(x=>x.date<today).length};
 }
