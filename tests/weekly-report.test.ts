@@ -1,6 +1,6 @@
 import {afterEach,it,expect,vi} from 'vitest';
 import {emptyState,type StateData} from '../src/model.js';
-import {runWeeklyReport} from '../src/weekly-report.js';
+import {runWeeklyReport,readLatestWeeklyReport} from '../src/weekly-report.js';
 import type {StateStore} from '../src/state-store.js';
 import type {StoragePort} from '../src/cloud.js';
 
@@ -37,4 +37,15 @@ it('never sends a report while the emergency stop is active',async()=>{
  const f=fixture(true);let calls=0;globalThis.fetch=vi.fn(async()=>{calls++;return new Response('{}');}) as typeof fetch;
  expect(await runWeeklyReport(f.store,f.storage,{async run(){throw new Error('must not run');}},'test-discord-bot-token-1234567890',new Date('2026-12-28T00:30:00.000Z'))).toMatchObject({status:'stopped'});
  expect(calls).toBe(0);
+});
+
+it('reads the latest saved weekly report without rerunning AI or posting',async()=>{
+ const f=fixture();f.data.set('unity-weekly-2026-12-21',{week:{start:'2026-12-21',end:'2026-12-27'},status:'posted',startedAt:'2026-12-28T00:30:00.000Z',content:'週次レポート @everyone <@123456789012345678>',messageId:'987654321098765432',aiStatus:'succeeded',updatedAt:'2026-12-28T00:35:00.000Z'});
+ const report=await readLatestWeeklyReport(f.storage,new Date('2026-12-28T00:40:00.000Z'));
+ expect(report).toMatchObject({week:{start:'2026-12-21',end:'2026-12-27'},status:'posted',aiStatus:'succeeded'});
+ expect(report?.content).toContain('＠everyone');expect(report?.content).toContain('＜＠');
+ expect(f.data.size).toBe(1);
+});
+it('returns no report when no saved weekly report exists',async()=>{
+ const f=fixture();expect(await readLatestWeeklyReport(f.storage,new Date('2026-12-28T00:40:00.000Z'))).toBeNull();
 });
