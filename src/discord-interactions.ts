@@ -52,6 +52,7 @@ export interface DiscordAgentStatus {
  integrations:{analytics:boolean;github:boolean};
 }
 export interface DiscordApprovalQueue { total:number; items:{id:string;priority:number;createdAt:string}[]; }
+export interface DiscordIncidentSummary { total:number; unresolved:number; items:{key:string;status:'warning'|'critical'|'unknown';occurrenceCount:number;lastSeenAt:string;resolved:boolean}[]; }
 export interface DiscordAskServices {
  ai?: {run(model:string,input:{messages:{role:string;content:string}[];max_tokens:number;temperature:number;stream:false}):Promise<unknown>};
  freeConfirmed?: boolean;
@@ -59,6 +60,7 @@ export interface DiscordAskServices {
  completeAsk?: (token:string,applicationId:string,content:string)=>Promise<void>;
  agentStatus?: ()=>Promise<DiscordAgentStatus>;
  approvalQueue?: ()=>Promise<DiscordApprovalQueue>;
+ incidentSummary?: ()=>Promise<DiscordIncidentSummary>;
  waitUntil?: (promise:Promise<unknown>)=>void;
 }
 
@@ -169,6 +171,16 @@ export async function handleDiscordInteraction(
    services.waitUntil(task);
    return json({type:5,data:{flags:EPHEMERAL_FLAG}});
   }
+  if(data.name==='incident'){
+   if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
+   if(!services.incidentSummary)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'インシデント履歴を取得できませんでした。管理画面を確認してください。',flags:EPHEMERAL_FLAG}});
+   try{
+    const summary=await services.incidentSummary();
+    const lines=summary.items.map((item,index)=>String(index+1)+'. '+item.key+' — '+(item.resolved?'解決済':item.status==='critical'?'重大':item.status==='warning'?'注意':'未確認')+' — '+item.occurrenceCount+'回 — '+item.lastSeenAt);
+    const content=['**Unity インシデント履歴**','', '記録 '+summary.total+'件 / 未解決 '+summary.unresolved+'件',...lines,'','※直近5件の診断メタデータのみ表示します。参加者情報・メッセージ・自由記述は含みません。'].join('\n').slice(0,1900);
+    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG}});
+   }catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'インシデント履歴を取得できませんでした。時間をおいて確認してください。',flags:EPHEMERAL_FLAG}});}
+  }
   if(data.name==='approval-queue'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
    if(!services.approvalQueue)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'承認待ち一覧を取得できませんでした。管理画面を確認してください。',flags:EPHEMERAL_FLAG}});
@@ -214,7 +226,7 @@ export async function handleDiscordInteraction(
   }
   if(data.name==='ops-help'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
-   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity 運営コマンド案内**\\n\\n・/agent-status — AIエージェント・タスクの稼働状況を確認\\n・/approval-queue — 重要操作の承認待ち一覧を確認（閲覧専用）\\n・/event-checklist — 活動別のイベント準備チェックリストを表示\\n・/event-draft — イベント告知文の下書きを作成（投稿は手動）\\n・/ops-help — この案内\\n\\n**基本運用**\\n1. イベント情報は公式申込ページを正として更新する。\\n2. Discordの発言数を申込数・参加確定・実参加として扱わない。\\n3. 問い合わせやモデレーション対応は必要な範囲だけ記録し、公開チャンネルに個人情報を書かない。\\n4. 重大な対応・権限変更・告知送信は人が内容を確認して実施する。\\n\\nこのBotは現時点で一斉DM、BAN、決済、参加確定、ロール変更を行いません。',flags:EPHEMERAL_FLAG}});
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity 運営コマンド案内**\\n\\n・/agent-status — AIエージェント・タスクの稼働状況を確認\\n・/approval-queue — 重要操作の承認待ち一覧を確認（閲覧専用）\\n・/incident — 直近の障害・診断履歴を確認（閲覧専用）\\n・/event-checklist — 活動別のイベント準備チェックリストを表示\\n・/event-draft — イベント告知文の下書きを作成（投稿は手動）\\n・/ops-help — この案内\\n\\n**基本運用**\\n1. イベント情報は公式申込ページを正として更新する。\\n2. Discordの発言数を申込数・参加確定・実参加として扱わない。\\n3. 問い合わせやモデレーション対応は必要な範囲だけ記録し、公開チャンネルに個人情報を書かない。\\n4. 重大な対応・権限変更・告知送信は人が内容を確認して実施する。\\n\\nこのBotは現時点で一斉DM、BAN、決済、参加確定、ロール変更を行いません。',flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='event-draft'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
