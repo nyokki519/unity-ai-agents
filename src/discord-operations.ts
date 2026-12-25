@@ -26,7 +26,7 @@ export async function updateInquiry(storage:StoragePort,caseId:string,status:str
 }
 export async function createEventPlan(storage:StoragePort,input:{title:string;date:string;activity:string},now=new Date()){
  const title=input.title.trim().replace(/[\u0000-\u001f\u007f]/g,' ').replace(/@everyone|@here/gi,'').replace(/<@/g,'').replace(/https?:\/\//gi,'').replace(/\s+/g,' ').slice(0,60);
- if(title.length<2||!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||!Number.isFinite(Date.parse(input.date+'T00:00:00Z'))||!activities.has(input.activity))throw new Error('event_plan_invalid');
+ if(title.length<2||!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||!Number.isFinite(Date.parse(input.date+'T00:00:00Z'))||new Date(input.date+'T00:00:00Z').toISOString().slice(0,10)!==input.date||!activities.has(input.activity))throw new Error('event_plan_invalid');
  return storage.transaction(async s=>{const rows=validEvents(await s.get(EVENTS));const record:EventPlan={id:makeId(),title,date:input.date,activity:input.activity,createdAt:now.toISOString(),updatedAt:now.toISOString(),steps:stepTemplates.map(x=>({...x,status:'todo'}))};rows.push(record);await s.put(EVENTS,rows.slice(-80));return record;});
 }
 export async function listEventPlans(storage:StoragePort){
