@@ -131,7 +131,7 @@ export class CloudConsole {
     if(input.action==='inquiry_list')return json(await listInquiries(this.storage));
     if(input.action==='inquiry_update')return json(await updateInquiry(this.storage,input.caseId??'',input.status??''));
     if(input.action==='event_create')return json(await createEventPlan(this.storage,{title:input.title??'',date:input.date??'',activity:input.activity??''}),201);
-    if(input.action==='event_list')return json(await listEventPlans(this.storage));
+    if(input.action==='event_list'){const state=await this.store.read();return json(await listEventPlans(this.storage,state.analytics?.snapshot??null));}
     if(input.action==='event_step')return json(await updateEventStep(this.storage,input.eventId??'',input.stepId??'',input.status??''));
     const state=await this.store.read();return json(await readEventMetrics(state.analytics?.snapshot??null));
    }catch(error){const code=error instanceof Error?error.message:'discord_ops_failed';const status=code.endsWith('_missing')?404:code.endsWith('_invalid')?400:503;return json({error:status===503?'discord_ops_unavailable':code},status);}
