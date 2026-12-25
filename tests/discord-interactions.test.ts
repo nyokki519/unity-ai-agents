@@ -247,6 +247,35 @@ describe('Discord HTTP interactions',()=>{
   expect(payload.data.content).toContain('Discordでの発言だけでは申込・参加確定になりません');
   expect(payload.data.content).not.toContain('12/26');
  });
+ it('shows fresh upcoming events and a one-tap official signup link',async()=>{
+  const f=await fixture(),observedAt=new Date(f.now*1000).toISOString();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'events'}}),f.publicKey,f.now,{
+   operations:async()=>({sourceSyncStatus:'complete',sourceObservedAt:observedAt,sourceUpdatedAt:observedAt,sourceEvents:[
+    {title:'Unity 昼カフェ会',startsAt:'2026-12-25T14:00:00+09:00',status:'open'},
+    {title:'Unity ボードゲーム会',startsAt:'2026-12-26T15:00:00+09:00',status:'scheduled'}
+   ]})
+  });
+  const payload=await response.json();
+  expect(payload.data.content).toContain('Unity 昼カフェ会');
+  expect(payload.data.content).toContain('Unity ボードゲーム会');
+  expect(payload.data.components[0].components[0]).toMatchObject({style:5,url:'https://tunagate.com/circle/93279'});
+  expect(payload.data.allowed_mentions).toEqual({parse:[]});
+ });
+ it('shows only this weekend events with /weekend',async()=>{
+  const f=await fixture(),observedAt=new Date(f.now*1000).toISOString();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'weekend'}}),f.publicKey,f.now,{
+   operations:async()=>({sourceSyncStatus:'complete',sourceObservedAt:observedAt,sourceUpdatedAt:observedAt,sourceEvents:[
+    {title:'Unity 昼カフェ会',startsAt:'2026-12-25T14:00:00+09:00',status:'open'},
+    {title:'Unity ボードゲーム会',startsAt:'2026-12-26T15:00:00+09:00',status:'scheduled'},
+    {title:'来週のイベント',startsAt:'2027-01-02T15:00:00+09:00',status:'open'}
+   ]})
+  });
+  const payload=await response.json();
+  expect(payload.data.content).toContain('Unity 昼カフェ会');
+  expect(payload.data.content).toContain('Unity ボードゲーム会');
+  expect(payload.data.content).not.toContain('来週のイベント');
+  expect(payload.data.content).toContain('今週末のUnityイベント');
+ });
  it('keeps the event list shortcut inside the Unity guild',async()=>{
   const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'111111111111111111',data:{name:'events'}}),f.publicKey,f.now);
   expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('Unityサーバー内')}});
