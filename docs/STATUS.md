@@ -1,3 +1,10 @@
+## Missed daily run watchdog (2026-12-25 JST・PR verification pending)
+- Adds a second scheduled check at 08:15 JST, separate from the 07:40 JST Analytics run, so a missed daily invocation can be detected even when the primary Cron does not execute.
+- The watchdog reads the existing daily record only; it does not rerun Analytics, AI, task creation, or queue execution.
+- A missing or previous-day daily record after 08:00 JST is elevated to a warning and passed through the existing private-channel alert gate. Existing per-JST-day deduplication and channel privacy checks remain in force.
+- UTC Cron expressions: `40 22 * * *` (07:40 JST), `15 23 * * *` (08:15 JST), and `30 23 * * SUN` (08:30 JST weekly report).
+- No new secret, paid service, Gateway, privileged intent, participant data, automatic repair, public announcement, or production deployment.
+
 ## Daily autonomous operations alert (2026-12-25 JST・PR verification pending)
 - Adds a bounded daily diagnostic alert after the scheduled Analytics run. Only warning/critical system metadata is eligible.
 - Sends at most one message per JST day to the exact private `#bot・障害通知` channel after verifying that `@everyone` is denied View Channel. Missing, duplicate, or public channels fail closed.
