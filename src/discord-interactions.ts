@@ -50,6 +50,7 @@ export interface DiscordAgentStatus {
  experiments:{total:number;planned:number;implemented:number;evaluated:number};
  daily:{status:string;created:number;startedAt:string}|null;
  integrations:{analytics:boolean;github:boolean};
+ communityOps?:{openInquiries:number;unassignedInquiries:number;activeEventPlans:number;overdueEventPlans:number};
 }
 export interface DiscordApprovalQueue { total:number; items:{id:string;priority:number;createdAt:string}[]; }
 export interface DiscordIncidentSummary { total:number; unresolved:number; items:{key:string;status:'warning'|'critical'|'unknown';occurrenceCount:number;lastSeenAt:string;resolved:boolean}[]; }
@@ -223,6 +224,7 @@ export async function handleDiscordInteraction(
      '改善ロードマップ: 未完了 '+s.roadmap.open+' / 期限超過 '+s.roadmap.overdue,
      '改善施策: 合計 '+s.experiments.total+' / 実施前 '+s.experiments.planned+' / 実施済み '+s.experiments.implemented+' / 効果記録あり '+s.experiments.evaluated,
      '日次処理: '+daily,
+     'Unity運営: 未解決問い合わせ '+(s.communityOps?.openInquiries??0)+'（未対応 '+(s.communityOps?.unassignedInquiries??0)+'） / 進行中イベント '+(s.communityOps?.activeEventPlans??0)+'（開催日超過 '+(s.communityOps?.overdueEventPlans??0)+'）',
      '連携: Analytics '+(s.integrations.analytics?'接続確認済み':'未確認')+' / GitHub '+(s.integrations.github?'接続確認済み':'未確認'),
      '※タスク名・依頼内容・参加者情報は表示しません。確認専用で、操作や通知は行いません。'
     ].join('\\n');
