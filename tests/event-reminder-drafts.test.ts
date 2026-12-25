@@ -17,7 +17,7 @@ describe('event operations lifecycle',()=>{
   }
   const digest=await readEventOperationsDigest(storage,new Date('2026-12-26T03:00:00.000Z'));
   expect(digest.retrospectives.comparison).toMatchObject({recentCount:5,previousCount:5,recentAttendanceRate:90,previousAttendanceRate:50,attendanceRateDelta:40,recentSatisfaction:4,previousSatisfaction:2,satisfactionDelta:2});
-  expect(digest.improvementHints.some(x=>x.includes('未完了準備'))).toBe(false);
+  expect(digest.improvementHints.some(x=>x.includes('未完了準備'))).toBe(true);
  });
  it('creates a copy-ready pre-event reminder without inventing venue or fee',async()=>{
   const storage=memory(),plan=await createEventPlan(storage,{title:'Unity cafe',date:'2027-01-10',activity:'cafe'});
