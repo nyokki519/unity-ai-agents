@@ -49,7 +49,7 @@ export function buildWeeklyEventAnnouncement(snapshot:unknown,now=new Date()):We
  const lines=events.map(event=>'• **'+formatDateTime(String(event.startsAt))+'**　'+String(event.title).replace(/[\u0000-\u001f\u007f]/g,' ').replace(/@everyone|@here/gi,'＠').replace(/<@/g,'＜＠').replace(/[*_~`|>\[\]()]/g,' ').replace(/https?:\/\//gi,'').slice(0,100));
  const content=['📣 **今週末のUnityイベント**','',...lines,'','気になるイベントがあれば、詳細をチェックしてぜひ参加してね！','初参加・ひとり参加も歓迎です ☕','', '🔗 企画の詳細・参加申込はこちら： https://tunagate.com/circle/93279'].join('\n').slice(0,1900);
  const components=[{type:1,components:[{type:2,style:5,label:'イベント詳細・参加申込',url:'https://tunagate.com/circle/93279'}]}];
- return {status:'ready',weekKey:window.weekKey,eventCount:events.length,content,embed,components};
+ return {status:'ready',weekKey:window.weekKey,eventCount:events.length,content,components};
 }
 type AnnouncementState={weekKey:string;status:'sending'|'sent'|'failed';startedAt:string;sentAt?:string;messageId?:string};
 function validState(value:unknown):value is AnnouncementState{
