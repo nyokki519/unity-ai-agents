@@ -48,7 +48,7 @@ describe('Discord HTTP interactions',()=>{
   });
   const payload=await response.json();
   expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
-  expect(payload.data.content).toContain('未完了 4');expect(payload.data.content).toContain('期限超過 1');expect(payload.data.content).toContain('重要操作の承認待ち 1');expect(payload.data.content).toContain('承認期限切れ 2');expect(payload.data.content).toContain('改善ロードマップ: 未完了 3 / 期限超過 1');
+  expect(payload.data.content).toContain('未完了 4');expect(payload.data.content).toContain('期限超過 1');expect(payload.data.content).toContain('重要操作の承認待ち 1');expect(payload.data.content).toContain('承認期限切れ履歴 2');expect(payload.data.content).toContain('改善ロードマップ: 未完了 3 / 期限超過 1');
   expect(payload.data.content).toContain('実施前 2');expect(payload.data.content).toContain('Analytics 接続確認済み');
   expect(payload.data.content).toContain('タスク名・依頼内容・参加者情報は表示しません');
   expect(calls).toBe(1);
