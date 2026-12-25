@@ -152,12 +152,12 @@ export class CloudConsole {
    const state=await this.store.read(),announcement=buildWeeklyEventAnnouncement(state.analytics?.snapshot??null);
    if(announcement.status==='skipped')return json({status:'skipped',reason:announcement.reason,weekKey:announcement.weekKey});
    if(!this.env.DISCORD_BOT_TOKEN)return json({status:'skipped',reason:'discord_bot_not_configured',weekKey:announcement.weekKey});
+   const channelId=await this.storage.get<string>(EVENT_ANNOUNCEMENT_CHANNEL_KEY);
+   if(!channelId||!/^\d{17,20}$/.test(channelId))return json({status:'skipped',reason:'announcement_channel_not_configured',weekKey:announcement.weekKey});
    const claimed=await claimWeeklyAnnouncement(this.storage,announcement.weekKey);
    if(!claimed)return json({status:'already_processed_or_in_progress',weekKey:announcement.weekKey});
    try{
     const headers={Authorization:'Bot '+this.env.DISCORD_BOT_TOKEN,Accept:'application/json'};
-    const channelId=await this.storage.get<string>(EVENT_ANNOUNCEMENT_CHANNEL_KEY);
-    if(!channelId||!/^\d{17,20}$/.test(channelId))return json({status:'skipped',reason:'announcement_channel_not_configured',weekKey:announcement.weekKey});
     const channelResponse=await fetch('https://discord.com/api/v10/channels/'+channelId,{headers,signal:AbortSignal.timeout(10000)});
     if(!channelResponse.ok)throw new Error('discord_channel_lookup_failed');
     const channel=await channelResponse.json() as Record<string,unknown>;
