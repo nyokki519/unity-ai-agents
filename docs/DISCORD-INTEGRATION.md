@@ -81,6 +81,8 @@ Discord HTTP Interactionsではメンバー参加イベントを受け取れま�
 
 ## Analytics連携コマンド
 
+管理画面の「連携状況」にもDiscordカードを追加し、Workerの準備状態を手動確認できます。コマンド一覧とHTTP Interactionsの制約を同じ画面で確認できます。health checkは設定の読み取りのみで、Discordへの投稿・設定変更は行いません。
+
 `/analytics` は既存のAnalytics読み取りスナップショットをCloudflare Worker内から参照し、管理権限を持つUnityサーバーメンバーにだけephemeralで集計を返します。新しい外部API呼び出しやDB書き込みは行いません。
 
 - 開催回数・終了/今後の開催回数、申込、実参加、PV、観測時刻、元データ更新時刻、最終成功取得時刻を表示。
