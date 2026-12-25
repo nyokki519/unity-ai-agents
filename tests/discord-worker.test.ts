@@ -11,11 +11,11 @@ async function signedPing(){
  return {publicKey,request:new Request('https://unity.example/api/discord/interactions',{method:'POST',headers:{'content-type':'application/json','x-signature-ed25519':signature,'x-signature-timestamp':timestamp},body})};
 }
 
-async function signedEventsCommand(){
+async function signedEventsCommand(guildId='1585593468904931341',command='events'){
  const pair=await crypto.subtle.generateKey({name:'Ed25519'},true,['sign','verify']);
  const publicKey=hex(await crypto.subtle.exportKey('raw',pair.publicKey));
  const timestamp=String(Math.floor(Date.now()/1000));
- const body=JSON.stringify({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'events'}});
+ const body=JSON.stringify({type:2,application_id:'1585587756849958944',guild_id:guildId,data:{name:command}});
  const signature=hex(await crypto.subtle.sign({name:'Ed25519'},pair.privateKey,encoder.encode(timestamp+body)));
  return {publicKey,request:new Request('https://unity.example/api/discord/interactions',{method:'POST',headers:{'content-type':'application/json','x-signature-ed25519':signature,'x-signature-timestamp':timestamp},body})};
 }
@@ -107,6 +107,37 @@ describe('Discord Worker route integration',()=>{
    const env={CONSOLE:{idFromName:vi.fn(),get:vi.fn()},ASSETS:{fetch:vi.fn()}} as never;
    const response=await worker.fetch(new Request('https://unity.example/api/public/events'),env);
    expect(response.status).toBe(503);expect(await response.json()).toEqual({error:'events_unavailable'});
+  }finally{vi.unstubAllGlobals();}
+ });
+ it('sends only the allowlisted command name to Analytics in the background',async()=>{
+  const fixture=await signedEventsCommand('1585593468904931341','help');
+  const fetchMock=vi.fn(async(url:RequestInfo|URL,init?:RequestInit)=>{
+   expect(String(url)).toBe('https://unity-analytics.vercel.app/api/agent/discord-usage');
+   expect(init?.method).toBe('POST');
+   expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer '+ 'w'.repeat(32));
+   expect(JSON.parse(String(init?.body))).toEqual({command:'help'});
+   return Response.json({recorded:true});
+  });
+  vi.stubGlobal('fetch',fetchMock);
+  const tasks:Promise<unknown>[]=[];
+  try{
+   const env={DISCORD_PUBLIC_KEY:fixture.publicKey,UNITY_ANALYTICS_WRITE_TOKEN:'w'.repeat(32),CONSOLE:{idFromName:vi.fn(),get:vi.fn()},ASSETS:{fetch:vi.fn()}} as never;
+   const response=await worker.fetch(fixture.request,env,{waitUntil:(task)=>tasks.push(task)});
+   expect(response.status).toBe(200);
+   await Promise.all(tasks);
+   expect(fetchMock).toHaveBeenCalledTimes(1);
+  }finally{vi.unstubAllGlobals();}
+ });
+ it('does not send usage for a different Discord guild',async()=>{
+  const fixture=await signedEventsCommand('999999999999999999');
+  const fetchMock=vi.fn(async()=>Response.json({recorded:true}));
+  vi.stubGlobal('fetch',fetchMock);
+  const tasks:Promise<unknown>[]=[];
+  try{
+   const env={DISCORD_PUBLIC_KEY:fixture.publicKey,UNITY_ANALYTICS_WRITE_TOKEN:'w'.repeat(32),CONSOLE:{idFromName:vi.fn(),get:vi.fn()},ASSETS:{fetch:vi.fn()}} as never;
+   await worker.fetch(fixture.request,env,{waitUntil:(task)=>tasks.push(task)});
+   await Promise.all(tasks);
+   expect(fetchMock).not.toHaveBeenCalled();
   }finally{vi.unstubAllGlobals();}
  });
  it('reports Discord readiness only when the public key, AI binding, Free fence and cloud credentials are configured',async()=>{
