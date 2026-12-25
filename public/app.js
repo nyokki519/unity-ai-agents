@@ -270,7 +270,12 @@ function render(){
  if(tab==='承認待ち'){
   const pending=state.tasks.filter(t=>t.status==='awaiting_approval');const c=card('重要操作の承認');c.append(el('p','Phase 1では本番デプロイ・外部送信などの実行器は未実装です。承認を記録しても実操作は行いません。有効期限15分・対象固定・単回トークンの仕組みを備えています。'));if(!pending.length)c.append(el('p','承認待ちはありません。'));for(const t of pending){const item=card(t.instruction,c);details(item,'固定された対象と計画',JSON.stringify({repository:t.repository,steps:t.steps,operationHash:t.operationHash},null,2));button('承認を記録（実操作は未対応）',async()=>{if(!confirm('対象と操作を確認し、15分有効の承認を記録します。実操作は行いません。'))return;await request('/api/tasks/'+t.id+'/approve',{operationHash:t.operationHash});},item);const a=state.approvals.find(a=>a.taskId===t.id);if(a)item.append(el('p',a.expired?'承認記録は期限切れです。':'承認記録の期限: '+date(a.expiresAt)));}
  }
- if(tab==='連携状況')for(const i of state.integrations){const c=card(i.name);c.append(el('span',i.status,'badge'));if(i.name==='Unity Analytics'){
+ if(tab==='連携状況')for(const i of state.integrations){const c=card(i.name);c.append(el('span',i.status,'badge'));if(i.name==='Discord'){
+   c.append(el('p','Discord HTTP Interactionsを利用。Gateway常駐接続・メッセージ本文の収集・DM監視は行いません。'));
+   button('Discord接続状態を確認',async()=>{const response=await fetch('/api/discord/health',{cache:'no-store'});const result=await response.json();if(!response.ok||result.status!=='discord_ready')throw new Error(result.status||'discord_not_ready');$('notice').textContent='Discord: discord_ready（署名検証・Worker設定の準備状態を確認）';},c);
+   c.append(el('p','利用可能な案内: /help /about /faq /channels /contact /intro /guide /rules /ping。'),el('p','運営専用: /agent-status /analytics。AI相談 /ask は利用者が明示した場合のみ、既存の無料枠内で動作します。'));
+   c.append(el('small','この確認は準備状態のみです。Discord実サーバーでのコマンド登録・応答成功を保証するものではありません。'));continue;
+  }if(i.name==='Unity Analytics'){
    c.append(el('p','専用集計APIの読み取りのみ。予約・実参加・PVを区別します。'));
    button('集計データを読み取る',async()=>{const result=await request('/api/analytics/sync',{});if(result.status==='not_configured')throw new Error('読み取り専用キーとAnalytics側のAPI公開が必要です');if(result.status==='cooldown')throw new Error('再取得できるまであと'+result.retryAfterSeconds+'秒です');if(result.followup)$('notice').textContent=result.followup.status==='completed'?'データ取得成功。新規確認タスク '+result.followup.created+'件。':'データ取得成功。確認タスクの作成は完了していません。';},c);
    const a=state.analytics;if(a?.error)c.append(el('p','診断: '+a.error+' / 前回の値を最新と扱わないでください。'));

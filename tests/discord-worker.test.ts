@@ -11,6 +11,15 @@ async function signedPing(){
  return {publicKey,request:new Request('https://unity.example/api/discord/interactions',{method:'POST',headers:{'content-type':'application/json','x-signature-ed25519':signature,'x-signature-timestamp':timestamp},body})};
 }
 
+async function signedEventsCommand(){
+ const pair=await crypto.subtle.generateKey({name:'Ed25519'},true,['sign','verify']);
+ const publicKey=hex(await crypto.subtle.exportKey('raw',pair.publicKey));
+ const timestamp=String(Math.floor(Date.now()/1000));
+ const body=JSON.stringify({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'events'}});
+ const signature=hex(await crypto.subtle.sign({name:'Ed25519'},pair.privateKey,encoder.encode(timestamp+body)));
+ return {publicKey,request:new Request('https://unity.example/api/discord/interactions',{method:'POST',headers:{'content-type':'application/json','x-signature-ed25519':signature,'x-signature-timestamp':timestamp},body})};
+}
+
 describe('Discord Worker route integration',()=>{
  it('fails closed without a public key and does not forward to the admin API',async()=>{
   const forward=vi.fn(async()=>new Response('admin api'));
@@ -44,6 +53,31 @@ describe('Discord Worker route integration',()=>{
   const response=await worker.fetch(new Request('https://unity.example/api/discord/interactions-extra'),env);
   expect(await response.text()).toBe('existing route');
   expect(forward).toHaveBeenCalledTimes(1);
+ });
+ it('fetches only the public upcoming-event feed and rejects untrusted signup URLs',async()=>{
+  const fixture=await signedEventsCommand();
+  const fetchMock=vi.fn(async(url:RequestInfo|URL,init?:RequestInit)=>{
+   expect(String(url)).toBe('https://unity-analytics.vercel.app/api/public/registration-events');
+   expect(init?.redirect).toBe('error');
+   expect(new Headers(init?.headers).has('Authorization')).toBe(false);
+   return Response.json({version:1,timeZone:'Asia/Tokyo',events:[
+    {id:'private-event-id',title:'Unity カフェ会',startsAt:new Date(Date.now()+86400000).toISOString(),endsAt:null,category:'カフェ',location:'品川エリア',url:'https://tunagate.com/event/123456/',participantNames:['private']},
+    {id:'other',title:'不正リンクイベント',startsAt:new Date(Date.now()+172800000).toISOString(),category:'交流会',url:'https://example.com/fake'}
+   ]});
+  });
+  vi.stubGlobal('fetch',fetchMock);
+  try{
+   const env={DISCORD_PUBLIC_KEY:fixture.publicKey,CONSOLE:{idFromName:vi.fn(),get:vi.fn()},ASSETS:{fetch:vi.fn()}} as never;
+   const response=await worker.fetch(fixture.request,env);
+   const payload=await response.json() as {data:{content:string;flags:number}};
+   expect(payload.data.flags).toBe(64);expect(payload.data.content).toContain('Unity カフェ会');
+   expect(payload.data.content).toContain('https://tunagate.com/event/123456/');
+   expect(payload.data.content).toContain('不正リンクイベント');
+   expect(payload.data.content).not.toContain('example.com');
+   expect(payload.data.content).not.toContain('private-event-id');
+   expect(payload.data.content).not.toContain('participantNames');
+   expect(fetchMock).toHaveBeenCalledTimes(1);
+  }finally{vi.unstubAllGlobals();}
  });
  it('reports Discord readiness only when the public key, AI binding, Free fence and cloud credentials are configured',async()=>{
   const readyEnv={DISCORD_PUBLIC_KEY:'a'.repeat(64),UNITY_FREE_CLOUD_CONFIRMED:'true',UNITY_ADMIN_TOKEN:'x'.repeat(32),UNITY_PUBLIC_ORIGIN:'https://unity.example',AI:{run:vi.fn()},CONSOLE:{idFromName:vi.fn(),get:vi.fn()},ASSETS:{fetch:vi.fn()}};

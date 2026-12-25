@@ -64,6 +64,30 @@ describe('Discord HTTP interactions',()=>{
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'111111111111111111',member:{permissions:'8'},data:{name:'agent-status'}}),f.publicKey,f.now,{agentStatus:async()=>{calls++;throw new Error('must not run');}});
   expect((await response.json()).data.content).toContain('Unityサーバー内');expect(calls).toBe(0);
  });
+ it('returns private aggregate Analytics figures to Unity managers without participant or event details',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'analytics'}}),f.publicKey,f.now,{
+   agentStatus:async()=>{calls++;return {stopped:false,tasks:{open:0,failed:0,awaitingHuman:0,overdue:0,stalled:0},experiments:{total:0,planned:0,implemented:0,evaluated:0},daily:null,integrations:{analytics:true,github:false},analytics:{observedAt:'2026-12-25T00:00:00.000Z',sourceUpdatedAt:'2026-12-24T23:00:00.000Z',lastSuccessAt:'2026-12-25T00:01:00.000Z',stale:false,syncStatus:'partial',events:8,pastEvents:5,upcomingEvents:3,bookings:{value:24,knownEvents:7,totalEvents:8},attendance:{value:18,knownEvents:4,totalEvents:5},pageviews:{value:null,knownEvents:0,totalEvents:8}}};}
+  });
+  const payload=await response.json();
+  expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('申込: 24（既知 7/8開催）');
+  expect(payload.data.content).toContain('実参加: 18（既知 4/5開催）');
+  expect(payload.data.content).toContain('ページビュー: 未取得');
+  expect(payload.data.content).toContain('申込と実参加は別指標');
+  expect(payload.data.content).not.toContain('event_id');
+  expect(calls).toBe(1);
+ });
+ it('denies Analytics summaries to non-managers and does not query stored metrics',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'analytics'}}),f.publicKey,f.now,{agentStatus:async()=>{calls++;throw new Error('must not run');}});
+  expect((await response.json()).data.content).toContain('管理者');expect(calls).toBe(0);
+ });
+ it('shows a clear not-yet-synced state when Analytics has no snapshot',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'8'},data:{name:'analytics'}}),f.publicKey,f.now,{agentStatus:async()=>({stopped:false,tasks:{open:0,failed:0,awaitingHuman:0,overdue:0,stalled:0},experiments:{total:0,planned:0,implemented:0,evaluated:0},daily:null,integrations:{analytics:false,github:false},analytics:null})});
+  expect((await response.json()).data.content).toContain('まだ集計データがありません');
+ });
  it('answers the ping application command ephemerally',async()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'ping'}}),f.publicKey,f.now);
@@ -134,7 +158,31 @@ describe('Discord HTTP interactions',()=>{
   expect(response.status).toBe(200);
   const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});
-  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
+  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/analytics','/events','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
+ });
+ it('shows upcoming public events and only verified official signup links',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'events'}}),f.publicKey,f.now,{
+   upcomingEvents:async()=>[{title:'Unity カフェ交流会',startsAt:new Date(Date.now()+86400000).toISOString(),endsAt:null,category:'カフェ',location:'品川エリア',url:'https://tunagate.com/event/123456/'}]
+  });
+  const payload=await response.json();
+  expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('Unity カフェ交流会');expect(payload.data.content).toContain('品川エリア');
+  expect(payload.data.content).toContain('https://tunagate.com/event/123456/');
+  expect(payload.data.content).toContain('Discord上の発言だけでは参加申込になりません');
+ });
+ it('does not invent a signup URL when the public event has no official link',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'events'}}),f.publicKey,f.now,{
+   upcomingEvents:async()=>[{title:'Unity 読書会',startsAt:new Date(Date.now()+86400000).toISOString(),endsAt:null,category:'読書会',location:null,url:null}]
+  });
+  const payload=await response.json();expect(payload.data.content).toContain('公式ページ未掲載');
+  expect(payload.data.content).not.toContain('https://');
+ });
+ it('keeps the events command inside the Unity server',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'111111111111111111',data:{name:'events'}}),f.publicKey,f.now,{upcomingEvents:async()=>{calls++;return [];}});
+  expect((await response.json()).data.content).toContain('Unityサーバー内');expect(calls).toBe(0);
  });
  it('answers the rules command privately with Unity-specific community boundaries',async()=>{
   const f=await fixture();
