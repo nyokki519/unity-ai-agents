@@ -110,7 +110,8 @@ Wrangler設定のWorkers AI bindingとSQLite Durable Object bindingも必要で�
 3. GitHub Actionsのrepository secretsにBot tokenとCloudflare deploy credentialsを設定（値はチャットに貼らない）。
 4. Actionsのデプロイworkflowが成功し、Worker readiness checkが通ることを確認。
 5. Discordで `/help`、`/ping`、`/events`、`/weekend` を試す。
-6. 運営メンバーが `#イベント情報` 内で `/event-channel-setup` を1回実行し、ephemeralの設定完了を確認する。AI回答は実機確認が済むまで未検証扱い。
+6. 運営メンバーが `#イベント情報` 内で `/event-channel-setup` を1回実行し、ephemeralの設定完了を確認する。
+7. AI回答は実機確認が済むまで未検証扱い。
 
 ## Welcome、ロール、プライバシー
 
