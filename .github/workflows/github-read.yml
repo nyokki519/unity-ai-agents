@@ -2,7 +2,7 @@ name: Read-only GitHub monitoring
 on:
   workflow_dispatch:
   schedule:
-    - cron: '35 22 * * *'
+    - cron: '37 22 * * *'
 permissions:
   contents: read
   issues: read
