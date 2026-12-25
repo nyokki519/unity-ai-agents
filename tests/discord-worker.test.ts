@@ -79,6 +79,36 @@ describe('Discord Worker route integration',()=>{
    expect(fetchMock).toHaveBeenCalledTimes(1);
   }finally{vi.unstubAllGlobals();}
  });
+ it('serves a safe public event list to the management UI without exposing internal event IDs',async()=>{
+  const fetchMock=vi.fn(async(url:RequestInfo|URL,init?:RequestInit)=>{
+   expect(String(url)).toBe('https://unity-analytics.vercel.app/api/public/registration-events');
+   expect(init?.redirect).toBe('error');
+   return Response.json({version:1,timeZone:'Asia/Tokyo',events:[
+    {id:'internal-id',title:'Unity カフェ交流会',startsAt:new Date(Date.now()+86400000).toISOString(),endsAt:null,category:'カフェ',location:'品川エリア',url:'https://tunagate.com/event/123456/',participantNames:['private']},
+    {id:'hidden-id',title:'不正リンク',startsAt:new Date(Date.now()+172800000).toISOString(),category:'交流会',url:'https://example.com/fake'}
+   ]});
+  });
+  vi.stubGlobal('fetch',fetchMock);
+  try{
+   const env={CONSOLE:{idFromName:vi.fn(),get:vi.fn()},ASSETS:{fetch:vi.fn()}} as never;
+   const response=await worker.fetch(new Request('https://unity.example/api/public/events'),env);
+   const payload=await response.json() as {events:Array<Record<string,unknown>>;timeZone:string};
+   expect(response.status).toBe(200);expect(payload.timeZone).toBe('Asia/Tokyo');expect(payload.events).toHaveLength(2);
+   expect(payload.events[0]).toMatchObject({title:'Unity カフェ交流会',location:'品川エリア',url:'https://tunagate.com/event/123456/'});
+   expect(payload.events[1].url).toBeNull();
+   expect(JSON.stringify(payload)).not.toContain('internal-id');
+   expect(JSON.stringify(payload)).not.toContain('participantNames');
+   expect(fetchMock).toHaveBeenCalledTimes(1);
+  }finally{vi.unstubAllGlobals();}
+ });
+ it('fails closed when the public event feed is unavailable',async()=>{
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response('unavailable',{status:503})));
+  try{
+   const env={CONSOLE:{idFromName:vi.fn(),get:vi.fn()},ASSETS:{fetch:vi.fn()}} as never;
+   const response=await worker.fetch(new Request('https://unity.example/api/public/events'),env);
+   expect(response.status).toBe(503);expect(await response.json()).toEqual({error:'events_unavailable'});
+  }finally{vi.unstubAllGlobals();}
+ });
  it('reports Discord readiness only when the public key, AI binding, Free fence and cloud credentials are configured',async()=>{
   const readyEnv={DISCORD_PUBLIC_KEY:'a'.repeat(64),UNITY_FREE_CLOUD_CONFIRMED:'true',UNITY_ADMIN_TOKEN:'x'.repeat(32),UNITY_PUBLIC_ORIGIN:'https://unity.example',AI:{run:vi.fn()},CONSOLE:{idFromName:vi.fn(),get:vi.fn()},ASSETS:{fetch:vi.fn()}};
   const ready=await worker.fetch(new Request('https://unity.example/api/discord/health'),readyEnv as never);
