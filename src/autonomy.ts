@@ -21,10 +21,10 @@ export async function changeAutonomyMode(storage:AutonomyStorage,mode:unknown,no
  const parsed=AutonomyMode.parse(mode),at=now.toISOString();
  return storage.transaction(async s=>{const current=await readAutonomy(s,now);if(current.lease&&Date.parse(current.lease.expiresAt)>now.getTime())throw new Error('autonomy_cycle_running');const next={...current,mode:parsed,updatedAt:at};AutonomyRecord.parse(next);await s.put(AUTONOMY_KEY,next);return next;});
 }
-export async function claimAutonomyCycle(storage:AutonomyStorage,stopCount:number,now=new Date(),leaseMs=120000){
+export async function claimAutonomyCycle(storage:AutonomyStorage,stopCount:number,now=new Date(),leaseMs=120000,requiredMode?:'observe'){
  const at=now.toISOString(),runId=randomUUID();
  return storage.transaction(async s=>{const current=await readAutonomy(s,now);
-  if(current.mode==='disabled')return {status:'skipped' as const,reason:'not_enabled' as const};
+  if(current.mode==='disabled'||(requiredMode!==undefined&&current.mode!==requiredMode))return {status:'skipped' as const,reason:'not_enabled' as const};
   if(current.lease&&Date.parse(current.lease.expiresAt)>now.getTime())return {status:'skipped' as const,reason:'already_running' as const};
   const next={...current,lease:{runId,expiresAt:new Date(now.getTime()+leaseMs).toISOString(),stopCount},cycle:{status:'running' as const,runId,startedAt:at,finishedAt:null,reason:null,candidates:0,nextWindowAt:null},updatedAt:at};
   AutonomyRecord.parse(next);await s.put(AUTONOMY_KEY,next);return {status:'claimed' as const,runId,mode:current.mode,stopCount};

@@ -43,3 +43,8 @@
 ## 2026-12-25 自律運転 plan モードの内部タスク生成
 
 `feat/autonomy-plan-task-generation` で、手動サイクルの `plan` モードが保存済み診断のwarning/criticalから最大3件の内部レビュータスクを日次冪等キーで登録するよう拡張。タスク作成は緊急停止カウンターを同一StateStore transaction内で検証し、タスクの自動実行・AI推論・外部通信・定期スケジュールは追加しない。CI検証はPRで実施予定。
+
+
+## 2026-12-25 定期 observe サイクル
+
+既存の日次Worker Cron（40 22 UTC）を再利用し、既存の日次処理成功後に自律 observe サイクルを呼び出す。observe モードのみリースを取得し、disabled / plan はスキップ。診断候補を最大3件記録するだけで、タスク生成・実行、追加AI推論、追加Cron、外部書き込みは行わない。PRで検証中。
