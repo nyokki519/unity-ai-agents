@@ -53,3 +53,11 @@ it('does not mutate persisted tasks',()=>{
  const s=emptyState();s.tasks=[task('a','failed','2026-12-24T00:00:00.000Z')];const before=structuredClone(s.tasks);
  taskOverview(s,now);expect(s.tasks).toEqual(before);
 });
+
+it('returns every stagnant task so the dashboard count and detail list stay consistent',()=>{
+ const s=emptyState();
+ for(let i=0;i<46;i++)s.tasks.push({...task('stale-'+i,'queued','2026-12-20T00:00:00.000Z'),updatedAt:'2026-12-20T00:00:00.000Z'});
+ const result=taskOverview(s,now);
+ expect(result.stagnation.items).toHaveLength(46);
+ expect(result.stagnation.items.map(x=>x.id)).toContain('stale-45');
+});
