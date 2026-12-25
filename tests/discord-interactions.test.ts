@@ -34,12 +34,12 @@ describe('Discord HTTP interactions',()=>{
  it('opens a private button-driven operations dashboard for managers',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'ops-panel'}}),f.publicKey,f.now,{operations:async(action)=>{calls++;if(action==='overview')return {openInquiries:2,unassignedInquiries:1,activeEventPlans:3,overdueEventPlans:0};throw new Error('unexpected');}});
-  const payload=await response.json();expect(payload).toMatchObject({type:4,data:{flags:64}});expect(payload.data.content).toContain('Unity 運営ダッシュボード');expect(payload.data.components[0].components).toHaveLength(5);expect(calls).toBe(2);
+  const payload=await response.json();expect(payload).toMatchObject({type:4,data:{flags:64}});expect(payload.data.content).toContain('Unity 運営ダッシュボード');expect(payload.data.components[0].components).toHaveLength(5);expect(calls).toBe(1);
  });
  it('updates the private operations dashboard when a manager selects a view',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:inquiries'}}),f.publicKey,f.now,{operations:async(action)=>{calls++;expect(action).toBe('inquiry_list');return {total:1,counts:{open:1,inProgress:0,followUp:0},items:[{id:'AB12CD34',category:'event',status:'open'}]};}});
-  const payload=await response.json();expect(payload).toMatchObject({type:7,data:{content:expect.stringContaining('AB12CD34')}});expect(payload.data.components[0].components).toHaveLength(5);expect(calls).toBe(1);
+  const payload=await response.json();expect(payload).toMatchObject({type:7,data:{content:expect.stringContaining('AB12CD34')}});expect(payload.data.components[0].components).toHaveLength(5);expect(calls).toBe(2);
  });
  it('denies dashboard buttons to non-managers without reading operations data',async()=>{
   const f=await fixture();let calls=0;
