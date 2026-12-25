@@ -71,7 +71,7 @@ export class CloudConsole {
   if(path==='/_internal/discord-agent-status'){
    if(req.method!=='GET'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
    try{
-    const state=await this.store.read(),summary=view(state),experiments=await readExperiments(this.storage),dailyValue=await this.storage.get(DAILY_KEY),daily=dailyValue?DailyRecord.parse(dailyValue):null;const roadmap=await readImprovementRoadmap(this.storage),today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    await this.engine.expireApprovals();const state=await this.store.read(),summary=view(state),experiments=await readExperiments(this.storage),dailyValue=await this.storage.get(DAILY_KEY),daily=dailyValue?DailyRecord.parse(dailyValue):null;const roadmap=await readImprovementRoadmap(this.storage),today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     return json({
      stopped:state.stopped,
      tasks:{open:summary.taskOverview.open,failed:summary.taskOverview.failed,awaitingHuman:summary.taskOverview.awaitingHuman,awaitingApproval:state.tasks.filter(task=>task.status==='awaiting_approval').length,overdue:summary.taskOverview.overdue.count,stalled:summary.taskOverview.stagnation.items.length},roadmap:{open:roadmap.filter(item=>['planned','in_progress'].includes(item.status)).length,overdue:roadmap.filter(item=>['planned','in_progress'].includes(item.status)&&!!item.dueDate&&item.dueDate<today).length},
