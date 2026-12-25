@@ -27,6 +27,17 @@ function buildContent(week:Week,current:ReturnType<typeof project>,previous:Retu
  lines.push('収益・リピート率・満足度は未取得。数値差分は施策の因果や集客効果を示すものではありません。');
  return lines.join('\n').slice(0,1850);
 }
+export interface WeeklyReportSummary {week:Week;status:Stored['status'];aiStatus:Stored['aiStatus'];updatedAt:string;content:string;}
+export async function readLatestWeeklyReport(storage:StoragePort,now=new Date()):Promise<WeeklyReportSummary|null>{
+ const latest=completedWeek(now);
+ for(let offset=0;offset<9;offset++){
+  const start=shift(latest.start,-7*offset),record=await storage.get<Stored>(REPORT_PREFIX+start);
+  if(!record||!record.week||record.week.start!==start||!['prepared','posted'].includes(record.status)||typeof record.content!=='string')continue;
+  const content=record.content.replace(/@everyone/gi,'＠everyone').replace(/@here/gi,'＠here').replace(/<@/g,'＜＠').replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g,' ').slice(0,1650);
+  return {week:record.week,status:record.status,aiStatus:record.aiStatus,updatedAt:record.updatedAt,content};
+ }
+ return null;
+}
 export async function runWeeklyReport(store:StateStore,storage:StoragePort,ai:AIPort|undefined,botToken:string,now=new Date()){
  const week=completedWeek(now),key=REPORT_PREFIX+week.start;
  if((await store.read()).stopped)return {status:'stopped',week};
