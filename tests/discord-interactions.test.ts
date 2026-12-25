@@ -217,4 +217,47 @@ describe('Discord HTTP interactions',()=>{
   expect(await wrongApp.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('処理できません')}});
  });
 
+ it('provides a private, low-pressure first-visit path',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'start'}}),f.publicKey,f.now);
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('初参加・ひとり参加も歓迎');
+  expect(payload.data.content).toContain('自己紹介や発言は強制ではありません');
+  expect(payload.data.content).toContain('公式申込ページ');
+ });
+ it('posts an optional public conversation prompt without mentions',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'icebreaker'}}),f.publicKey,f.now);
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{allowed_mentions:{parse:[]}}});
+  expect(payload.data.flags).toBeUndefined();
+  expect(payload.data.content).toContain('答えたい人だけ');
+ });
+ it('keeps conversation prompts inside the Unity guild',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'111111111111111111',data:{name:'icebreaker'}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('Unityサーバー内')}});
+ });
+ it('returns a cafe event preparation checklist only to managers',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'event-checklist',options:[{name:'activity',type:3,value:'cafe'}]}}),f.publicKey,f.now);
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('イベント準備チェックリスト：カフェ会');
+  expect(payload.data.content).toContain('集合場所・終了時刻');
+  expect(payload.data.content).toContain('予約可否');
+  expect(payload.data.content).toContain('申込・決済・参加確定・告知送信は行いません');
+ });
+ it('denies event preparation checklists to ordinary members',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'event-checklist',options:[{name:'activity',type:3,value:'cafe'}]}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営メンバーのみ')}});
+ });
+ it('returns operations guidance only to managers',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756844938944',guild_id:'1585593468904931341',member:{permissions:'8'},data:{name:'ops-help'}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営コマンド案内')}});
+ });
+
 });
