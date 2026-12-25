@@ -282,5 +282,3 @@ describe('Discord HTTP interactions',()=>{
   expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('HTTPSリンク')}});
  });
 });
-
-});
