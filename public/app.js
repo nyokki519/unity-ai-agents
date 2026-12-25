@@ -1,5 +1,5 @@
 'use strict';
-let csrf='',state=null,tab='ダッシュボード',busy=false,dashboardDetailsOpen=false,monthlyDetailsOpen=false,selectedReportMonth='';
+let csrf='',state=null,tab='ダッシュボード',busy=false,dashboardDetailsOpen=false,monthlyDetailsOpen=false,selectedReportMonth='',publicEvents=null,publicEventsObservedAt=null;
 const tabs=['ダッシュボード','システム診断','エージェント','タスク','効果測定','実行履歴','承認待ち','連携状況','監査ログ','設定'];
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
@@ -273,8 +273,32 @@ function render(){
  if(tab==='連携状況')for(const i of state.integrations){const c=card(i.name);c.append(el('span',i.status,'badge'));if(i.name==='Discord'){
    c.append(el('p','Discord HTTP Interactionsを利用。Gateway常駐接続・メッセージ本文の収集・DM監視は行いません。'));
    button('Discord接続状態を確認',async()=>{const response=await fetch('/api/discord/health',{cache:'no-store'});const result=await response.json();if(!response.ok||result.status!=='discord_ready')throw new Error(result.status||'discord_not_ready');$('notice').textContent='Discord: discord_ready（署名検証・Worker設定の準備状態を確認）';},c);
-   c.append(el('p','利用可能な案内: /help /about /faq /channels /contact /intro /guide /rules /ping。'),el('p','運営専用: /agent-status /analytics。AI相談 /ask は利用者が明示した場合のみ、既存の無料枠内で動作します。'));
-   c.append(el('small','この確認は準備状態のみです。Discord実サーバーでのコマンド登録・応答成功を保証するものではありません。'));continue;
+   c.append(el('p','利用可能な案内: /help /about /faq /channels /contact /intro /guide /rules /ping /events。'),el('p','運営専用: /agent-status /analytics。AI相談 /ask は利用者が明示した場合のみ、既存の無料枠内で動作します。'));
+   const a=state.analytics;
+   c.append(el('h3','Analytics連携'));
+   c.append(el('p',a?.snapshot?'最終取得成功: '+date(a.lastSuccessAt)+' / '+(a.error?'要再確認（前回値）':a.snapshot.syncStatus==='complete'?'取得完了':'一部データ未取得'):'Analytics集計は未取得。'));
+   c.append(el('p','申込・実参加・PVは別々の指標として扱い、Discordメンバー個人の行動履歴とは結合しません。'));
+   button(publicEvents===null?'Unityの公開イベントを読み込む':'イベント情報を再読み込み',async()=>{
+    const response=await fetch('/api/public/events',{cache:'no-store'}),result=await response.json();
+    if(!response.ok||!Array.isArray(result.events))throw new Error(result.error||'events_unavailable');
+    publicEvents=result.events;publicEventsObservedAt=result.observedAt||null;
+    $('notice').textContent='公開イベント '+publicEvents.length+'件を読み込みました。';
+   },c);
+   if(publicEvents!==null){
+    c.append(el('h3','公開中の開催予定'));
+    c.append(el('small','取得: '+date(publicEventsObservedAt)+' / 日本時間。公開済みイベントのみ。'));
+    if(!publicEvents.length)c.append(el('p','現在、公開中の開催予定はありません。'));
+    for(const event of publicEvents){
+     const item=card(event.title,c);
+     const start=date(event.startsAt);
+     item.append(el('p',start+(event.endsAt?' 〜 '+date(event.endsAt):'')));
+     item.append(el('p',[event.category,event.location].filter(Boolean).join(' · ')||'詳細情報は未掲載'));
+     if(event.url){const link=el('a','公式申込ページを開く');link.href=event.url;link.target='_blank';link.rel='noopener noreferrer';item.append(link);}
+     else item.append(el('small','公式申込URLは未掲載です。リンクを推測していません。'));
+    }
+   }
+   c.append(el('small','イベント情報はUnity Analyticsの公開イベントAPIから読み取り専用で取得します。参加者情報・内部メモ・申込数はこの一覧には含まれません。'));
+   c.append(el('small','接続確認はWorkerの設定準備のみです。Discord実サーバーでのコマンド登録・応答成功を保証するものではありません。'));continue;
   }if(i.name==='Unity Analytics'){
    c.append(el('p','専用集計APIの読み取りのみ。予約・実参加・PVを区別します。'));
    button('集計データを読み取る',async()=>{const result=await request('/api/analytics/sync',{});if(result.status==='not_configured')throw new Error('読み取り専用キーとAnalytics側のAPI公開が必要です');if(result.status==='cooldown')throw new Error('再取得できるまであと'+result.retryAfterSeconds+'秒です');if(result.followup)$('notice').textContent=result.followup.status==='completed'?'データ取得成功。新規確認タスク '+result.followup.created+'件。':'データ取得成功。確認タスクの作成は完了していません。';},c);
