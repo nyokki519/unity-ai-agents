@@ -275,7 +275,7 @@ export async function handleDiscordInteraction(
   }
   if(data.name==='start'){
    if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
-   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'🌱 **Unityへようこそ！まずはここから**\\n\\n**1. どんなコミュニティ？**\\nUnityはカフェや趣味をきっかけに、自然な交流を楽しむコミュニティです。初参加・ひとり参加も歓迎。\\n\\n**2. 最初に見る場所**\\n・#はじめに — サーバーの案内\\n・#ルール・ガイド — 安心して楽しむための約束\\n・#イベント情報 — 開催予定と公式申込リンク\\n\\n**3. 交流を始める**\\n・気が向いたら /intro で自己紹介（任意）\\n・#雑談 や興味のある活動チャンネルをのぞいてみよう\\n・迷ったら /channels や /faq で確認\\n\\n**4. イベントに参加する**\\n/events で公式イベント一覧を確認し、イベントごとの詳細・公式申込ページから申し込んでね。Discordでの発言だけでは申込・参加確定になりません。\\n\\n自己紹介や発言は強制ではありません。見るだけ・自分のペースでも大丈夫！',flags:EPHEMERAL_FLAG}});
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'🌱 **Unityへようこそ！まずはここから**\\n\\n**1. どんなコミュニティ？**\\nUnityはカフェや趣味をきっかけに、自然な交流を楽しむコミュニティです。初参加・ひとり参加も歓迎。\\n\\n**2. 最初に見る場所**\\n・#はじめに — サーバーの案内\\n・#ルール・ガイド — 安心して楽しむための約束\\n・#イベント情報 — 開催予定と公式申込リンク\\n\\n**3. 交流を始める**\\n・気が向いたら /intro で自己紹介（任意）\\n・#雑談 や興味のある活動チャンネルをのぞいてみよう\\n・迷ったら /channels や /faq で確認\\n\\n**4. イベントに参加する**\\n/events で開催予定を確認し、週末だけ見たいときは /weekend。イベントごとの詳細・公式申込ページから申し込んでね。Discordでの発言だけでは申込・参加確定になりません。\\n\\n自己紹介や発言は強制ではありません。見るだけ・自分のペースでも大丈夫！',flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='icebreaker'){
    if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
