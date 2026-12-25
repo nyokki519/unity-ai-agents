@@ -41,7 +41,7 @@ export function taskOverview(s:Pick<StateData,'tasks'>,now=new Date()){
     if(ageHours!==null&&threshold!==undefined&&ageHours>=threshold)items.push({id:task.id,status:task.status,updatedAt:task.updatedAt,ageHours,thresholdHours:threshold,reason:'状態更新から'+threshold+'時間以上経過'});
    }
    items.sort((a,b)=>(b.ageHours??-1)-(a.ageHours??-1));
-   return {thresholdHours:stagnationThresholdHours,items:items.slice(0,20)};
+   return {thresholdHours:stagnationThresholdHours,items};
   })(),
  };
 }
