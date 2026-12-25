@@ -48,3 +48,15 @@ export async function operationsOverview(storage:StoragePort,now=new Date()){
  const active=events.items.filter(x=>x.status!=='ready');
  return {openInquiries:inquiries.total,unassignedInquiries:inquiries.counts.open,activeEventPlans:active.length,overdueEventPlans:active.filter(x=>x.date<today).length};
 }
+
+/** Aggregate-only signals for the scheduled planner; never includes reporter identity or inquiry text. */
+export async function readAutonomousOperationsSignals(storage:StoragePort,now=new Date()){
+ return storage.transaction(async s=>{
+  const inquiries=validInquiries(await s.get(INQUIRIES));
+  const events=validEvents(await s.get(EVENTS));
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+  const staleInquiries=inquiries.filter(x=>x.status!=='resolved'&&now.getTime()-Date.parse(x.createdAt)>=24*60*60_000).slice(0,20).map(x=>({id:x.id,category:x.category,status:x.status,createdAt:x.createdAt}));
+  const overdueEvents=events.filter(x=>x.date<today&&!x.steps.every(step=>step.status==='done')).slice(0,20).map(x=>({id:x.id,title:x.title,date:x.date,completed:x.steps.filter(step=>step.status==='done').length,total:x.steps.length}));
+  return {staleInquiries,overdueEvents};
+ });
+}

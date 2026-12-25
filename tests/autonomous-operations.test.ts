@@ -4,6 +4,7 @@ import type {StateStore} from '../src/state-store.js';
 import type {StoragePort} from '../src/cloud.js';
 import {runAutonomousOperations} from '../src/autonomous-operations.js';
 import {readImprovementRoadmap} from '../src/improvement-roadmap.js';
+import {createInquiry,createEventPlan} from '../src/discord-operations.js';
 
 class MemoryStore implements StateStore{
  state:StateData=emptyState();
@@ -33,6 +34,20 @@ describe('scheduled autonomous operations planner',()=>{
   const second=await runAutonomousOperations(store,storage,null,false,false,new Date(+now+10*60_000));
   expect(second).toMatchObject({created:0,existing:4,roadmapCount:4});
   expect(await readImprovementRoadmap(storage)).toHaveLength(4);
+ });
+ it('automatically adds idempotent roadmap follow-ups for stale anonymous inquiries and overdue event plans',async()=>{
+  const store=new MemoryStore(),storage=new MemoryStorage(),now=new Date('2026-12-25T23:30:00.000Z');
+  const inquiry=await createInquiry(storage,'event',new Date('2026-12-24T20:00:00.000Z'));
+  const event=await createEventPlan(storage,{title:'Unity カフェ会',date:'2026-12-20',activity:'cafe'},new Date('2026-12-18T10:00:00.000Z'));
+  const result=await runAutonomousOperations(store,storage,null,false,false,now);
+  expect(result.communityOperations).toEqual({staleInquiries:1,overdueEventPlans:1});
+  const rows=await readImprovementRoadmap(storage);
+  expect(rows.map(x=>x.sourceKey)).toContain('inquiry-followup-'+inquiry.id);
+  expect(rows.map(x=>x.sourceKey)).toContain('event-followup-'+event.id);
+  expect(rows.filter(x=>x.sourceKey.startsWith('inquiry-followup-')||x.sourceKey.startsWith('event-followup-'))).toHaveLength(2);
+  const second=await runAutonomousOperations(store,storage,null,false,false,new Date(+now+10*60_000));
+  expect(second.created).toBe(0);
+  expect(second.existing).toBe(6);
  });
  it('uses only persisted aggregate state and never resumes stopped execution',async()=>{
   const store=new MemoryStore(),storage=new MemoryStorage();store.state.stopped=true;
