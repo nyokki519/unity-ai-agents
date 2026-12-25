@@ -8,6 +8,7 @@ const EPHEMERAL_FLAG = 64;
 const UNITY_GUILD_ID = '1585593468904931341';
 const UNITY_APPLICATION_ID = '1585587756849958944';
 const MAX_ASK_CHARS = 1000;
+const TRACKED_COMMANDS = new Set(['help','about','faq','channels','contact','ask','agent-status','intro','guide','rules','ping','serverid','analytics','events']);
 
 export interface DiscordAgentStatus {
  stopped:boolean;
@@ -25,6 +26,7 @@ export interface DiscordAskServices {
  completeAsk?: (token:string,applicationId:string,content:string)=>Promise<void>;
  agentStatus?: ()=>Promise<DiscordAgentStatus>;
  upcomingEvents?: ()=>Promise<DiscordUpcomingEvent[]>;
+ recordCommandUsage?: (command:string)=>Promise<void>;
  waitUntil?: (promise:Promise<unknown>)=>void;
 }
 
@@ -98,6 +100,10 @@ export async function handleDiscordInteraction(
  if(payload.type===DISCORD_PING_TYPE)return json({type:DISCORD_PONG_RESPONSE_TYPE});
  if(payload.type===DISCORD_APPLICATION_COMMAND_TYPE){
   const data=isRecord(payload.data)?payload.data:{};
+  if(payload.guild_id===UNITY_GUILD_ID&&payload.application_id===UNITY_APPLICATION_ID&&typeof data.name==='string'&&TRACKED_COMMANDS.has(data.name)&&services.recordCommandUsage){
+   const task=services.recordCommandUsage(data.name).catch(()=>undefined);
+   if(services.waitUntil)services.waitUntil(task);else void task;
+  }
   if(data.name==='ask'){
    const options=Array.isArray(data.options)?data.options:[];
    const questionOption=options.find(option=>isRecord(option)&&option.name==='question');
