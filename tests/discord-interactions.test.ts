@@ -179,7 +179,7 @@ describe('Discord HTTP interactions',()=>{
   expect(response.status).toBe(200);
   const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});
-  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/start','/weekend','/icebreaker','/ops-help','/event-checklist','/event-retro','/inquiry-log','/inquiry-queue','/inquiry-update','/event-create','/event-board','/event-step','/event-metrics','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
+  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/start','/weekend','/event-channel-setup','/icebreaker','/ops-help','/event-checklist','/event-retro','/inquiry-log','/inquiry-queue','/inquiry-update','/event-create','/event-board','/event-step','/event-metrics','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
  });
  it('keeps inquiry and event operations commands manager-only',async()=>{
   const f=await fixture();
@@ -246,6 +246,19 @@ describe('Discord HTTP interactions',()=>{
   expect(payload.data.content).toContain('空席');
   expect(payload.data.content).toContain('Discordでの発言だけでは申込・参加確定になりません');
   expect(payload.data.content).not.toContain('12/26');
+ });
+ it('allows managers to register only the exact event channel for weekly announcements',async()=>{
+  const f=await fixture();let received:unknown;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',channel_id:'123456789012345678',member:{permissions:'32'},data:{name:'event-channel-setup'}}),f.publicKey,f.now,{
+   operations:async(action,input)=>{received={action,input};return {configured:true,channelName:'イベント情報'};}
+  });
+  expect(received).toEqual({action:'event_channel_set',input:{channelId:'123456789012345678'}});
+  expect((await response.json()).data.content).toContain('毎週月曜09:00');
+ });
+ it('denies event channel setup to ordinary members',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',channel_id:'123456789012345678',member:{permissions:'0'},data:{name:'event-channel-setup'}}),f.publicKey,f.now,{operations:async()=>{throw new Error('must not run');}});
+  expect((await response.json()).data.content).toContain('運営メンバーのみ');
  });
  it('shows fresh upcoming events and a one-tap official signup link',async()=>{
   const f=await fixture(),observedAt=new Date(f.now*1000).toISOString();
