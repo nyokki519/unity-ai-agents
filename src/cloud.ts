@@ -172,7 +172,7 @@ export class CloudConsole {
     if(input.action==='event_list'){const state=await this.store.read();return json(await listEventPlans(this.storage,state.analytics?.snapshot??null));}
     if(input.action==='event_step')return json(await updateEventStep(this.storage,input.eventId??'',input.stepId??'',input.status??''));
     const state=await this.store.read();return json(await readEventMetrics(state.analytics?.snapshot??null));
-   }catch(error){const code=error instanceof Error?error.message:'discord_ops_failed';const status=code.endsWith('_missing')?404:code.endsWith('_invalid')?400:503;return json({error:status===503?'discord_ops_unavailable':code},status);}
+   }catch(error){const code=error instanceof Error?error.message:'discord_ops_failed';const status=code==='task_priority_locked'?409:code.endsWith('_missing')?404:code.endsWith('_invalid')?400:503;return json({error:status===503?'discord_ops_unavailable':code},status);}
   }
   if(path==='/_internal/weekly-event-announcement'){
    if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
