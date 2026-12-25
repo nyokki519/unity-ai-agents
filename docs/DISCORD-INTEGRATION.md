@@ -12,7 +12,7 @@ Unity Discordは既存の `unity-ai-agents` Cloudflare WorkerでDiscord HTTP Int
 
 ## 登録済みコマンド
 
-GitHub Actionsで20コマンドを管理・登録する構成。既存の無関係なglobal commandは保持します。
+GitHub Actionsで21コマンドを管理・登録する構成。既存の無関係なglobal commandは保持します。
 
 | コマンド | 内容 |
 |---|---|
@@ -27,6 +27,7 @@ GitHub Actionsで20コマンドを管理・登録する構成。既存の無関�
 | `/rules` | コミュニティルール |
 | `/ping` | 接続確認 |
 | `/serverid` | サーバーIDをephemeral表示 |
+| `/events` | 最新イベント一覧と公式申込ページへの案内（固定日程・空席は表示しない） |
 | `/start` | 初参加者向けの最初の一歩ガイド |
 | `/icebreaker` | 任意参加の会話テーマをチャンネルへ投稿 |
 | `/ops-help` | 運営コマンドと基本運用の案内（運営限定） |
