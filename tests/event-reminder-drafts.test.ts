@@ -23,7 +23,7 @@ describe('event operations lifecycle',()=>{
   const storage=memory(),plan=await createEventPlan(storage,{title:'Unity cafe',date:'2027-01-10',activity:'cafe'});
   const draft=await buildEventReminderDraft(storage,plan.id);
   expect(draft.content).toContain('Unity cafe');
-  expect(draft.content).toContain('2027年1月10日');
+  expect(draft.content).toContain('2027/1/10');
   expect(draft.content).toContain('https://tunagate.com/circle/93279');
   expect(draft.content).not.toContain('参加費：0円');
   await expect(buildEventReminderDraft(storage,'UNKNOWN1')).rejects.toThrow('event_plan_missing');
