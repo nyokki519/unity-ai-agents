@@ -22,6 +22,7 @@ GitHub Actionsで管理するコマンドは13個。無関係なglobal command�
 | `/channels` | チャンネル案内 |
 | `/contact` | 質問・相談先 |
 | `/ask question:` | UnityについてAIに質問（1人1日2回・サーバー全体20回まで） |
+| `/agent-status` | AIエージェントの稼働状況（管理権限が必要） |
 | `/intro` | 自己紹介テンプレート |
 | `/guide` | サーバーの使い方 |
 | `/rules` | コミュニティルール |
