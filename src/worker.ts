@@ -41,6 +41,14 @@ export default {
  },
  async fetch(request:Request,env:Env,ctx?:{waitUntil(promise:Promise<unknown>):void}):Promise<Response>{
   const url=new URL(request.url);
+  if(request.method==='GET'&&url.pathname==='/api/public/events'){
+   try{
+    const events=await fetchUpcomingEvents();
+    return Response.json({observedAt:new Date().toISOString(),timeZone:'Asia/Tokyo',events},{headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
+   }catch{
+    return Response.json({error:'events_unavailable'},{status:503,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+   }
+  }
   if(request.method==='GET'&&url.pathname==='/api/discord/health'){
    const ready=/^[0-9a-f]{64}$/i.test(env.DISCORD_PUBLIC_KEY??'')&&!!env.AI&&env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(env.UNITY_ADMIN_TOKEN?.length??0)>=32&&env.UNITY_PUBLIC_ORIGIN===url.origin;
    return Response.json({status:ready?'discord_ready':'discord_not_ready'},{status:ready?200:503,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
