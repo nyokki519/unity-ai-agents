@@ -19,7 +19,8 @@ import {recordSystemIncidents,recordIncidentResponse,readSystemIncidents} from '
 import {buildIncidentInsights,buildIncidentRecommendations} from './incident-insights.js';
 import {readImprovementRoadmap,addRoadmapRecommendation,updateRoadmapItem} from './improvement-roadmap.js';
 import {runAutonomousOperations} from './autonomous-operations.js';
-import {createInquiry,listInquiries,updateInquiry,createEventPlan,listEventPlans,updateEventStep,readEventMetrics,operationsOverview} from './discord-operations.js';\nimport {buildWeeklyEventAnnouncement,claimWeeklyAnnouncement,finishWeeklyAnnouncement} from './weekly-event-announcement.js';
+import {createInquiry,listInquiries,updateInquiry,createEventPlan,listEventPlans,updateEventStep,readEventMetrics,operationsOverview} from './discord-operations.js';
+import {buildWeeklyEventAnnouncement,claimWeeklyAnnouncement,finishWeeklyAnnouncement} from './weekly-event-announcement.js';
 
 export interface StoragePort {
  get<T>(key:string):Promise<T|undefined>;
@@ -48,7 +49,8 @@ export class CloudStore implements StateStore {
  });}
 }
 const Auth=z.object({epoch:z.string().default(''),sessions:z.array(z.object({hash:z.string(),csrf:z.string(),expires:z.number()})).max(100),minute:z.number(),logins:z.number(),calls:z.number(),day:z.string(),daily:z.number()});
-const EVENT_ANNOUNCEMENT_CHANNEL_KEY='unity-event-announcement-channel-v1';\nconst digest=(s:string)=>createHash('sha256').update(s).digest('hex');
+const EVENT_ANNOUNCEMENT_CHANNEL_KEY='unity-event-announcement-channel-v1';
+const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
 const equal=(a:string,b:string)=>timingSafeEqual(Buffer.from(digest(a),'hex'),Buffer.from(digest(b),'hex'));
 export type CloudEnv={AI?:AIPort;DISCORD_PUBLIC_KEY?:string;UNITY_ANALYTICS_READ_TOKEN?:string;DISCORD_BOT_TOKEN?:string;UNITY_ADMIN_TOKEN?:string;UNITY_PUBLIC_ORIGIN?:string;UNITY_FREE_CLOUD_CONFIRMED?:string};
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'Strict-Transport-Security':'max-age=31536000'};
