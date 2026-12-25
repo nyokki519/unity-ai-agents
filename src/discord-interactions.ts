@@ -7,7 +7,8 @@ const DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE = 4;
 const EPHEMERAL_FLAG = 64;
 const UNITY_GUILD_ID = '1585593468904931341';
 const UNITY_APPLICATION_ID = '1585587756849958944';
-const MAX_ASK_CHARS = 1000;\nimport {isFreshCompleteSnapshot,weekendWindow} from './weekly-event-announcement.js';
+import {isFreshCompleteSnapshot,weekendWindow} from './weekly-event-announcement.js';
+const MAX_ASK_CHARS = 1000; from './weekly-event-announcement.js';
 
 const ICEBREAKERS = [
  '最近食べておいしかったものは？',
