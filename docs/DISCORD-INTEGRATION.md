@@ -95,7 +95,7 @@ Discord HTTP Interactionsではメンバー参加イベントを受け取れま�
 
 ## Discord利用状況の匿名集計
 
-WorkerはUnityサーバー内で受け付けた既知のスラッシュコマンド名だけを、Unity Analyticsの集計APIへ非同期送信します。送信先は `POST /api/agent/discord-usage`。Discord応答を遅らせず、送信失敗もコマンド応答へ影響しません。
+Workerは署名検証済みのUnityサーバー内での既知のスラッシュコマンド呼び出し名だけを、Unity Analyticsの集計APIへ非同期送信します（権限拒否や処理失敗も呼び出し回数に含みます）。送信先は `POST /api/agent/discord-usage`。Discord応答を遅らせず、送信失敗もコマンド応答へ影響しません。
 
 - 保存するのはJST日付・コマンド名・日次回数のみ。interaction ID、メンバーID、ユーザー名、チャンネルID、本文、イベントIDはアプリケーションのペイロードに含めず、DBへ保存しません。IPアドレスはペイロードに含めずDBへ永続化しませんが、通信時の接続メタデータはホスティング事業者側で処理される場合があります。
 - Unity guild/applicationの署名検証後に限り、許可リストのコマンド名を送信します。
