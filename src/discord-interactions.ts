@@ -1,3 +1,5 @@
+import {isFreshCompleteSnapshot,weekendWindow} from './weekly-event-announcement.js';
+
 const MAX_BODY_BYTES = 64_000;
 const MAX_TIMESTAMP_SKEW_SECONDS = 300;
 const DISCORD_PING_TYPE = 1;
@@ -7,8 +9,7 @@ const DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE = 4;
 const EPHEMERAL_FLAG = 64;
 const UNITY_GUILD_ID = '1585593468904931341';
 const UNITY_APPLICATION_ID = '1585587756849958944';
-import {isFreshCompleteSnapshot,weekendWindow} from './weekly-event-announcement.js';
-const MAX_ASK_CHARS = 1000; from './weekly-event-announcement.js';
+const MAX_ASK_CHARS = 1000;
 
 const ICEBREAKERS = [
  '最近食べておいしかったものは？',
