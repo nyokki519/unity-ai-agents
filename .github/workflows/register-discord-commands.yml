@@ -46,6 +46,15 @@ jobs:
             { name: 'start', description: 'Show the first steps for new Unity members', type: 1 },
             { name: 'icebreaker', description: 'Post a low-pressure Unity conversation prompt', type: 1 },
             { name: 'ops-help', description: 'Show organizer command and operations guidance', type: 1 },
+            { name: 'event-draft', description: 'Create a copy-ready Unity event announcement draft (organizers only)', type: 1, options: [
+              { type: 3, name: 'title', description: 'Event title', required: true, max_length: 80 },
+              { type: 3, name: 'date', description: 'Date, e.g. 1/10 (Sat)', required: true, max_length: 40 },
+              { type: 3, name: 'time', description: 'Time, e.g. 14:00-16:00', required: true, max_length: 40 },
+              { type: 3, name: 'venue', description: 'Venue and meeting point', required: true, max_length: 100 },
+              { type: 3, name: 'fee', description: 'Participation fee', required: true, max_length: 60 },
+              { type: 3, name: 'signup_url', description: 'Optional HTTPS signup URL', required: false, max_length: 200 },
+              { type: 3, name: 'notes', description: 'Optional notes / what to bring', required: false, max_length: 300 }
+            ] },
             { name: 'event-checklist', description: 'Show an event preparation checklist (organizers only)', type: 1, options: [{ type: 3, name: 'activity', description: 'Choose the event type', required: true, choices: [
               { name: 'カフェ会', value: 'cafe' }, { name: 'ボードゲーム会', value: 'boardgame' }, { name: 'ダーツ会', value: 'darts' }, { name: '読書会', value: 'reading' }, { name: 'ラテアート会', value: 'latte' }, { name: 'フットサル会', value: 'futsal' }, { name: '交流会', value: 'exchange' }, { name: '季節イベント', value: 'seasonal' }
             ] }] },
@@ -57,5 +66,5 @@ jobs:
           if (!updateResponse.ok) throw new Error(`Discord command registration failed (HTTP ${updateResponse.status}).`);
           const registered = await updateResponse.json();
           if (!Array.isArray(registered) || managed.some(command => !registered.some(item => item.name === command.name))) throw new Error('Discord did not confirm all Unity commands.');
-          process.stdout.write('Registered 12 Unity commands. Existing unrelated global commands were preserved.\n');
+          process.stdout.write('Registered 17 Unity commands. Existing unrelated global commands were preserved.\n');
           NODE
