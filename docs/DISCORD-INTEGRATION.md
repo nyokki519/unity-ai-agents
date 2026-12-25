@@ -7,7 +7,7 @@ Unity Discordは既存の `unity-ai-agents` Cloudflare WorkerでDiscord HTTP Int
 - Endpoint: `POST https://unity-ai-agents.kukki519.workers.dev/api/discord/interactions`
 - Discord署名: Ed25519検証、timestamp ±300秒、本文64KB上限。
 - Gateway常駐接続・Message Content Intent・DM監視は使用しません。
-- Discord Bot tokenはコマンド登録時のみGitHub Actions Secretから使用し、Workerへ渡しません。
+- Discord Bot tokenはGitHub Actionsのコマンド登録に加え、スタッフ限定の運営アラートと週次レポート送信にWorker Secret `DISCORD_BOT_TOKEN` として使用します。参加者へのDMや一斉送信には使用しません。
 - Workerの通常更新は同じWorker/既存Durable Object namespaceを維持し、`keep_vars: true` でDashboard設定を保持します。
 
 ## 登録済みコマンド
@@ -66,6 +66,7 @@ Cloudflare Dashboard → Workers & Pages → `unity-ai-agents` → Settings → 
 - `UNITY_ADMIN_TOKEN`: 32文字以上のランダム値。Worker Secretとして設定。
 - `UNITY_PUBLIC_ORIGIN`: `https://unity-ai-agents.kukki519.workers.dev`（末尾スラッシュなし）。
 - `UNITY_FREE_CLOUD_CONFIRMED`: CloudflareアカウントがWorkers Freeであることを確認した場合のみ `true`。
+- `DISCORD_BOT_TOKEN`: 運営限定アラート・週次レポート送信に使うBot token。未設定ならDiscord通知は送信されません。値はチャットやGitHubへ貼らず、Cloudflare Secretに設定してください。
 
 Wrangler設定のWorkers AI bindingとSQLite Durable Object bindingも必要です。Free契約を確認できない場合はAI機能・定期処理を有効化しないでください。Paidへの自動切替や有料fallbackはありません。
 
