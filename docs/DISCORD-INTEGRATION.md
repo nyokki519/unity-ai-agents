@@ -93,6 +93,16 @@ Discord HTTP Interactionsではメンバー参加イベントを受け取れま�
 - データが未取得なら、未同期であることを案内。推測値は表示しません。
 
 
+## Discord利用状況の匿名集計
+
+WorkerはUnityサーバー内で受け付けた既知のスラッシュコマンド名だけを、Unity Analyticsの集計APIへ非同期送信します。送信先は `POST /api/agent/discord-usage`。Discord応答を遅らせず、送信失敗もコマンド応答へ影響しません。
+
+- 保存するのはJST日付・コマンド名・日次回数のみ。interaction ID、メンバーID、ユーザー名、チャンネルID、本文、IPアドレス、イベントIDは送信しません。
+- Unity guild/applicationの署名検証後に限り、許可リストのコマンド名を送信します。
+- Cloudflare Worker Secret `UNITY_ANALYTICS_WRITE_TOKEN` とVercel `DISCORD_USAGE_WRITE_TOKEN` は同じランダム32文字以上の値を設定します。既存の読み取りトークンとは分離します。
+- Analytics側の追加SQL migration `021_discord_command_usage.sql` 適用と両環境変数の設定が完了するまでは、集計送信は有効になりません。
+- コマンド回数は利用者数・ユニーク利用者数・イベント閲覧・申込・実参加を意味しません。特に `/events` はコマンド呼び出し回数です。
+
 ## 公開イベント連携
 
 `/events` は Unity Analytics の公開読み取り専用エンドポイント `/api/public/registration-events` を参照します。公開済みの今後の開催予定だけを最大5件表示し、日時は Asia/Tokyo で整形します。公式申込URLは Tunagate のイベントURL形式を検証できた場合だけ表示し、URL未掲載時はリンクを推測しません。
