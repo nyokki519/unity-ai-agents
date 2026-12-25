@@ -43,7 +43,7 @@ export async function listEventPlans(storage:StoragePort,snapshot:unknown=null){
    repeat:x.memberHistoryComplete===true&&typeof x.repeat==='number'?x.repeat:null,
    memberHistoryComplete:x.memberHistoryComplete===true
   }));
-  return {total:rows.length,sourceTotal:details.length,sourceSyncStatus:source.syncStatus??'unknown',sourceObservedAt:source.observedAt??null,sourceEvents,
+  return {total:rows.length,sourceTotal:details.length,sourceSyncStatus:source.syncStatus??'unknown',sourceObservedAt:source.observedAt??null,sourceUpdatedAt:source.sourceUpdatedAt??null,sourceEvents,
    items:rows.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10).map(x=>({id:x.id,title:x.title,date:x.date,activity:x.activity,progress:x.steps.filter(y=>y.status==='done').length,totalSteps:x.steps.length,status:x.steps.every(y=>y.status==='done')?'ready':x.steps.some(y=>y.status!=='todo')?'in_progress':'preparing',steps:x.steps}))};
  });
 }
