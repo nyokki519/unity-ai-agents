@@ -251,7 +251,7 @@ export async function handleDiscordInteraction(
   if(data.name==='events'){
    if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
    const now=new Date(nowSeconds*1000),feed=await participantEventFeed(services,now),lines=feed.events.slice(0,6).map(event=>'・'+eventDateTime(String(event.startsAt))+'　'+eventTitle(String(event.title??'イベント名未取得')));
-   const content=['**Unityの開催予定**','',...(lines.length?lines:['現在表示できる最新の開催予定はありません。']),'',feed.fresh?'日程は最新の同期データから表示しています。':'最新データを確認できないため、公式ページで開催予定を確認してください。','気になる企画は詳細・参加条件を確認して申し込んでね。','初参加・ひとり参加も歓迎！','', '※Discordでの発言だけでは申込・参加確定になりません。'].join('\\n').slice(0,1800);
+   const content=['**Unityの開催予定**','',...(lines.length?lines:['現在表示できる最新の開催予定はありません。']),'',feed.fresh?'日程は最新の同期データから表示しています。':'最新データを確認できないため、公式ページで開催予定を確認してください。','空席・参加条件は公式ページで確認してね。気になる企画は詳細を見て申し込んでね。','初参加・ひとり参加も歓迎！','', '※Discordでの発言だけでは申込・参加確定になりません。'].join('\\n').slice(0,1800);
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,components:eventLinkComponents(),allowed_mentions:{parse:[]},flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='weekend'){
