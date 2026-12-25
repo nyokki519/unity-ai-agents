@@ -17,12 +17,14 @@ export interface DiscordAgentStatus {
  integrations:{analytics:boolean;github:boolean};
  analytics?:{observedAt:string;sourceUpdatedAt:string|null;lastSuccessAt:string|null;stale:boolean;syncStatus:'complete'|'partial';events:number;pastEvents:number;upcomingEvents:number;bookings:{value:number|null;knownEvents:number;totalEvents:number};attendance:{value:number|null;knownEvents:number;totalEvents:number};pageviews:{value:number|null;knownEvents:number;totalEvents:number}}|null;
 }
+export interface DiscordUpcomingEvent { title:string; startsAt:string; endsAt:string|null; category:string; location:string|null; url:string|null; }
 export interface DiscordAskServices {
  ai?: {run(model:string,input:{messages:{role:string;content:string}[];max_tokens:number;temperature:number;stream:false}):Promise<unknown>};
  freeConfirmed?: boolean;
  claimAsk?: (interactionId:string,userId:string)=>Promise<boolean>;
  completeAsk?: (token:string,applicationId:string,content:string)=>Promise<void>;
  agentStatus?: ()=>Promise<DiscordAgentStatus>;
+ upcomingEvents?: ()=>Promise<DiscordUpcomingEvent[]>;
  waitUntil?: (promise:Promise<unknown>)=>void;
 }
 
@@ -180,6 +182,23 @@ export async function handleDiscordInteraction(
     ].join('\n');
     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG}});
    }catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Analytics集計を取得できませんでした。時間をおいて管理画面を確認してください。',flags:EPHEMERAL_FLAG}});}
+  }
+  if(data.name==='events'){
+   if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
+   if(!services.upcomingEvents)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'開催予定を取得できませんでした。#イベント情報の最新案内を確認してください。',flags:EPHEMERAL_FLAG}});
+   try{
+    const events=(await services.upcomingEvents()).filter(event=>Number.isFinite(Date.parse(event.startsAt))&&Date.parse(event.startsAt)>Date.now()).slice(0,5);
+    if(!events.length)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'現在、公開されている開催予定はありません。新しい案内は #イベント情報 を確認してね。',flags:EPHEMERAL_FLAG}});
+    const date=(value:string)=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(value))+' JST';
+    const lines=events.map((event,index)=>{
+     const title=event.title.replace(/[@\\u200b]/g,'').slice(0,100);
+     const details=[date(event.startsAt),event.category,event.location].filter(Boolean).join(' · ');
+     const link=event.url?'申込: '+event.url:'申込先: 公式ページ未掲載（#イベント情報を確認）';
+     return '**'+(index+1)+'. '+title+'**\\n'+details+'\\n'+link;
+    });
+    const content=['**Unityの開催予定**','公開中の公式イベント情報です。参加申込・空席状況はリンク先で確認してください。','',...lines,'','※Discord上の発言だけでは参加申込になりません。'].join('\\n').slice(0,1900);
+    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG}});
+   }catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'開催予定を取得できませんでした。少し時間をおいて #イベント情報 の最新案内を確認してください。',flags:EPHEMERAL_FLAG}});}
   }
   if(data.name==='ping')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Pong! Unity Discord integration is connected.',flags:EPHEMERAL_FLAG}});
   if(data.name==='serverid'){
