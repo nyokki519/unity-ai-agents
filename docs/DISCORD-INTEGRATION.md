@@ -12,7 +12,7 @@ Unity Discordは既存の `unity-ai-agents` Cloudflare WorkerでDiscord HTTP Int
 
 ## 登録済みコマンド
 
-GitHub Actionsで19コマンドを管理・登録する構成。既存の無関係なglobal commandは保持します。
+GitHub Actionsで20コマンドを管理・登録する構成。既存の無関係なglobal commandは保持します。
 
 | コマンド | 内容 |
 |---|---|
@@ -35,6 +35,7 @@ GitHub Actionsで19コマンドを管理・登録する構成。既存の無関�
 | `/agent-status` | AIエージェントの稼働状況（運営限定・ephemeral表示） |
 | `/approval-queue` | 承認待ち一覧（運営限定・ephemeral表示・閲覧専用） |
 | `/incident` | 直近の診断・障害履歴（運営限定・ephemeral表示・閲覧専用） |
+| `/agent-report` | 保存済み週次運営レポート（運営限定・ephemeral表示・閲覧専用。再分析・再投稿なし） |
 
 案内系コマンドはephemeral応答です。運営系コマンドは管理権限を確認し、閲覧専用の一覧には参加者情報やタスク本文を含めません。Unityはカフェや趣味を楽しむ普通のコミュニティであり、恋活・マッチング用途として案内しません。
 
