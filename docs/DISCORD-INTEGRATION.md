@@ -12,7 +12,7 @@ Unity Discordは既存の `unity-ai-agents` Cloudflare WorkerでDiscord HTTP Int
 
 ## 登録済みコマンド
 
-GitHub Actionsで21コマンドを管理・登録する構成。既存の無関係なglobal commandは保持します。
+GitHub Actionsで22コマンドを管理・登録する構成。既存の無関係なglobal commandは保持します。
 
 | コマンド | 内容 |
 |---|---|
@@ -20,7 +20,7 @@ GitHub Actionsで21コマンドを管理・登録する構成。既存の無関�
 | `/about` | Unityの紹介 |
 | `/faq` | よくある質問 |
 | `/channels` | チャンネル案内 |
-| `/contact` | 質問・相談先 |
+| `/contact` | 質問・相談先。公式フォーム・LINEへの案内 |
 | `/ask question:` | UnityについてAIに質問（1人1日2回・サーバー全体20回まで） |
 | `/intro` | 自己紹介テンプレート |
 | `/guide` | サーバーの使い方 |
@@ -32,6 +32,7 @@ GitHub Actionsで21コマンドを管理・登録する構成。既存の無関�
 | `/icebreaker` | 任意参加の会話テーマをチャンネルへ投稿 |
 | `/ops-help` | 運営コマンドと基本運用の案内（運営限定） |
 | `/event-checklist activity:` | 活動別のイベント準備チェックリスト（運営限定・表示のみ） |
+| `/event-retro` | 開催後の振り返りテンプレート（運営限定・表示のみ・保存なし） |
 | `/event-draft` | 告知文の下書き生成（運営限定・ephemeral表示のみ。投稿は手動） |
 | `/agent-status` | AIエージェントの稼働状況（運営限定・ephemeral表示） |
 | `/approval-queue` | 承認待ち一覧（運営限定・ephemeral表示・閲覧専用） |

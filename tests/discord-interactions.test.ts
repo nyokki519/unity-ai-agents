@@ -179,7 +179,7 @@ describe('Discord HTTP interactions',()=>{
   expect(response.status).toBe(200);
   const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});
-  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/start','/icebreaker','/ops-help','/event-checklist','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
+  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/start','/icebreaker','/ops-help','/event-checklist','/event-retro','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
  });
  it('answers the rules command privately with Unity-specific community boundaries',async()=>{
   const f=await fixture();
@@ -224,11 +224,11 @@ describe('Discord HTTP interactions',()=>{
   const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'111111111111111111',data:{name:'events'}}),f.publicKey,f.now);
   expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('Unityサーバー内')}});
  });
- it('answers the contact command with a safe support route',async()=>{
-  const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'contact'}}),f.publicKey,f.now);
+ it('answers the contact command with official private support routes and no bot-side intake',async()=>{
+  const f=await fixture();const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'contact'}}),f.publicKey,f.now);
   expect(response.status).toBe(200);const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});expect(payload.data.content).toContain('#質問・お問い合わせ');
-  expect(payload.data.content).toContain('自動収集することはありません');
+  expect(payload.data.content).toContain('https://unity-analytics.vercel.app/report');expect(payload.data.content).toContain('https://lin.ee/Srq0w9s');expect(payload.data.content).toContain('自動収集・保存しません');
  });
 
  it('defers an opt-in AI question and completes it privately',async()=>{
@@ -310,6 +310,21 @@ describe('Discord HTTP interactions',()=>{
  it('denies event preparation checklists to ordinary members',async()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'event-checklist',options:[{name:'activity',type:3,value:'cafe'}]}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営メンバーのみ')}});
+ });
+ it('returns a private event retrospective template only to managers',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'event-retro'}}),f.publicKey,f.now);
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('Unity イベント振り返りテンプレート');
+  expect(payload.data.content).toContain('申込人数／実参加人数');
+  expect(payload.data.content).toContain('次回アクション');
+  expect(payload.data.content).toContain('記録保存や投稿は行いません');
+ });
+ it('denies event retrospective templates to ordinary members',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'event-retro'}}),f.publicKey,f.now);
   expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営メンバーのみ')}});
  });
  it('returns operations guidance only to managers',async()=>{

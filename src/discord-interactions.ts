@@ -244,7 +244,7 @@ export async function handleDiscordInteraction(
   }
   if(data.name==='ops-help'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
-   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity 運営コマンド案内**\\n\\n・/agent-status — AIエージェント・タスクの稼働状況を確認\\n・/approval-queue — 重要操作の承認待ち一覧を確認（閲覧専用）\\n・/incident — 直近の障害・診断履歴を確認（閲覧専用）\\n・/agent-report — 保存済み週次運営レポートを確認（閲覧専用）\\n・/event-checklist — 活動別のイベント準備チェックリストを表示\\n・/event-draft — イベント告知文の下書きを作成（投稿は手動）\\n・/ops-help — この案内\\n\\n**基本運用**\\n1. イベント情報は公式申込ページを正として更新する。\\n2. Discordの発言数を申込数・参加確定・実参加として扱わない。\\n3. 問い合わせやモデレーション対応は必要な範囲だけ記録し、公開チャンネルに個人情報を書かない。\\n4. 重大な対応・権限変更・告知送信は人が内容を確認して実施する。\\n\\nこのBotは現時点で一斉DM、BAN、決済、参加確定、ロール変更を行いません。',flags:EPHEMERAL_FLAG}});
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity 運営コマンド案内**\\n\\n・/agent-status — AIエージェント・タスクの稼働状況を確認\\n・/approval-queue — 重要操作の承認待ち一覧を確認（閲覧専用）\\n・/incident — 直近の障害・診断履歴を確認（閲覧専用）\\n・/agent-report — 保存済み週次運営レポートを確認（閲覧専用）\\n・/event-checklist — 活動別のイベント準備チェックリストを表示\\n・/event-retro — 開催後の振り返りテンプレートを表示\\n・/event-draft — イベント告知文の下書きを作成（投稿は手動）\\n・/ops-help — この案内\\n\\n**基本運用**\\n1. イベント情報は公式申込ページを正として更新する。\\n2. Discordの発言数を申込数・参加確定・実参加として扱わない。\\n3. 問い合わせやモデレーション対応は必要な範囲だけ記録し、公開チャンネルに個人情報を書かない。\\n4. 重大な対応・権限変更・告知送信は人が内容を確認して実施する。\\n\\nこのBotは現時点で一斉DM、BAN、決済、参加確定、ロール変更を行いません。',flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='event-draft'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
@@ -254,6 +254,18 @@ export async function handleDiscordInteraction(
    if(signup){try{const url=new URL(signup);if(url.protocol!=='https:'||url.username||url.password)throw new Error('invalid');signupLine='\\n\\n**参加申込**\\n'+url.toString();}catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'申込URLはユーザー名・パスワードを含まないHTTPSリンクで入力してください。',flags:EPHEMERAL_FLAG}});}}
    const content=['📢 **Unity イベントのお知らせ**','', '**'+title+'**','', '【日時】\\n'+date+'\\n'+time,'【場所】\\n'+venue,'【参加費】\\n'+fee,notes?'【補足】\\n'+notes:'','初参加・ひとり参加も歓迎です。気軽にご参加ください！',signupLine,'','※投稿前に日時・場所・料金・申込リンク・キャンセル条件を公式案内と照合してください。'].filter(Boolean).join('\\n').slice(0,1900);
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG,allowed_mentions:{parse:[]}}});
+  }
+  if(data.name==='event-retro'){
+   if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
+   const content=[
+    '**Unity イベント振り返りテンプレート**','','**1. 開催結果（事実）**',
+    '・開催企画／開催日：','・申込人数／実参加人数：※公式記録の集計値のみ','・定員／会場費／実費：','・予定と実績の差：',
+    '','**2. 参加者体験**','・初参加者が迷わず合流できたか？','・会話や活動に自然に参加できたか？','・進行・時間配分・会場環境に問題はなかったか？','・案内文と当日の内容に違いはなかったか？',
+    '','**3. 運営・集客**','・告知から申込まで分かりにくい点は？','・準備物／担当／会場連絡で漏れは？','・費用・定員・キャンセル対応は適切だったか？',
+    '','**4. 次回アクション（最大3件）**','・続けること：','・改善すること：','・担当／期限／確認する指標：',
+    '','※個人名・連絡先・健康情報・個別相談内容は記録しないでください。参加人数や費用は公式記録と照合し、推測値を実績として扱わないでください。このコマンドはテンプレート表示のみで、記録保存や投稿は行いません。'
+   ].join('\n');
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='event-checklist'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
@@ -269,11 +281,14 @@ export async function handleDiscordInteraction(
   }
   if(data.name==='intro')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'🌱 **Unityへようこそ！**\n\nまずは、話せる範囲で自己紹介してみよう。\n\n**自己紹介テンプレート**\n・呼ばれたい名前：\n・好きなこと／趣味：\n・参加してみたい活動：\n・ひとこと：\n\n全部埋めなくても大丈夫。書けるところだけでOK！',flags:EPHEMERAL_FLAG}});
   if(data.name==='guide')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity Discord ガイド**\n\n1. まずは自己紹介してみよう：/intro\n2. イベントや交流の案内は、各チャンネルの投稿を確認してね。\n3. 困ったときは運営メンバーに声をかけてね。\n\n初参加・ひとり参加も歓迎！自分のペースで楽しんでね。',flags:EPHEMERAL_FLAG}});
-  if(data.name==='help')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity Discord コマンド一覧**\n\n・/help — コマンド一覧\n・/about — Unityについて\n・/faq — よくある質問\n・/channels — チャンネル案内\n・/contact — 質問・相談先\n・/ask — UnityについてAIに質問（1人1日2回・全体20回まで）\n・/agent-status — 運営向けのAIエージェント稼働状況（管理権限が必要）\n・/approval-queue — 重要操作の承認待ち一覧（運営限定・閲覧専用）\n・/incident — 直近の障害・診断履歴（運営限定・閲覧専用）\n・/agent-report — 保存済み週次運営レポート（運営限定・閲覧専用）\n・/events — 最新イベント一覧・公式申込ページ\n・/start — 初参加ガイド\n・/icebreaker — ゆるい交流テーマを投稿\n・/ops-help — 運営コマンド案内（運営限定）\n・/event-checklist — 活動別イベント準備チェックリスト（運営限定）\n・/event-draft — イベント告知文の下書き（運営限定・投稿は手動）\n・/intro — 自己紹介テンプレート\n・/guide — サーバーの使い方\n・/rules — コミュニティのルール\n・/ping — Botの接続確認\n・/serverid — サーバーIDの表示\n\nUnityはカフェや趣味を楽しむ普通のコミュニティです。初参加・ひとり参加も歓迎！',flags:EPHEMERAL_FLAG}});
+  if(data.name==='help')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity Discord コマンド一覧**\n\n・/help — コマンド一覧\n・/about — Unityについて\n・/faq — よくある質問\n・/channels — チャンネル案内\n・/contact — 質問・相談先\n・/ask — UnityについてAIに質問（1人1日2回・全体20回まで）\n・/agent-status — 運営向けのAIエージェント稼働状況（管理権限が必要）\n・/approval-queue — 重要操作の承認待ち一覧（運営限定・閲覧専用）\n・/incident — 直近の障害・診断履歴（運営限定・閲覧専用）\n・/agent-report — 保存済み週次運営レポート（運営限定・閲覧専用）\n・/events — 最新イベント一覧・公式申込ページ\n・/start — 初参加ガイド\n・/icebreaker — ゆるい交流テーマを投稿\n・/ops-help — 運営コマンド案内（運営限定）\n・/event-checklist — 活動別イベント準備チェックリスト（運営限定）\n・/event-retro — 開催後の振り返りテンプレート（運営限定）\n・/event-draft — イベント告知文の下書き（運営限定・投稿は手動）\n・/intro — 自己紹介テンプレート\n・/guide — サーバーの使い方\n・/rules — コミュニティのルール\n・/ping — Botの接続確認\n・/serverid — サーバーIDの表示\n\nUnityはカフェや趣味を楽しむ普通のコミュニティです。初参加・ひとり参加も歓迎！',flags:EPHEMERAL_FLAG}});
   if(data.name==='about')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unityについて**\n\nUnityは、カフェや趣味をきっかけに人と人がつながる、20代中心のコミュニティです。\n\n「一生ものの仲間と成長する。」を大切に、カフェ・グルメ、ボードゲーム、ダーツ、読書会、ラテアート、フットサル、交流会などを楽しんでいます。\n\n初参加・ひとり参加も歓迎！自分のペースで気軽に参加してね。',flags:EPHEMERAL_FLAG}});
   if(data.name==='faq')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity よくある質問**\n\n**Q. 初参加・ひとり参加でも大丈夫？**\nもちろん歓迎！最初は見ているだけでも大丈夫です。\n\n**Q. どんな活動がある？**\nカフェ・グルメ、ボードゲーム、ダーツ、読書会、ラテアート、フットサル、交流会などです。\n\n**Q. イベントへの参加方法は？**\n#イベント情報 の案内から公式申込ページを確認してください。Discordでの発言だけでは参加確定になりません。\n\n**Q. キャンセルや支払いについて知りたい**\nイベントごとの公式案内を確認してください。案内に記載がない場合は #質問・お問い合わせ で運営へ確認してください。\n\n**Q. 何を話せばいい？**\n#自己紹介 や #雑談 で、話せる範囲から気軽にどうぞ！',flags:EPHEMERAL_FLAG}});
   if(data.name==='channels')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**チャンネル案内**\n\n・#はじめに — 最初の案内\n・#ルール・ガイド — 参加前に確認したいルール\n・#お知らせ — 運営からの案内\n・#自己紹介 — 自己紹介や挨拶\n・#質問・お問い合わせ — 困ったときの相談\n・#雑談 — 気軽なおしゃべり\n・#カフェ・グルメ — お店や食べ物の話\n・#イベント情報 — 開催予定・申込案内\n・#参加者交流 — 活動を横断した交流\n・#ボードゲーム / #ダーツ / #読書会 / #ラテアート / #フットサル — 活動ごとの交流\n・#趣味・おすすめ / #写真・思い出 — 好きなものや思い出の共有\n\n迷ったら #雑談 か #質問・お問い合わせ へどうぞ！',flags:EPHEMERAL_FLAG}});
-  if(data.name==='contact')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**質問・相談はこちら**\n\nサーバーの使い方やイベントについて困ったときは、#質問・お問い合わせ で運営に声をかけてください。\n\n個人情報や他の参加者に関する相談は、公開チャンネルに書かず、運営メンバーへ個別に相談してください。BotがDMや相談内容を自動収集することはありません。',flags:EPHEMERAL_FLAG}});
+  if(data.name==='contact'){
+   if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unityへの質問・相談・ご意見**\n\n**一般的な質問**\n#質問・お問い合わせ で運営に声をかけてください。\n\n**個別相談・ご意見・不具合報告**\n公開チャンネルに書きにくい内容は、公式フォームから送れます。\nhttps://unity-analytics.vercel.app/report\n\n**公式LINE**\nhttps://lin.ee/Srq0w9s\n\n※Discord Botは相談内容を自動収集・保存しません。個人情報や他の参加者の情報は必要最小限にし、公開チャンネルには投稿しないでください。',flags:EPHEMERAL_FLAG}});
+  }
   if(data.name==='rules')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unityのルール**\n\n1. 相手を尊重し、誹謗中傷・嫌がらせ・差別をしない。\n2. Unityはカフェや趣味を楽しむ普通のコミュニティです。勧誘・営業目的の利用はご遠慮ください。\n3. 無断DM、しつこい誘い、無断の宣伝・営業をしない。\n4. 他の人の名前・連絡先・写真などを、本人の許可なく外部へ共有しない。\n5. イベントの申込・支払・キャンセルは公式案内に従う。Discord上の会話だけで参加確定にはなりません。\n6. 困ったことがあれば公開の場で責め合わず、運営へ個別に相談する。\n7. 参加や発言を強制しない。自分のペースで楽しむ。\n\n安心して長くつながれる場所を、みんなでつくっていきましょう。',flags:EPHEMERAL_FLAG}});
   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはまだ利用できません。',flags:EPHEMERAL_FLAG}});
  }
