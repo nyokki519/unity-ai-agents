@@ -53,6 +53,20 @@ describe('Discord HTTP interactions',()=>{
   expect(payload.data.content).toContain('タスク名・依頼内容・参加者情報は表示しません');
   expect(calls).toBe(1);
  });
+ it('returns the latest saved weekly report privately to a manager without triggering new work',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'agent-report'}}),f.publicKey,f.now,{
+   weeklyReport:async()=>{calls++;return {report:{week:{start:'2026-12-21',end:'2026-12-27'},status:'posted',aiStatus:'succeeded',updatedAt:'2026-12-28T00:35:00.000Z',content:'予約合計: 5\\n実参加合計: 2'}};}
+  });
+  const payload=await response.json();expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('対象期間：2026-12-21〜2026-12-27');expect(payload.data.content).toContain('Discord投稿済み');expect(payload.data.content).toContain('予約合計: 5');
+  expect(payload.data.content).toContain('再分析・再投稿は行いません');expect(calls).toBe(1);
+ });
+ it('denies weekly report access to non-managers without calling the report service',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'agent-report'}}),f.publicKey,f.now,{weeklyReport:async()=>{calls++;return {report:null};}});
+  expect((await response.json()).data.content).toContain('運営メンバーのみ');expect(calls).toBe(0);
+ });
  it('returns a private incident summary with metadata only to a manager',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'incident'}}),f.publicKey,f.now,{
