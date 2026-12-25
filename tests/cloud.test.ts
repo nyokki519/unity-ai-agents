@@ -222,7 +222,7 @@ describe('cloud console security and persistence',()=>{
   expect(listing.total).toBe(1);expect(listing.items[0]).toMatchObject({id:task.id,status:'awaiting_inference',priority:2});
   expect(listing.items[0]).not.toHaveProperty('instruction');
   const detail=await app.fetch(req('/_internal/discord-ops',{action:'task_detail',taskId:task.id},internal));
-  expect(detail.status).toBe(200);expect(await detail.json()).toMatchObject({id:task.id,status:'awaiting_inference',steps:[{action:'handoff.reasoning'}]});
+  expect(detail.status).toBe(200);expect(await detail.json()).toMatchObject({id:task.id,status:'awaiting_inference',steps:[{action:'handoff.reasoning'},{action:'local.audit'}]});
   const locked=await app.fetch(req('/_internal/discord-ops',{action:'task_priority',taskId:task.id,priority:1},internal));
   expect(locked.status).toBe(409);
   await new CloudStore(storage).transaction(state=>{state.tasks.find(item=>item.id===task.id)!.status='queued';});
