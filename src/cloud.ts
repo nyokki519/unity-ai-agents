@@ -281,8 +281,8 @@ export class CloudConsole {
    }}
    return json({error:'not_found'},404);
   }catch(e){
-   const safe=new Set(['request_invalid','secret_detected','repository_not_allowed','idempotency_conflict','dependency_missing','task_capacity_exceeded','request_capacity_exceeded','audit_capacity_exceeded','history_capacity_exceeded','handoff_not_expected','task_not_pauseable','task_not_resumable','approval_target_changed','approval_invalid','approval_not_expected','approval_already_active','approval_capacity_exceeded','state_capacity_exceeded','session_capacity','experiment_idempotency_conflict','experiment_capacity_exceeded','experiment_not_planned','experiment_not_implemented','experiment_reading_capacity','incident_not_found','incident_response_capacity','roadmap_capacity','roadmap_not_found','roadmap_date_invalid']);
-   const code=e instanceof Error?e.message:'';return json({error:e instanceof z.ZodError?'request_invalid':safe.has(code)?code:'operation_failed'},e instanceof z.ZodError||safe.has(code)?400:503);
+   const safe=new Set(['request_invalid','secret_detected','repository_not_allowed','idempotency_conflict','dependency_missing','task_capacity_exceeded','request_capacity_exceeded','audit_capacity_exceeded','history_capacity_exceeded','handoff_not_expected','task_not_pauseable','task_not_resumable','approval_target_changed','approval_invalid','approval_not_expected','approval_already_active','approval_capacity_exceeded','state_capacity_exceeded','session_capacity','experiment_idempotency_conflict','experiment_capacity_exceeded','experiment_not_planned','experiment_not_implemented','experiment_reading_capacity','incident_not_found','incident_response_capacity','roadmap_capacity','roadmap_not_found','roadmap_date_invalid','task_priority_locked']);
+   const code=e instanceof Error?e.message:'';const status=code==='task_priority_locked'?409:code.endsWith('_missing')?404:e instanceof z.ZodError||safe.has(code)?400:503;return json({error:e instanceof z.ZodError?'request_invalid':safe.has(code)||code.endsWith('_missing')||code==='task_priority_locked'?code:'operation_failed'},status);
   }
  }
 }
