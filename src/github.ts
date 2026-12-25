@@ -25,7 +25,8 @@ export class GitHubReader{
   if(this.apiCalls>=3){this.record('configuration',endpoint);throw new Error('github_request_budget');}
   if(this.transport===fetch&&(process.env.HTTPS_PROXY||process.env.HTTP_PROXY)&&process.env.NODE_USE_ENV_PROXY!=='1'&&!process.execArgv.includes('--use-env-proxy')){this.record('configuration',endpoint);throw new Error('github_proxy_configuration_required');}
   this.apiCalls++;
-  let response:Response;try{response=await this.transport(`https://api.github.com/repos/${REPOSITORY}${suffix}`,{method:'GET',redirect:'manual',headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...this.token?{Authorization:'Bearer '+this.token}:{}},signal:AbortSignal.timeout(10000)});}catch(error){this.record('transport',endpoint,error);throw new Error(fetchFailureCode(error));}
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
+  let response:Response;try{response=await this.transport(`https://api.github.com/repos/${REPOSITORY}${suffix}`,{method:'GET',redirect:'manual',headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...this.token?{Authorization:'Bearer '+this.token}:{}},signal:controller.signal});}catch(error){this.record('transport',endpoint,error);throw new Error(fetchFailureCode(error));}finally{clearTimeout(timeout);}
   const remaining=response.headers.get('x-ratelimit-remaining');if(remaining!==null&&/^\d+$/.test(remaining))this.remaining=Number(remaining);
   if(!response.ok||response.status<200||response.status>=300){this.record('http',endpoint,null,response.status,response);throw new Error(response.status>=300&&response.status<400?'github_redirect_rejected':'github_http_'+response.status);}
   const reader=response.body?.getReader();if(!reader){this.record('body',endpoint);throw new Error('github_response_invalid');}
