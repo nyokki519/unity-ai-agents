@@ -12,7 +12,7 @@ Unity Discordは既存の `unity-ai-agents` Cloudflare WorkerでDiscord HTTP Int
 
 ## 登録済みコマンド
 
-GitHub Actionsで管理するコマンドは13個。無関係なglobal commandは保持します。
+GitHub Actionsで管理するコマンドは14個。無関係なglobal commandは保持します。
 
 | コマンド | 内容 |
 |---|---|
