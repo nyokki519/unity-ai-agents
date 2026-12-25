@@ -248,7 +248,7 @@ export async function handleDiscordInteraction(
   if(data.name==='ops-help'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
    const lines=['**Unity 運営コマンド案内**','','**状況確認**','・/agent-status — AIエージェント・タスク・問い合わせ・イベント進捗','・/approval-queue — 重要操作の承認待ち（閲覧専用）','・/incident — 直近の障害・診断履歴','・/agent-report — 保存済み週次運営レポート','・/event-metrics — Analyticsの集計値・改善候補','','**問い合わせ管理**','・/inquiry-log — 問い合わせ分類を匿名登録','・/inquiry-queue — 未解決案件を確認','・/inquiry-update — 案件状態を更新','','**イベント運営**','・/event-create — イベント準備ボードを作成','・/event-board — 準備進捗を確認','・/event-step — 準備項目を更新','・/event-checklist — 活動別チェックリスト','・/event-draft — 告知文の下書き（投稿は手動）','・/event-retro — 開催後の振り返り','','**基本ルール**','イベント日時・費用・空席・申込状況は公式ページを正とする。Discordの発言数を申込数・参加確定・実参加として扱わない。個人情報や相談本文はBotに登録しない。告知送信・決済・参加確定・ロール変更・DM・モデレーションは自動実行しない。'];
-   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:lines.join('\\n').slice(0,1950),flags:EPHEMERAL_FLAG}});
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:lines.join('\n').slice(0,1950),flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='event-draft'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
