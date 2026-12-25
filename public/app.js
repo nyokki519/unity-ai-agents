@@ -156,10 +156,10 @@ function renderSystemDiagnostics(){
   item.append(el('small','根拠: 現在の状態 '+({healthy:'正常',warning:'要確認',critical:'重大',unknown:'未確認'}[evidence.status]||evidence.status)+' / 履歴 '+evidence.incidentCount+'件 / 未解決 '+evidence.unresolved+'件 / 再発観測（累計） '+evidence.recurrences+'回'));
   plan.append(item);
  }
- plan.append(el('small','優先順位は決定論的な目安です。P0は重大状態、P1は要確認かつ再発・未解決が多い場合、P2はその他の確認事項または再発履歴、P3は通常監視です。自動実行・設定変更・タスク作成は行いません。'));
+ plan.append(el('small','優先順位は決定論的な目安です。P0は重大状態、P1は要確認かつ再発・未解決が多い場合、P2はその他の確認事項または再発履歴、P3は通常監視です。自動実行・設定変更は行いません。07:40の定期監視でP0〜P2の未登録項目を改善ロードマップへ自動登録します。'));
  const roadmap=Array.isArray(state.improvementRoadmap)?state.improvementRoadmap:[];
  const roadmapPanel=card('改善ロードマップ');
- roadmapPanel.append(el('p','診断の提案を必要なものだけ登録し、進捗と期限を管理します。登録・更新はこの管理画面内の明示操作のみです。'));
+ roadmapPanel.append(el('p','診断の提案を必要なものだけ登録し、進捗と期限を管理します。定期監視が未登録の要対応項目を自動登録し、進捗・期限の更新はこの管理画面で行います。'));
  const tracked=new Set(roadmap.map(x=>x.sourceKey));
  for(const recommendation of recommendations){
   if(recommendation.key==='routine'||tracked.has(recommendation.key))continue;
