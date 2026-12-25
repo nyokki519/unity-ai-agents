@@ -11,11 +11,11 @@ async function signedPing(){
  return {publicKey,request:new Request('https://unity.example/api/discord/interactions',{method:'POST',headers:{'content-type':'application/json','x-signature-ed25519':signature,'x-signature-timestamp':timestamp},body})};
 }
 
-async function signedEventsCommand(guildId='1585593468904931341'){
+async function signedEventsCommand(guildId='1585593468904931341',command='events'){
  const pair=await crypto.subtle.generateKey({name:'Ed25519'},true,['sign','verify']);
  const publicKey=hex(await crypto.subtle.exportKey('raw',pair.publicKey));
  const timestamp=String(Math.floor(Date.now()/1000));
- const body=JSON.stringify({type:2,application_id:'1585587756849958944',guild_id:guildId,data:{name:'events'}});
+ const body=JSON.stringify({type:2,application_id:'1585587756849958944',guild_id:guildId,data:{name:command}});
  const signature=hex(await crypto.subtle.sign({name:'Ed25519'},pair.privateKey,encoder.encode(timestamp+body)));
  return {publicKey,request:new Request('https://unity.example/api/discord/interactions',{method:'POST',headers:{'content-type':'application/json','x-signature-ed25519':signature,'x-signature-timestamp':timestamp},body})};
 }
@@ -110,12 +110,12 @@ describe('Discord Worker route integration',()=>{
   }finally{vi.unstubAllGlobals();}
  });
  it('sends only the allowlisted command name to Analytics in the background',async()=>{
-  const fixture=await signedEventsCommand();
+  const fixture=await signedEventsCommand('1585593468904931341','help');
   const fetchMock=vi.fn(async(url:RequestInfo|URL,init?:RequestInit)=>{
    expect(String(url)).toBe('https://unity-analytics.vercel.app/api/agent/discord-usage');
    expect(init?.method).toBe('POST');
    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer '+ 'w'.repeat(32));
-   expect(JSON.parse(String(init?.body))).toEqual({command:'events'});
+   expect(JSON.parse(String(init?.body))).toEqual({command:'help'});
    return Response.json({recorded:true});
   });
   vi.stubGlobal('fetch',fetchMock);
