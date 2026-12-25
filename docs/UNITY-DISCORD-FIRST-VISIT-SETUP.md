@@ -4,6 +4,14 @@
 
 The `publish-unity-first-visit-guides.yml` workflow posts a starter guide to `#はじめに` and the seven community rules to `#ルール・ガイド` only when the channel has no latest message. It never reads message history, edits, deletes, or pins existing messages. If a channel already has a latest message, it is skipped.
 
+## Weekly event discovery and announcement
+
+- The bot posts the next Friday–Sunday events to `#イベント情報` every Monday at 09:00 JST, but only when the latest Analytics snapshot is complete and no older than 36 hours.
+- A manager must run `/event-channel-setup` once while inside `#イベント情報`. The bot verifies the exact channel and guild before saving its ID. It does not require Manage Channels.
+- The bot needs View Channel and Send Messages in `#イベント情報`. If there are no open/scheduled weekend events, or data is stale/partial, it posts nothing.
+- Members can use `/events` for upcoming events or `/weekend` for the current weekend. Both show a one-tap official circle link. Registration, prices, availability, cancellations and attendance remain on the official Tunagate page.
+- No mass mentions, role mentions, DMs, or participant-level data are used.
+
 ## Recommended native Discord Onboarding
 
 Keep the existing HTTP Interactions bot. Do not enable Gateway or privileged intents for welcome messages. Configure Discord's built-in Community Onboarding in the server settings.
