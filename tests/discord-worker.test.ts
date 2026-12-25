@@ -70,7 +70,7 @@ describe('Discord Worker route integration',()=>{
    const env={DISCORD_PUBLIC_KEY:fixture.publicKey,CONSOLE:{idFromName:vi.fn(),get:vi.fn()},ASSETS:{fetch:vi.fn()}} as never;
    const response=await worker.fetch(fixture.request,env);
    const payload=await response.json() as {data:{content:string;flags:number}};
-   expect(payload.flags).toBe(64);expect(payload.data.content).toContain('Unity カフェ会');
+   expect(payload.data.flags).toBe(64);expect(payload.data.content).toContain('Unity カフェ会');
    expect(payload.data.content).toContain('https://tunagate.com/event/123456/');
    expect(payload.data.content).toContain('不正リンクイベント');
    expect(payload.data.content).not.toContain('example.com');
