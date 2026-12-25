@@ -53,6 +53,20 @@ describe('Discord HTTP interactions',()=>{
   expect(payload.data.content).toContain('タスク名・依頼内容・参加者情報は表示しません');
   expect(calls).toBe(1);
  });
+ it('returns a private incident summary with metadata only to a manager',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'incident'}}),f.publicKey,f.now,{
+   incidentSummary:async()=>{calls++;return {total:2,unresolved:1,items:[{key:'discord',status:'warning',occurrenceCount:3,lastSeenAt:'2026-12-25T10:00:00.000Z',resolved:false}]};}
+  });
+  const payload=await response.json();expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('記録 2件 / 未解決 1件');expect(payload.data.content).toContain('discord');expect(payload.data.content).toContain('3回');
+  expect(payload.data.content).not.toContain('participant');expect(payload.data.content).toContain('自由記述は含みません');expect(calls).toBe(1);
+ });
+ it('denies incident history to non-managers',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'incident'}}),f.publicKey,f.now,{incidentSummary:async()=>{calls++;return {total:0,unresolved:0,items:[]};}});
+  expect((await response.json()).data.content).toContain('運営メンバーのみ');expect(calls).toBe(0);
+ });
  it('returns a private approval queue with minimal metadata to a manager',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'approval-queue'}}),f.publicKey,f.now,{
