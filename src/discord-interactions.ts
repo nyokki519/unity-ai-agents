@@ -379,7 +379,7 @@ export async function handleDiscordInteraction(
     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity Analytics 集計サマリー**','同期状態：'+String(result.syncStatus),'更新観測：'+String(result.observedAt??'不明'),'イベント数：'+String(result.events??'未取得')+'（過去 '+String(result.pastEvents??'—')+' / 今後 '+String(result.upcomingEvents??'—')+'）',metric('applications','登録'),metric('bookings','予約中'),metric('attendance','実参加'),metric('firstTime','新規参加'),metric('repeat','リピーター'),metric('pageviews','PV'),'新規/リピーター履歴：'+String((result.repeatHistoryCoverage as Record<string,unknown>|undefined)?.knownEvents??0)+'/'+String((result.repeatHistoryCoverage as Record<string,unknown>|undefined)?.totalEvents??0)+'開催回','', '**確認候補**',...(findings.length?findings:['現時点で表示できる指摘はありません。']),'','※新規/リピーターは実測が整合する開催回のみ集計。個人情報は含みません。'].join('\\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
    }catch(error){
     const message=error instanceof Error?error.message:'';
-    const text=message.includes('missing')?'対象が見つかりません。IDを確認してください。':message.includes('invalid')?'入力内容を確認してください。':'運営データを処理できませんでした。時間をおいて再度お試しください。';
+    const text=message.includes('missing')?'対象が見つかりません。IDを確認してください。':message.includes('invalid')?'入力内容を確認してください。':message==='discord_ops_not_configured'?'運営データ連携の設定が不足しています。管理者はWorkerの設定と接続状態を確認してください。':message==='discord_ops_unavailable'?'運営データの保存・取得先に接続できませんでした。管理者は /agent-status と管理画面の「システム診断」を確認してください。':'運営データを処理できませんでした。管理者は /agent-status と管理画面の「システム診断」を確認してください。';
     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:text,flags:EPHEMERAL_FLAG}});
    }
   }
