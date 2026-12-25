@@ -91,6 +91,14 @@ export class CloudConsole {
     return json({total:pending.length,items});
    }catch{return json({error:'approval_queue_unavailable'},503);}
   }
+  if(path==='/_internal/discord-incidents'){
+   if(req.method!=='GET'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
+   try{
+    const incidents=await readSystemIncidents(this.storage);
+    const items=incidents.sort((a,b)=>b.lastSeenAt.localeCompare(a.lastSeenAt)).slice(0,5).map(item=>({key:item.key,status:item.status,occurrenceCount:item.occurrenceCount,lastSeenAt:item.lastSeenAt,resolved:item.resolvedAt!==null}));
+    return json({total:incidents.length,unresolved:incidents.filter(item=>item.resolvedAt===null).length,items});
+   }catch{return json({error:'incident_history_unavailable'},503);}
+  }
   if(path==='/_internal/discord-ai-claim'){
    if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
    try{
