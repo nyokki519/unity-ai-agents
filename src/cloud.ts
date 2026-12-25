@@ -71,10 +71,10 @@ export class CloudConsole {
   if(path==='/_internal/discord-agent-status'){
    if(req.method!=='GET'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
    try{
-    const state=await this.store.read(),summary=view(state),experiments=await readExperiments(this.storage),dailyValue=await this.storage.get(DAILY_KEY),daily=dailyValue?DailyRecord.parse(dailyValue):null;
+    const state=await this.store.read(),summary=view(state),experiments=await readExperiments(this.storage),dailyValue=await this.storage.get(DAILY_KEY),daily=dailyValue?DailyRecord.parse(dailyValue):null;const roadmap=await readImprovementRoadmap(this.storage),today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     return json({
      stopped:state.stopped,
-     tasks:{open:summary.taskOverview.open,failed:summary.taskOverview.failed,awaitingHuman:summary.taskOverview.awaitingHuman,overdue:summary.taskOverview.overdue.count,stalled:summary.taskOverview.stagnation.items.length},
+     tasks:{open:summary.taskOverview.open,failed:summary.taskOverview.failed,awaitingHuman:summary.taskOverview.awaitingHuman,awaitingApproval:state.tasks.filter(task=>task.status==='awaiting_approval').length,overdue:summary.taskOverview.overdue.count,stalled:summary.taskOverview.stagnation.items.length},roadmap:{open:roadmap.filter(item=>['planned','in_progress'].includes(item.status)).length,overdue:roadmap.filter(item=>['planned','in_progress'].includes(item.status)&&!!item.dueDate&&item.dueDate<today).length},
      experiments:{total:experiments.length,planned:experiments.filter(x=>x.status==='planned').length,implemented:experiments.filter(x=>x.status==='implemented').length,evaluated:experiments.filter(x=>x.status==='evaluated').length},
      daily:daily?{status:daily.status,created:daily.created,startedAt:daily.startedAt}:null,
      integrations:{analytics:!!state.analytics?.snapshot&&!state.analytics.error,github:!!state.github?.snapshot&&!state.github.error}
