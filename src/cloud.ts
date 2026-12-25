@@ -97,6 +97,25 @@ export class CloudConsole {
     return json({allowed});
    }catch{return json({error:'request_invalid'},400);}
   }
+  if(path==='/_internal/autonomy-observe'){
+   if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);
+   const before=await this.store.read();
+   if(before.stopped)return json({status:'skipped',reason:'emergency_stop'});
+   const claim=await claimAutonomyCycle(this.storage,before.safety.stopCount,new Date(),120000,'observe');
+   if(claim.status!=='claimed')return json(claim);
+   try{
+    const dailyValue=await this.storage.get(DAILY_KEY),daily=dailyValue?DailyRecord.parse(dailyValue):null;
+    const diagnostic=systemDiagnostics(before,daily,!!this.env.AI,false);
+    const actionable=diagnostic.items.filter(item=>item.status==='critical'||item.status==='warning').sort((a,b)=>(a.status==='critical'?-1:0)-(b.status==='critical'?-1:0)||a.key.localeCompare(b.key)).slice(0,3);
+    const after=await this.store.read();
+    const completed=await finishAutonomyCycle(this.storage,claim.runId,after.safety.stopCount,actionable.length);
+    return json({status:completed?'succeeded':'skipped',reason:completed?'cycle_completed':'stopped_during_cycle',mode:'observe',candidates:completed?actionable.length:0,createdTasks:0});
+   }catch{
+    const after=await this.store.read().catch(()=>null);
+    await failAutonomyCycle(this.storage,claim.runId,after?.safety.stopCount??claim.stopCount);
+    return json({status:'failed',reason:'cycle_failed'},503);
+   }
+  }
   if(path==='/_internal/daily'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{const previous=await this.storage.get(DAILY_KEY);if(previous)await recordOperationDay(this.store,DailyRecord.parse(previous)).catch(()=>null);const daily=await runDaily(this.store,this.storage,this.env.UNITY_ANALYTICS_READ_TOKEN??'');if(['success','partial'].includes(daily.status))await runFreeAI(this.store,this.env.AI,this.env.UNITY_FREE_CLOUD_CONFIRMED==='true');const history=await recordOperationDay(this.store,daily).catch(()=>({status:'blocked'}));return json({...daily,history});}catch{return json({error:'daily_run_failed'},503);}}
   if(path==='/_internal/weekly-report'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{return json(await runWeeklyReport(this.store,this.storage,this.env.AI,this.env.DISCORD_BOT_TOKEN??''));}catch{return json({error:'weekly_report_failed'},503);}}
   if(path==='/api/health'&&req.method==='GET')return json({status:'cloud_ready'});
