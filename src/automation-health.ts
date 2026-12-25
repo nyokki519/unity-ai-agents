@@ -7,9 +7,12 @@ export function automationHealth(s:Pick<StateData,'stopped'|'freeAI'|'analytics'
  const issues:Issue[]=[],add=(code:string,severity:Issue['severity'],message:string,check:string)=>issues.push({code,severity,message,check});
  if(s.stopped)return {level:'stopped',issues:[{code:'stopped',severity:'waiting',message:'緊急停止中です。',check:'停止理由を確認してから解除してください。再開後も重要操作は自動実行しません。'}]};
  const age=(t:string)=>+now-Date.parse(t),bad=(t:string)=>!Number.isFinite(Date.parse(t))||age(t)<0;
- if(!d)add('schedule_waiting','waiting','定期実行の初回記録がありません。','予定は毎日07:40（日本時間）です。初回成功まで稼働確認は未完了です。');
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+ const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Tokyo',hour:'2-digit',hourCycle:'h23'}).format(now));
+ if(!d)add(hour>=8?'schedule_missing':'schedule_waiting',hour>=8?'attention':'waiting',hour>=8?'本日の定期実行記録がありません。':'定期実行の初回記録がありません。','予定は毎日07:40（日本時間）です。08:00を過ぎても記録がない場合は、Cron実行履歴とWorker設定を確認してください。');
  else{
   if(bad(d.startedAt)||d.finishedAt&&(bad(d.finishedAt)||Date.parse(d.finishedAt)<Date.parse(d.startedAt)))add('clock','attention','定期実行の時刻が不明または未来です。','保存記録と実行環境の時刻を確認してください。');
+  else if(d.day<today&&hour>=8)add('schedule_missing','attention','本日の定期実行記録がまだありません。','前回の記録は'+d.day+'です。CloudflareのCron登録・実行履歴・Worker設定を確認してください。');
   else if(age(d.startedAt)>36*3600000)add('schedule_overdue','attention','最後の定期実行開始から36時間を超えています。','CloudflareのCron登録・実行履歴・無料枠のエラーを確認してください。日次予定の停止原因は未特定です。');
   if(d.status==='running')add(age(d.startedAt)>120000?'daily_stalled':'daily_running',age(d.startedAt)>120000?'attention':'waiting',age(d.startedAt)>120000?'前回の定期処理が未完了のままです。':'定期処理が進行中です。','記録を再取得し、未完了が続く場合は実行履歴と保存容量を確認してください。');
   else if(d.status==='failed')add('daily_failed','attention','前回のデータ取得・判定が失敗しました。','連携状況の診断と実行履歴を確認し、接続・無料枠・保存容量を切り分けてください。');
