@@ -1,12 +1,10 @@
-## 2026-12-26 イベント単位の運営データ連携
+# Unity Analytics 読み取り連携\n\n## 2026-12-26 イベント単位の運営データ連携
 - 既存の読み取り専用 `/api/agent/summary` を拡張し、イベントの公開情報（内部イベントID・タイトル・開催日時・状態）と集計値（定員・登録数・予約中・キャンセル・実参加・PV）を返す。
 - `registered_participants` は登録数、`joined` は予約中として別々に扱う。欠損はnullのまま返し、0へ補完しない。
 - 過去イベントの `event_performance` から新規/リピーター数を取得する。実参加数と新規＋リピーター数が一致する開催回だけ履歴完全とし、Discordへ表示する。不一致・欠損・複数行は未取得として扱う。
 - Agents側は最大500開催回の公開イベント情報と集計値のみを保存し、参加者名・連絡先・参加者ID・申込者ごとの行・自由記述・raw payloadは取得/保存しない。
 - Discord `/event-board` にTunagate/Analyticsのイベントデータと既存の運営チェックリストを併記し、`/event-metrics` に登録・予約・実参加・新規・リピーター・PVを表示する。
 - 更新は既存の日次Analytics読取（JST07:40頃）を再利用。同期状態・観測時刻を表示し、partial/unknownを完全同期として扱わない。追加DB migration・有料サービス・新しいsecretは不要。
-
-# Unity Analytics 読み取り連携
 
 ## 2026-10-20の反映結果
 所有者承認後、Analyticsに専用API2実装ファイル＋テストを追加し、GitHub mainへ反映済み（43cd81f）。認証済みGitHub APIの同一tree再デプロイcommit b5fce4aでVercelのDeployment has completedを確認。全333テスト・型検査・本番ビルド成功。既存画面/DB構造は変更なし。キー設定と実データ取得の検証は未完了。
