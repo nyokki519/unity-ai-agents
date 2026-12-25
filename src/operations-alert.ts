@@ -3,6 +3,7 @@ import type {DailyRecord} from './daily.js';
 import type {StateStore} from './state-store.js';
 import type {StoragePort} from './cloud.js';
 import {systemDiagnostics} from './system-diagnostics.js';
+import {readEventOperationsDigest} from './event-operations.js';
 const GUILD_ID='1585593468904931341',CHANNEL_NAME='bot・障害通知',PREFIX='unity-ops-alert-';
 type RecordValue={day:string;status:'running'|'prepared'|'posted'|'no_alert';startedAt:string;updatedAt:string;content?:string;messageId?:string};
 const jstDay=(now:Date)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
@@ -12,13 +13,15 @@ export async function runOperationsAlert(store:StateStore,storage:StoragePort,da
  if(!botToken||botToken.length<20)return {status:'discord_not_configured',day};
  const diagnostics=systemDiagnostics(state,daily,aiConfigured,discordReady,now);
  const issues=diagnostics.items.filter(x=>x.status==='critical'||x.status==='warning');
+ const eventOps=await readEventOperationsDigest(storage,now).catch(()=>({items:[]} as {items:never[]}));
+ const eventReminders=eventOps.items.filter(x=>['overdue','today','1_day','3_days'].includes(String((x as {due?:string}).due))).slice(0,8);
  const claim=await storage.transaction(async s=>{
   const old=await s.get<RecordValue>(key);
   if(old?.status==='posted'||old?.status==='no_alert')return {mode:'done' as const,record:old};
   if(old?.status==='running'&&now.getTime()-Date.parse(old.startedAt)<15*60_000)return {mode:'busy' as const,record:old};
   if(old?.status==='prepared')return {mode:'send' as const,record:old};
-  if(issues.length===0){const record:RecordValue={day,status:'no_alert',startedAt:now.toISOString(),updatedAt:now.toISOString()};await s.put(key,record);return {mode:'none' as const,record};}
-  const lines=['🔎 **Unity 自動運営チェック**','確認日：'+day+'（日本時間）','','次の項目を確認してください。',...issues.slice(0,5).flatMap(x=>['','**'+x.name+'｜'+(x.status==='critical'?'重大':'要確認')+'**',x.summary,x.action]),'','※集計済みのシステム状態のみ。参加者の発言・個人情報は含まず、自動修復や一斉連絡は行っていません。'];
+  if(issues.length===0&&eventReminders.length===0){const record:RecordValue={day,status:'no_alert',startedAt:now.toISOString(),updatedAt:now.toISOString()};await s.put(key,record);return {mode:'none' as const,record};}
+  const lines=['🔎 **Unity 自動運営チェック**','確認日：'+day+'（日本時間）','','次の項目を確認してください。',...issues.slice(0,5).flatMap(x=>['','**'+x.name+'｜'+(x.status==='critical'?'重大':'要確認')+'**',x.summary,x.action]),...(eventReminders.length?['','**イベント準備リマインド**',...eventReminders.flatMap(x=>{const e=x as {date:string;title:string;due:string;total:number;completed:number;remaining:{label:string}[]};return ['・'+e.date+'「'+e.title+'」：'+(e.due==='overdue'?'開催日超過':e.due==='today'?'本日開催':e.due==='1_day'?'開催前日':'開催3日前')+' / 未完了 '+(e.total-e.completed)+'項目',...e.remaining.slice(0,2).map(step=>'  - '+step.label)];})]:[]),'','※運営向けの準備確認です。参加者へのDM・公開告知・自動修復は行いません。'];
   const record:RecordValue={day,status:'prepared',startedAt:now.toISOString(),updatedAt:now.toISOString(),content:lines.join('\n').slice(0,1800)};
   await s.put(key,record);return {mode:'send' as const,record};
  });
