@@ -46,7 +46,7 @@ export function buildWeeklyEventAnnouncement(snapshot:unknown,now=new Date()):We
  const start=Date.parse(window.start+'T00:00:00'+TOKYO_OFFSET),end=Date.parse(window.endExclusive+'T00:00:00'+TOKYO_OFFSET);
  const events=rows.filter(event=>typeof event.title==='string'&&event.title.trim().length>0&&typeof event.startsAt==='string'&&Number.isFinite(Date.parse(event.startsAt))&&Date.parse(event.startsAt)>=Math.max(start,now.getTime())&&Date.parse(event.startsAt)<end&&['open','scheduled'].includes(String(event.status))).sort((a,b)=>Date.parse(String(a.startsAt))-Date.parse(String(b.startsAt))).slice(0,8);
  if(!events.length)return {status:'skipped',reason:'no_weekend_events',weekKey:window.weekKey};
- const lines=events.map(event=>'• **'+formatDateTime(String(event.startsAt))+'**　'+String(event.title).replace(/[\\u0000-\\u001f\\u007f]/g,' ').replace(/@everyone|@here/gi,'＠').replace(/<@/g,'＜＠').slice(0,100));
+ const lines=events.map(event=>'• **'+formatDateTime(String(event.startsAt))+'**　'+String(event.title).replace(/[\u0000-\u001f\u007f]/g,' ').replace(/@everyone|@here/gi,'＠').replace(/<@/g,'＜＠').slice(0,100));
  const content=['📣 **今週末のUnityイベント**','',...lines,'','気になるイベントがあれば、詳細をチェックしてぜひ参加してね！','初参加・ひとり参加も歓迎です ☕','', '🔗 企画の詳細・参加申込はこちら： https://tunagate.com/circle/93279'].join('\n').slice(0,1900);
  const embed={title:'今週末のUnityイベント',description:lines.join('\n')+'\n\n初参加・ひとり参加も歓迎です。気軽に参加してね！',color:0xB98263,footer:{text:'Unity · 週末イベント '+window.weekKey}};
  const components=[{type:1,components:[{type:2,style:5,label:'イベント詳細・参加申込',url:'https://tunagate.com/circle/93279'}]}];
