@@ -258,7 +258,8 @@ describe('Discord HTTP interactions',()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'8'},data:{name:'ops-help'}}),f.publicKey,f.now);
   expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営コマンド案内')}});
-  it('creates a private event announcement draft for a Unity manager without posting it',async()=>{
+ });
+ it('creates a private event announcement draft for a Unity manager without posting it',async()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'event-draft',options:[
    {name:'title',type:3,value:'昼カフェ交流会'},{name:'date',type:3,value:'1/10（土）'},{name:'time',type:3,value:'14:00〜16:00'},{name:'venue',type:3,value:'大井町駅周辺'},{name:'fee',type:3,value:'1,500円'},{name:'signup_url',type:3,value:'https://example.com/signup'},{name:'notes',type:3,value:'初参加歓迎'}
