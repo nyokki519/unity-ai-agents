@@ -128,7 +128,7 @@ export class CloudConsole {
     const input=z.object({action:z.enum(['overview','inquiry_create','inquiry_list','inquiry_update','event_create','event_list','event_step','event_metrics','event_channel_set']),category:z.string().max(30).optional(),caseId:z.string().max(8).optional(),status:z.string().max(20).optional(),title:z.string().max(100).optional(),date:z.string().max(10).optional(),activity:z.string().max(20).optional(),eventId:z.string().max(8).optional(),stepId:z.string().max(20).optional(),channelId:z.string().max(20).optional()}).strict().parse(await readBody(req));
     if(input.action==='event_channel_set'){
      const channelId=input.channelId??'';
-     if(!/^\\d{17,20}$/.test(channelId))return json({error:'channel_id_invalid'},400);
+     if(!/^\d{17,20}$/.test(channelId))return json({error:'channel_id_invalid'},400);
      if(!this.env.DISCORD_BOT_TOKEN)return json({error:'discord_bot_not_configured'},503);
      const response=await fetch('https://discord.com/api/v10/channels/'+channelId,{headers:{Authorization:'Bot '+this.env.DISCORD_BOT_TOKEN,Accept:'application/json'},signal:AbortSignal.timeout(10000)});
      if(!response.ok)return json({error:'channel_verification_failed'},403);
@@ -157,7 +157,7 @@ export class CloudConsole {
    try{
     const headers={Authorization:'Bot '+this.env.DISCORD_BOT_TOKEN,Accept:'application/json'};
     const channelId=await this.storage.get<string>(EVENT_ANNOUNCEMENT_CHANNEL_KEY);
-    if(!channelId||!/^\\d{17,20}$/.test(channelId))return json({status:'skipped',reason:'announcement_channel_not_configured',weekKey:announcement.weekKey});
+    if(!channelId||!/^\d{17,20}$/.test(channelId))return json({status:'skipped',reason:'announcement_channel_not_configured',weekKey:announcement.weekKey});
     const channelResponse=await fetch('https://discord.com/api/v10/channels/'+channelId,{headers,signal:AbortSignal.timeout(10000)});
     if(!channelResponse.ok)throw new Error('discord_channel_lookup_failed');
     const channel=await channelResponse.json() as Record<string,unknown>;
@@ -166,7 +166,7 @@ export class CloudConsole {
     const posted=await fetch('https://discord.com/api/v10/channels/'+channelId+'/messages',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({content:announcement.content,components:announcement.components,allowed_mentions:{parse:[]},nonce,enforce_nonce:true}),signal:AbortSignal.timeout(10000)});
     if(!posted.ok)throw new Error('discord_announcement_post_failed');
     const message=await posted.json() as {id?:unknown};
-    if(typeof message.id!=='string'||!/^\\d{17,20}$/.test(message.id))throw new Error('discord_announcement_response_invalid');
+    if(typeof message.id!=='string'||!/^\d{17,20}$/.test(message.id))throw new Error('discord_announcement_response_invalid');
     await finishWeeklyAnnouncement(this.storage,announcement.weekKey,{status:'sent',messageId:message.id});
     return json({status:'published',weekKey:announcement.weekKey,eventCount:announcement.eventCount});
    }catch{
