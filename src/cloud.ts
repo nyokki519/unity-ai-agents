@@ -75,7 +75,13 @@ export class CloudConsole {
      tasks:{open:summary.taskOverview.open,failed:summary.taskOverview.failed,awaitingHuman:summary.taskOverview.awaitingHuman,overdue:summary.taskOverview.overdue.count,stalled:summary.taskOverview.stagnation.items.length},
      experiments:{total:experiments.length,planned:experiments.filter(x=>x.status==='planned').length,implemented:experiments.filter(x=>x.status==='implemented').length,evaluated:experiments.filter(x=>x.status==='evaluated').length},
      daily:daily?{status:daily.status,created:daily.created,startedAt:daily.startedAt}:null,
-     integrations:{analytics:!!state.analytics?.snapshot&&!state.analytics.error,github:!!state.github?.snapshot&&!state.github.error}
+     integrations:{analytics:!!state.analytics?.snapshot&&!state.analytics.error,github:!!state.github?.snapshot&&!state.github.error},
+     analytics:state.analytics?.snapshot?{
+      observedAt:state.analytics.snapshot.observedAt,sourceUpdatedAt:state.analytics.snapshot.sourceUpdatedAt??null,
+      lastSuccessAt:state.analytics.lastSuccessAt,stale:!!state.analytics.error,syncStatus:state.analytics.snapshot.syncStatus,
+      events:state.analytics.snapshot.events,pastEvents:state.analytics.snapshot.pastEvents,upcomingEvents:state.analytics.snapshot.upcomingEvents,
+      bookings:state.analytics.snapshot.bookings,attendance:state.analytics.snapshot.attendance,pageviews:state.analytics.snapshot.pageviews
+     }:null
     });
    }catch{return json({error:'status_unavailable'},503);}
   }
