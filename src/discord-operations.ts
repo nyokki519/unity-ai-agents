@@ -41,3 +41,10 @@ export async function readEventMetrics(snapshot:unknown){
  const s=snapshot as Record<string,unknown>,metric=(key:string)=>{const v=s[key];if(!v||typeof v!=='object')return null;const m=v as Record<string,unknown>;return {value:typeof m.value==='number'?m.value:null,knownEvents:typeof m.knownEvents==='number'?m.knownEvents:0,totalEvents:typeof m.totalEvents==='number'?m.totalEvents:0};};
  return {available:true,observedAt:typeof s.observedAt==='string'?s.observedAt:null,syncStatus:s.syncStatus??'unknown',events:s.events??null,pastEvents:s.pastEvents??null,upcomingEvents:s.upcomingEvents??null,bookings:metric('bookings'),attendance:metric('attendance'),pageviews:metric('pageviews'),findings:Array.isArray(s.findings)?s.findings.slice(0,5).map((x:Record<string,unknown>)=>({kind:x.kind,priority:x.priority,title:x.title,check:x.check})):[]};
 }
+
+export async function operationsOverview(storage:StoragePort,now=new Date()){
+ const [inquiries,events]=await Promise.all([listInquiries(storage),listEventPlans(storage)]);
+ const today=now.toISOString().slice(0,10);
+ const active=events.items.filter(x=>x.status!=='ready');
+ return {openInquiries:inquiries.total,unassignedInquiries:inquiries.counts.open,activeEventPlans:active.length,overdueEventPlans:active.filter(x=>x.date<today).length};
+}
