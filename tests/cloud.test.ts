@@ -80,7 +80,7 @@ describe('cloud console security and persistence',()=>{
   const response=await app.fetch(req('/_internal/discord-agent-status',undefined,{Authorization:'Bearer '+token}));
   expect(response.status).toBe(200);
   const summary=await response.json() as {stopped:boolean;tasks:{open:number;failed:number;overdue:number;stalled:number};experiments:{total:number};daily:unknown;integrations:{analytics:boolean;github:boolean}};
-  expect(summary).toMatchObject({stopped:false,tasks:{open:0,failed:0,overdue:0,stalled:0},experiments:{total:0},daily:null,integrations:{analytics:false,github:false}});
+  expect(summary).toMatchObject({stopped:false,tasks:{open:0,failed:0,awaitingApproval:0,overdue:0,stalled:0},roadmap:{open:0,overdue:0},experiments:{total:0},daily:null,integrations:{analytics:false,github:false}});
   expect(JSON.stringify(summary)).not.toContain('instruction');
  });
  it('protects the scheduled watchdog endpoint and never reruns daily work',async()=>{
