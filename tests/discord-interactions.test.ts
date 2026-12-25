@@ -256,7 +256,7 @@ describe('Discord HTTP interactions',()=>{
  });
  it('returns operations guidance only to managers',async()=>{
   const f=await fixture();
-  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756844938944',guild_id:'1585593468904931341',member:{permissions:'8'},data:{name:'ops-help'}}),f.publicKey,f.now);
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'8'},data:{name:'ops-help'}}),f.publicKey,f.now);
   expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営コマンド案内')}});
  });
 
