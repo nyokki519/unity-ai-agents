@@ -32,7 +32,7 @@ node --env-file=.env --import tsx src/cli.ts serve
 
 http://127.0.0.1:8787 を開き、そのtokenでログインします。.envは明示ロード時のみ読まれます。token未設定でも `npm run dev` で起動できますが、ログイン操作は拒否されます。
 
-ビルド後は `npm run build` → `node --env-file=.env dist/cli.js serve`。サーバーはloopback固定です。スマホ幅に対応していますが、iPhone向けのWorkers Free版を追加しました。設定・公開手順は[Cloudflare管理画面](docs/CLOUDFLARE.md)を参照してください。Cloudflare WorkerへのデプロイとDiscordコマンド11件の登録は完了しています。Workerの必須変数・Secretと実URLの応答は別途readiness checkおよび実機確認で検証します。
+ビルド後は `npm run build` → `node --env-file=.env dist/cli.js serve`。サーバーはloopback固定です。スマホ幅に対応していますが、iPhone向けのWorkers Free版を追加しました。設定・公開手順は[Cloudflare管理画面](docs/CLOUDFLARE.md)を参照してください。Cloudflare WorkerへのデプロイとDiscordコマンド21件の登録を管理しています。Workerの必須変数・Secretと実URLの応答は別途readiness checkおよび実機確認で検証します。
 
 ## 試す
 
