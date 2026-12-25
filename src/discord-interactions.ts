@@ -295,7 +295,7 @@ export async function handleDiscordInteraction(
     if(data.name==='event-board'){
      const result=await services.operations('event_list'),items=Array.isArray(result.items)?result.items as Record<string,unknown>[]:[];
      const sourceEvents=Array.isArray(result.sourceEvents)?result.sourceEvents as Record<string,unknown>[]:[];
-     const sourceLines=sourceEvents.slice(0,4).map(x=>String(x.date)+' · '+String(x.title)+' · 申込 '+String(x.applications??'未取得')+' · 予約 '+String(x.bookingsActive??'未取得')+'/'+String(x.capacity??'未取得')+' · 実参加 '+String(x.attended??'未取得')+' · 新規/リピーター '+String(x.firstTime??'未取得')+'/'+String(x.repeat??'未取得'));
+     const sourceLines=sourceEvents.slice(0,4).map(x=>String(x.date)+' · '+safeDraftField(String(x.title),100)+' · 申込 '+String(x.applications??'未取得')+' · 予約 '+String(x.bookingsActive??'未取得')+'/'+String(x.capacity??'未取得')+' · 実参加 '+String(x.attended??'未取得')+' · 新規/リピーター '+String(x.firstTime??'未取得')+'/'+String(x.repeat??'未取得'));
      const lines=items.map(x=>String(x.id)+' · '+String(x.date)+' · '+String(x.title)+' · '+String(x.progress)+'/'+String(x.totalSteps)+' · '+String(x.status));
      const sync=String(result.sourceSyncStatus??'unknown')==='complete'?'完全同期':String(result.sourceSyncStatus??'unknown')==='partial'?'部分同期':'同期状態不明';
      return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity イベント運営ボード**','**公式イベントデータ（Tunagate / Analytics）**',sync+' · 観測 '+String(result.sourceObservedAt??'未取得'),...(sourceLines.length?sourceLines:['同期済みイベントはありません。']),'','**運営準備チェックリスト**',...(lines.length?lines:['運営チェックリストはまだありません。']),'','/event-create で計画作成、/event-step で準備項目を更新。','※新規/リピーターは実測値が揃った開催回のみ表示。欠損は0人と扱いません。'].join('\\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
