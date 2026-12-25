@@ -83,6 +83,16 @@ describe('cloud console security and persistence',()=>{
   expect(summary).toMatchObject({stopped:false,tasks:{open:0,failed:0,awaitingApproval:0,overdue:0,stalled:0},roadmap:{open:0,overdue:0},experiments:{total:0},daily:null,integrations:{analytics:false,github:false}});
   expect(JSON.stringify(summary)).not.toContain('instruction');
  });
+ it('exposes only a minimal authenticated incident summary to the Discord bridge',async()=>{
+  const storage=new MemoryStorage(),app=new CloudConsole(storage,env);
+  storage.data.set('system-incidents-v1',{version:1,items:[{id:'123e4567-e89b-12d3-a456-426614174000',key:'discord',status:'warning',firstSeenAt:'2026-12-25T09:00:00.000Z',lastSeenAt:'2026-12-25T10:00:00.000Z',occurrenceCount:2,resolvedAt:null,transitions:[{at:'2026-12-25T09:00:00.000Z',status:'warning'}],responseEvents:[]}]});
+  expect((await app.fetch(req('/_internal/discord-incidents'))).status).toBe(401);
+  const response=await app.fetch(req('/_internal/discord-incidents',undefined,{Authorization:'Bearer '+token}));
+  expect(response.status).toBe(200);
+  const summary=await response.json() as {total:number;unresolved:number;items:{key:string;status:string;occurrenceCount:number;resolved:boolean}[]};
+  expect(summary).toMatchObject({total:1,unresolved:1,items:[{key:'discord',status:'warning',occurrenceCount:2,resolved:false}]});
+  expect(JSON.stringify(summary)).not.toContain('responseEvents');expect(JSON.stringify(summary)).not.toContain('participant');
+ });
  it('exposes only a minimal authenticated approval queue to the Discord bridge',async()=>{
   const app=new CloudConsole(new MemoryStorage(),env);
   expect((await app.fetch(req('/_internal/discord-approval-queue'))).status).toBe(401);
