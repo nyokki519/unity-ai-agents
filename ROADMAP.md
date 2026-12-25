@@ -33,3 +33,8 @@
 ## 2026-12-25 Discord × Analytics連携
 
 Discordの管理者向け `/analytics` を追加。Unity AI Agentsが既に取得しているUnity Analyticsの集計スナップショットを再利用し、開催回数・申込・実参加・PV・鮮度をephemeral表示する。新規外部API呼び出し/DB書き込み/個人情報表示はなし。Discordコマンド登録workflowは14コマンドを管理し、無関係なglobal commandを保持する。
+
+
+## 2026-12-25 Discord・管理画面のイベント情報統合
+
+Discord `/events` と管理画面のDiscord連携カードで、Unity Analyticsの公開登録イベントAPIを共通参照する。管理画面は同一オリジンの読み取り専用Worker APIをオンデマンド呼び出しし、公開予定・日本時間・カテゴリ・公開エリア・検証済み公式申込リンクのみ表示。参加者情報・内部ID・申込数は公開イベント一覧へ混ぜない。定期取得・DB書き込み・Discord投稿・AI呼び出しなし。PR #51で実装、未マージ・未デプロイ。
