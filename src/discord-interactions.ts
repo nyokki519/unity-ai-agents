@@ -379,7 +379,7 @@ export async function handleDiscordInteraction(
     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity Analytics 集計サマリー**','同期状態：'+String(result.syncStatus),'更新観測：'+String(result.observedAt??'不明'),'イベント数：'+String(result.events??'未取得')+'（過去 '+String(result.pastEvents??'—')+' / 今後 '+String(result.upcomingEvents??'—')+'）',metric('applications','登録'),metric('bookings','予約中'),metric('attendance','実参加'),metric('firstTime','新規参加'),metric('repeat','リピーター'),metric('pageviews','PV'),'新規/リピーター履歴：'+String((result.repeatHistoryCoverage as Record<string,unknown>|undefined)?.knownEvents??0)+'/'+String((result.repeatHistoryCoverage as Record<string,unknown>|undefined)?.totalEvents??0)+'開催回','', '**確認候補**',...(findings.length?findings:['現時点で表示できる指摘はありません。']),'','※新規/リピーターは実測が整合する開催回のみ集計。個人情報は含みません。'].join('\\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
    }catch(error){
     const message=error instanceof Error?error.message:'';
-    const text=message.includes('missing')?'対象が見つかりません。IDを確認してください。':message.includes('invalid')?'入力内容を確認してください。':'運営データを処理できませんでした。時間をおいて再度お試しください。';
+    const text=message.includes('missing')?'対象が見つかりません。IDを確認してください。':message.includes('invalid')?'入力内容を確認してください。':message==='discord_ops_not_configured'?'運営データ連携の設定が不足しています。管理者はWorkerの設定と接続状態を確認してください。':message==='discord_ops_unavailable'?'運営データの保存・取得先に接続できませんでした。管理者は /agent-status と管理画面の「システム診断」を確認してください。':'運営データを処理できませんでした。管理者は /agent-status と管理画面の「システム診断」を確認してください。';
     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:text,flags:EPHEMERAL_FLAG}});
    }
   }
@@ -390,7 +390,7 @@ export async function handleDiscordInteraction(
    const items=['**共通確認**','開催日時・集合場所・終了時刻を確定','定員・参加費・支払方法・キャンセル条件を公式案内と一致させる','申込ページ・申込締切・問い合わせ先のリンクを確認','初参加者向けの案内、遅刻時の合流方法、当日担当を決める','開催前の人数確認と会場への最終連絡を行う','終了後の忘れ物・片付け・振り返り担当を決める','', '**'+selected.label+' 固有の確認**',...selected.items.map(item=>'□ '+item),'','※このリストは準備補助です。申込・決済・参加確定・告知送信は行いません。'];
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity イベント準備チェックリスト：'+selected.label+'**\\n\\n'+items.join('\\n'),flags:EPHEMERAL_FLAG}});
   }
-  if(data.name==='ping')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Pong! Unity Discord integration is connected.',flags:EPHEMERAL_FLAG}});
+  if(data.name==='ping')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unity Botは正常に接続されています。',flags:EPHEMERAL_FLAG}});
   if(data.name==='serverid'){
    const guildId=typeof payload.guild_id==='string'?payload.guild_id:null;
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:guildId?'このサーバーのID：\n'+guildId+'\n\nこの数字をコピーしてね。':'サーバー内でこのコマンドを実行してね。',flags:EPHEMERAL_FLAG}});

@@ -113,7 +113,7 @@ describe('Discord HTTP interactions',()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,data:{name:'ping'}}),f.publicKey,f.now);
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({type:4,data:{content:'Pong! Unity Discord integration is connected.',flags:64}});
+  expect(await response.json()).toEqual({type:4,data:{content:'Unity Botは正常に接続されています。',flags:64}});
  });
  it('answers the serverid command with the signed guild ID privately',async()=>{
   const f=await fixture();
