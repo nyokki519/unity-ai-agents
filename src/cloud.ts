@@ -19,7 +19,7 @@ import {recordSystemIncidents,recordIncidentResponse,readSystemIncidents} from '
 import {buildIncidentInsights,buildIncidentRecommendations} from './incident-insights.js';
 import {readImprovementRoadmap,addRoadmapRecommendation,updateRoadmapItem} from './improvement-roadmap.js';
 import {runAutonomousOperations} from './autonomous-operations.js';
-import {createInquiry,listInquiries,updateInquiry,createEventPlan,listEventPlans,updateEventStep,readEventMetrics} from './discord-operations.js';
+import {createInquiry,listInquiries,updateInquiry,createEventPlan,listEventPlans,updateEventStep,readEventMetrics,operationsOverview} from './discord-operations.js';
 
 export interface StoragePort {
  get<T>(key:string):Promise<T|undefined>;
@@ -78,7 +78,8 @@ export class CloudConsole {
      tasks:{open:summary.taskOverview.open,failed:summary.taskOverview.failed,awaitingHuman:summary.taskOverview.awaitingHuman,awaitingApproval:state.tasks.filter(task=>task.status==='awaiting_approval').length,approvalExpired:state.approvals.filter(approval=>approval.status==='expired').length,overdue:summary.taskOverview.overdue.count,stalled:summary.taskOverview.stagnation.items.length},roadmap:{open:roadmap.filter(item=>['planned','in_progress'].includes(item.status)).length,overdue:roadmap.filter(item=>['planned','in_progress'].includes(item.status)&&!!item.dueDate&&item.dueDate<today).length},
      experiments:{total:experiments.length,planned:experiments.filter(x=>x.status==='planned').length,implemented:experiments.filter(x=>x.status==='implemented').length,evaluated:experiments.filter(x=>x.status==='evaluated').length},
      daily:daily?{status:daily.status,created:daily.created,startedAt:daily.startedAt}:null,
-     integrations:{analytics:!!state.analytics?.snapshot&&!state.analytics.error,github:!!state.github?.snapshot&&!state.github.error}
+     integrations:{analytics:!!state.analytics?.snapshot&&!state.analytics.error,github:!!state.github?.snapshot&&!state.github.error},
+     communityOps:await operationsOverview(this.storage)
     });
    }catch{return json({error:'status_unavailable'},503);}
   }
@@ -124,7 +125,8 @@ export class CloudConsole {
   if(path==='/_internal/discord-ops'){
    if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
    try{
-    const input=z.object({action:z.enum(['inquiry_create','inquiry_list','inquiry_update','event_create','event_list','event_step','event_metrics']),category:z.string().max(30).optional(),caseId:z.string().max(8).optional(),status:z.string().max(20).optional(),title:z.string().max(100).optional(),date:z.string().max(10).optional(),activity:z.string().max(20).optional(),eventId:z.string().max(8).optional(),stepId:z.string().max(20).optional()}).strict().parse(await readBody(req));
+    const input=z.object({action:z.enum(['overview','inquiry_create','inquiry_list','inquiry_update','event_create','event_list','event_step','event_metrics']),category:z.string().max(30).optional(),caseId:z.string().max(8).optional(),status:z.string().max(20).optional(),title:z.string().max(100).optional(),date:z.string().max(10).optional(),activity:z.string().max(20).optional(),eventId:z.string().max(8).optional(),stepId:z.string().max(20).optional()}).strict().parse(await readBody(req));
+    if(input.action==='overview')return json(await operationsOverview(this.storage));
     if(input.action==='inquiry_create')return json(await createInquiry(this.storage,input.category??''));
     if(input.action==='inquiry_list')return json(await listInquiries(this.storage));
     if(input.action==='inquiry_update')return json(await updateInquiry(this.storage,input.caseId??'',input.status??''));
