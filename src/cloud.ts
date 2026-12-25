@@ -171,14 +171,14 @@ export class CloudConsole {
     if(!finding)return json({error:'github_finding_missing'},400);const ci=finding.kind==='ci_failure';
     return json(await this.engine.createAndAdvance({instruction:ci?`GitHub CI run #${finding.number}の失敗原因を調査して`:`GitHub Issue #${finding.number}の対応状況を確認して`,priority:ci?1:2,idempotencyKey:'github-source-'+finding.key.replace(':','-')}));
    }
-   const match=path.match(/^\/api\/tasks\/([0-9a-f-]{36})\/(pause|resume|handoff|approve)$/);
+   const match=path.match(/^\/api\/tasks\/([0-9a-f-]{36})\/(pause|resume|handoff|approve|reject)$/);
    if(match){const id=z.uuid().parse(match[1]);switch(match[2]){
     case 'pause':return json(await this.engine.pause(id));case 'resume':return json(await this.engine.resume(id));case 'handoff':return json(await this.engine.handoff(id,await readBody(req)));
-    case 'approve':{const input=z.object({operationHash:z.string().regex(/^[a-f0-9]{64}$/)}).strict().parse(await readBody(req));const a=await this.engine.approve(id,input.operationHash);return json({id:a.id,expiresAt:a.expiresAt,executable:false});}
+    case 'approve':{const input=z.object({operationHash:z.string().regex(/^[a-f0-9]{64}$/)}).strict().parse(await readBody(req));const a=await this.engine.approve(id,input.operationHash);return json({id:a.id,expiresAt:a.expiresAt,executable:false});}case 'reject':return json(await this.engine.rejectApproval(id));
    }}
    return json({error:'not_found'},404);
   }catch(e){
-   const safe=new Set(['request_invalid','secret_detected','repository_not_allowed','idempotency_conflict','dependency_missing','task_capacity_exceeded','request_capacity_exceeded','audit_capacity_exceeded','history_capacity_exceeded','handoff_not_expected','task_not_pauseable','task_not_resumable','approval_target_changed','approval_invalid','state_capacity_exceeded','session_capacity','experiment_idempotency_conflict','experiment_capacity_exceeded','experiment_not_planned','experiment_not_implemented','experiment_reading_capacity','incident_not_found','incident_response_capacity','roadmap_capacity','roadmap_not_found','roadmap_date_invalid']);
+   const safe=new Set(['request_invalid','secret_detected','repository_not_allowed','idempotency_conflict','dependency_missing','task_capacity_exceeded','request_capacity_exceeded','audit_capacity_exceeded','history_capacity_exceeded','handoff_not_expected','task_not_pauseable','task_not_resumable','approval_target_changed','approval_invalid','approval_not_expected','state_capacity_exceeded','session_capacity','experiment_idempotency_conflict','experiment_capacity_exceeded','experiment_not_planned','experiment_not_implemented','experiment_reading_capacity','incident_not_found','incident_response_capacity','roadmap_capacity','roadmap_not_found','roadmap_date_invalid']);
    const code=e instanceof Error?e.message:'';return json({error:e instanceof z.ZodError?'request_invalid':safe.has(code)?code:'operation_failed'},e instanceof z.ZodError||safe.has(code)?400:503);
   }
  }
