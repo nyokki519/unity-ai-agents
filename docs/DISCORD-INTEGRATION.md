@@ -12,7 +12,7 @@ Unity Discordは既存の `unity-ai-agents` Cloudflare WorkerでDiscord HTTP Int
 
 ## 登録済みコマンド
 
-GitHub Actionsで11コマンドを登録済み。無関係なglobal commandは保持します。
+GitHub Actionsで管理するコマンドは13個。無関係なglobal commandは保持します。
 
 | コマンド | 内容 |
 |---|---|
@@ -27,6 +27,7 @@ GitHub Actionsで11コマンドを登録済み。無関係なglobal commandは�
 | `/rules` | コミュニティルール |
 | `/ping` | 接続確認 |
 | `/serverid` | サーバーIDをephemeral表示 |
+| `/analytics` | Unity Analyticsの集計値をephemeral表示（管理権限が必要） |
 
 案内系コマンドはephemeral応答です。Unityはカフェや趣味を楽しむ普通のコミュニティであり、恋活・マッチング用途として案内しません。
 
@@ -75,3 +76,14 @@ Discord HTTP Interactionsではメンバー参加イベントを受け取れま�
 - 参加者の個人情報やセンシティブ情報をAIへ送信しません。
 - 無断DM、勧誘・営業、嫌がらせを推奨しません。
 - 既存Unity MIX/Analytics/Supabaseのデータや権限を変更しません。
+
+
+## Analytics連携コマンド
+
+`/analytics` は既存のAnalytics読み取りスナップショットをCloudflare Worker内から参照し、管理権限を持つUnityサーバーメンバーにだけephemeralで集計を返します。新しい外部API呼び出しやDB書き込みは行いません。
+
+- 開催回数・終了/今後の開催回数、申込、実参加、PV、観測時刻、元データ更新時刻、最終成功取得時刻を表示。
+- 申込と実参加は別指標として表示し、既知件数/対象開催数を併記。欠損は0として補完しません。
+- 個人名、イベント名、参加者情報、イベントIDはDiscordへ出しません。
+- 古い値は前回成功値として表示し、同期エラー時は要再確認と明示。
+- データが未取得なら、未同期であることを案内。推測値は表示しません。
