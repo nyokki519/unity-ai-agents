@@ -258,6 +258,28 @@ describe('Discord HTTP interactions',()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'8'},data:{name:'ops-help'}}),f.publicKey,f.now);
   expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営コマンド案内')}});
+  it('creates a private event announcement draft for a Unity manager without posting it',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'event-draft',options:[
+   {name:'title',type:3,value:'昼カフェ交流会'},{name:'date',type:3,value:'1/10（土）'},{name:'time',type:3,value:'14:00〜16:00'},{name:'venue',type:3,value:'大井町駅周辺'},{name:'fee',type:3,value:'1,500円'},{name:'signup_url',type:3,value:'https://example.com/signup'},{name:'notes',type:3,value:'初参加歓迎'}
+  ]}}),f.publicKey,f.now);
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64,allowed_mentions:{parse:[]}}});
+  expect(payload.data.content).toContain('昼カフェ交流会');expect(payload.data.content).toContain('https://example.com/signup');
+  expect(payload.data.content).toContain('投稿前に日時');
  });
+ it('denies event announcement drafts to non-managers',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'event-draft'}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営メンバーのみ')}});
+ });
+ it('rejects non-HTTPS event signup links',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'event-draft',options:[
+   {name:'title',type:3,value:'イベント'},{name:'date',type:3,value:'1/10'},{name:'time',type:3,value:'14:00'},{name:'venue',type:3,value:'大井町'},{name:'fee',type:3,value:'無料'},{name:'signup_url',type:3,value:'http://example.com'}
+  ]}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('HTTPSリンク')}});
+ });
+});
 
 });
