@@ -12,7 +12,7 @@ Unity Discordは既存の `unity-ai-agents` Cloudflare WorkerでDiscord HTTP Int
 
 ## 登録済みコマンド
 
-GitHub Actionsで18コマンドを管理・登録する構成。既存の無関係なglobal commandは保持します。
+GitHub Actionsで19コマンドを管理・登録する構成。既存の無関係なglobal commandは保持します。
 
 | コマンド | 内容 |
 |---|---|
@@ -30,9 +30,13 @@ GitHub Actionsで18コマンドを管理・登録する構成。既存の無関�
 | `/start` | 初参加者向けの最初の一歩ガイド |
 | `/icebreaker` | 任意参加の会話テーマをチャンネルへ投稿 |
 | `/ops-help` | 運営コマンドと基本運用の案内（運営限定） |
-| `/event-checklist activity:` | 活動別のイベント準備チェックリスト（運営限定・表示のみ） |\n| `/event-draft` | 告知文の下書き生成（運営限定・ephemeral表示のみ。投稿は手動） |
+| `/event-checklist activity:` | 活動別のイベント準備チェックリスト（運営限定・表示のみ） |
+| `/event-draft` | 告知文の下書き生成（運営限定・ephemeral表示のみ。投稿は手動） |
+| `/agent-status` | AIエージェントの稼働状況（運営限定・ephemeral表示） |
+| `/approval-queue` | 承認待ち一覧（運営限定・ephemeral表示・閲覧専用） |
+| `/incident` | 直近の診断・障害履歴（運営限定・ephemeral表示・閲覧専用） |
 
-案内系コマンドはephemeral応答です。Unityはカフェや趣味を楽しむ普通のコミュニティであり、恋活・マッチング用途として案内しません。
+案内系コマンドはephemeral応答です。運営系コマンドは管理権限を確認し、閲覧専用の一覧には参加者情報やタスク本文を含めません。Unityはカフェや趣味を楽しむ普通のコミュニティであり、恋活・マッチング用途として案内しません。
 
 ## 自動運営アラート
 - 毎日07:40 JSTのAnalytics定期処理後に診断アラートと自律運営プランナーを実行し、08:15 JSTにも独立したwatchdogを実行します。両方の実行で、集計診断とインシデント履歴から未登録の要対応項目を内部改善ロードマップへ冪等登録します。watchdogは当日の定期処理記録がない場合も検知し、`#bot・障害通知` にスタッフ向けの集計アラートを最大1件/日投稿します。
