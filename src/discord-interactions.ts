@@ -259,7 +259,7 @@ export async function handleDiscordInteraction(
    const now=new Date(nowSeconds*1000),window=weekendWindow(now),feed=await participantEventFeed(services,now),start=Date.parse(window.start+'T00:00:00+09:00'),end=Date.parse(window.endExclusive+'T00:00:00+09:00');
    const events=feed.events.filter(event=>Date.parse(String(event.startsAt))>=start&&Date.parse(String(event.startsAt))<end),lines=events.slice(0,6).map(event=>'・'+eventDateTime(String(event.startsAt))+'　'+eventTitle(String(event.title??'イベント名未取得')));
    const range=(value:string)=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',weekday:'short'}).format(new Date(value+'T12:00:00+09:00'));
-   const content=['**今週末のUnityイベント**','',range(window.start)+'〜'+range(new Date(Date.parse(window.endExclusive+'T00:00:00+09:00')-86400000).toISOString().slice(0,10)),'',...(lines.length?lines:['この週末の開催予定は現在表示できません。']),'',feed.fresh?'最新の同期データをもとに表示しています。':'最新データを確認できないため、公式ページで確認してください。','参加条件・詳細を見て、気になる企画があればぜひ参加してね！','初参加・ひとり参加も歓迎 ☕','', '🔗 https://tunagate.com/circle/93279','※Discordでの発言だけでは申込・参加確定になりません。'].join('\\n').slice(0,1800);
+   const content=['**今週末のUnityイベント**','',range(window.start)+'〜'+range(new Date(Date.parse(window.endExclusive+'T00:00:00Z')-86400000).toISOString().slice(0,10)),'',...(lines.length?lines:['この週末の開催予定は現在表示できません。']),'',feed.fresh?'最新の同期データをもとに表示しています。':'最新データを確認できないため、公式ページで確認してください。','参加条件・詳細を見て、気になる企画があればぜひ参加してね！','初参加・ひとり参加も歓迎 ☕','', '🔗 https://tunagate.com/circle/93279','※Discordでの発言だけでは申込・参加確定になりません。'].join('\\n').slice(0,1800);
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,components:eventLinkComponents(),allowed_mentions:{parse:[]},flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='start'){
