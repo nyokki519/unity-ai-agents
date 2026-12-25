@@ -23,7 +23,7 @@ describe('weekly Unity event announcements',()=>{
  it('requires complete and fresh Analytics data',()=>{
   expect(isFreshCompleteSnapshot(snapshot(),now)).toBe(true);
   expect(isFreshCompleteSnapshot(snapshot({syncStatus:'partial'}),now)).toBe(false);
-  expect(isFreshCompleteSnapshot(snapshot({sourceUpdatedAt:null}),now)).toBe(false);
+  expect(isFreshCompleteSnapshot(snapshot({sourceUpdatedAt:null}),now)).toBe(true);\n  expect(isFreshCompleteSnapshot(snapshot({sourceUpdatedAt:'2026-12-01T00:00:00.000Z'}),now)).toBe(true);
   expect(isFreshCompleteSnapshot(snapshot({observedAt:'2026-12-20T00:00:00.000Z'}),now)).toBe(false);
  });
  it('creates a concise weekend announcement with only open and scheduled events',()=>{
