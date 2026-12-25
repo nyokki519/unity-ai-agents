@@ -6,7 +6,7 @@ import {runDaily,DAILY_KEY,DailyRecord} from './daily.js';
 import {syncAndPlanAnalytics} from './analytics-tasks.js';
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {z} from 'zod';
-import {State,emptyState,type StateData} from './model.js';
+import {State,emptyState,audit,type StateData} from './model.js';
 import type {StateStore} from './state-store.js';
 import {Engine} from './engine.js';
 import {GitHubReader,syncGitHub} from './github.js';
@@ -128,7 +128,7 @@ export class CloudConsole {
   if(path==='/_internal/discord-ops'){
    if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
    try{
-    const input=z.object({action:z.enum(['overview','inquiry_create','inquiry_list','inquiry_update','event_create','event_list','event_step','event_metrics','event_channel_set','event_announcement_status','event_ops_digest','event_retro_save','event_reminder_draft']),category:z.string().max(30).optional(),caseId:z.string().max(8).optional(),status:z.string().max(20).optional(),title:z.string().max(100).optional(),date:z.string().max(10).optional(),activity:z.string().max(20).optional(),eventId:z.string().max(8).optional(),stepId:z.string().max(20).optional(),channelId:z.string().max(20).optional(),applications:z.coerce.number().int().min(0).max(1000).optional(),attended:z.coerce.number().int().min(0).max(1000).optional(),satisfaction:z.coerce.number().int().min(1).max(5).optional()}).strict().parse(await readBody(req));
+    const input=z.object({action:z.enum(['overview','inquiry_create','inquiry_list','inquiry_update','event_create','event_list','event_step','event_metrics','event_channel_set','event_announcement_status','event_ops_digest','event_retro_save','event_reminder_draft','task_list','task_detail','task_priority']),category:z.string().max(30).optional(),caseId:z.string().max(8).optional(),status:z.string().max(20).optional(),title:z.string().max(100).optional(),date:z.string().max(10).optional(),activity:z.string().max(20).optional(),eventId:z.string().max(8).optional(),stepId:z.string().max(20).optional(),channelId:z.string().max(20).optional(),taskId:z.string().max(36).optional(),priority:z.coerce.number().int().min(1).max(3).optional(),applications:z.coerce.number().int().min(0).max(1000).optional(),attended:z.coerce.number().int().min(0).max(1000).optional(),satisfaction:z.coerce.number().int().min(1).max(5).optional()}).strict().parse(await readBody(req));
     if(input.action==='event_announcement_status'){
      const channelId=await this.storage.get<string>(EVENT_ANNOUNCEMENT_CHANNEL_KEY);
      return json(await readWeeklyAnnouncementStatus(this.storage,typeof channelId==='string'&&/^\d{17,20}$/.test(channelId)));
@@ -143,6 +143,23 @@ export class CloudConsole {
      if(channel.id!==channelId||channel.guild_id!=='1585593468904931341'||channel.name!=='イベント情報'||(channel.type!==0&&channel.type!==5))return json({error:'target_must_be_unity_event_channel'},400);
      await this.storage.put(EVENT_ANNOUNCEMENT_CHANNEL_KEY,channelId);
      return json({configured:true,channelName:'イベント情報'});
+    }
+    if(input.action==='task_list'||input.action==='task_detail'){
+     const state=await this.store.read(),open=state.tasks.filter(task=>!['succeeded'].includes(task.status)).sort((a,b)=>a.priority-b.priority||a.createdAt.localeCompare(b.createdAt));
+     if(input.action==='task_list')return json({total:open.length,items:open.slice(0,10).map(task=>({id:task.id,priority:task.priority,status:task.status,createdAt:task.createdAt,updatedAt:task.updatedAt,dueAt:task.dueAt??null,steps:task.steps.length,completed:task.steps.filter(step=>step.status==='done').length,actions:task.steps.map(step=>step.agent+'.'+step.action)}))});
+     const task=state.tasks.find(item=>item.id===input.taskId);if(!task)return json({error:'task_missing'},404);
+     return json({id:task.id,priority:task.priority,status:task.status,createdAt:task.createdAt,updatedAt:task.updatedAt,dueAt:task.dueAt??null,attempts:task.attempts,error:task.error,steps:task.steps.map(step=>({agent:step.agent,action:step.action,status:step.status}))});
+    }
+    if(input.action==='task_priority'){
+     const taskId=input.taskId??'',priority=input.priority??0;
+     if(!/^[0-9a-f-]{36}$/i.test(taskId)||![1,2,3].includes(priority))return json({error:'task_priority_invalid'},400);
+     const updated=await this.store.transaction(state=>{
+      const task=state.tasks.find(item=>item.id===taskId);if(!task)throw new Error('task_missing');
+      if(!['queued','blocked','paused','failed'].includes(task.status))throw new Error('task_priority_locked');
+      task.priority=priority;task.updatedAt=new Date().toISOString();audit(state,'task_priority_changed',task.updatedAt,task.id);
+      return {id:task.id,priority:task.priority,status:task.status};
+     });
+     return json(updated);
     }
     if(input.action==='event_ops_digest')return json(await readEventOperationsDigest(this.storage));
     if(input.action==='event_reminder_draft')return json(await buildEventReminderDraft(this.storage,input.eventId??''));
