@@ -20,6 +20,7 @@ import {buildIncidentInsights,buildIncidentRecommendations} from './incident-ins
 import {readImprovementRoadmap,addRoadmapRecommendation,updateRoadmapItem} from './improvement-roadmap.js';
 import {runAutonomousOperations} from './autonomous-operations.js';
 import {createInquiry,listInquiries,updateInquiry,createEventPlan,listEventPlans,updateEventStep,readEventMetrics,operationsOverview} from './discord-operations.js';
+import {buildWeeklyEventAnnouncement,claimWeeklyAnnouncement,finishWeeklyAnnouncement} from './weekly-event-announcement.js';
 
 export interface StoragePort {
  get<T>(key:string):Promise<T|undefined>;
@@ -48,6 +49,7 @@ export class CloudStore implements StateStore {
  });}
 }
 const Auth=z.object({epoch:z.string().default(''),sessions:z.array(z.object({hash:z.string(),csrf:z.string(),expires:z.number()})).max(100),minute:z.number(),logins:z.number(),calls:z.number(),day:z.string(),daily:z.number()});
+const EVENT_ANNOUNCEMENT_CHANNEL_KEY='unity-event-announcement-channel-v1';
 const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
 const equal=(a:string,b:string)=>timingSafeEqual(Buffer.from(digest(a),'hex'),Buffer.from(digest(b),'hex'));
 export type CloudEnv={AI?:AIPort;DISCORD_PUBLIC_KEY?:string;UNITY_ANALYTICS_READ_TOKEN?:string;DISCORD_BOT_TOKEN?:string;UNITY_ADMIN_TOKEN?:string;UNITY_PUBLIC_ORIGIN?:string;UNITY_FREE_CLOUD_CONFIRMED?:string};
@@ -125,7 +127,18 @@ export class CloudConsole {
   if(path==='/_internal/discord-ops'){
    if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
    try{
-    const input=z.object({action:z.enum(['overview','inquiry_create','inquiry_list','inquiry_update','event_create','event_list','event_step','event_metrics']),category:z.string().max(30).optional(),caseId:z.string().max(8).optional(),status:z.string().max(20).optional(),title:z.string().max(100).optional(),date:z.string().max(10).optional(),activity:z.string().max(20).optional(),eventId:z.string().max(8).optional(),stepId:z.string().max(20).optional()}).strict().parse(await readBody(req));
+    const input=z.object({action:z.enum(['overview','inquiry_create','inquiry_list','inquiry_update','event_create','event_list','event_step','event_metrics','event_channel_set']),category:z.string().max(30).optional(),caseId:z.string().max(8).optional(),status:z.string().max(20).optional(),title:z.string().max(100).optional(),date:z.string().max(10).optional(),activity:z.string().max(20).optional(),eventId:z.string().max(8).optional(),stepId:z.string().max(20).optional(),channelId:z.string().max(20).optional()}).strict().parse(await readBody(req));
+    if(input.action==='event_channel_set'){
+     const channelId=input.channelId??'';
+     if(!/^\d{17,20}$/.test(channelId))return json({error:'channel_id_invalid'},400);
+     if(!this.env.DISCORD_BOT_TOKEN)return json({error:'discord_bot_not_configured'},503);
+     const response=await fetch('https://discord.com/api/v10/channels/'+channelId,{headers:{Authorization:'Bot '+this.env.DISCORD_BOT_TOKEN,Accept:'application/json'},signal:AbortSignal.timeout(10000)});
+     if(!response.ok)return json({error:'channel_verification_failed'},403);
+     const channel=await response.json() as Record<string,unknown>;
+     if(channel.id!==channelId||channel.guild_id!=='1585593468904931341'||channel.name!=='イベント情報'||(channel.type!==0&&channel.type!==5))return json({error:'target_must_be_unity_event_channel'},400);
+     await this.storage.put(EVENT_ANNOUNCEMENT_CHANNEL_KEY,channelId);
+     return json({configured:true,channelName:'イベント情報'});
+    }
     if(input.action==='overview')return json(await operationsOverview(this.storage));
     if(input.action==='inquiry_create')return json(await createInquiry(this.storage,input.category??''));
     if(input.action==='inquiry_list')return json(await listInquiries(this.storage));
@@ -135,6 +148,33 @@ export class CloudConsole {
     if(input.action==='event_step')return json(await updateEventStep(this.storage,input.eventId??'',input.stepId??'',input.status??''));
     const state=await this.store.read();return json(await readEventMetrics(state.analytics?.snapshot??null));
    }catch(error){const code=error instanceof Error?error.message:'discord_ops_failed';const status=code.endsWith('_missing')?404:code.endsWith('_invalid')?400:503;return json({error:status===503?'discord_ops_unavailable':code},status);}
+  }
+  if(path==='/_internal/weekly-event-announcement'){
+   if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
+   const state=await this.store.read(),announcement=buildWeeklyEventAnnouncement(state.analytics?.snapshot??null);
+   if(announcement.status==='skipped')return json({status:'skipped',reason:announcement.reason,weekKey:announcement.weekKey});
+   if(!this.env.DISCORD_BOT_TOKEN)return json({status:'skipped',reason:'discord_bot_not_configured',weekKey:announcement.weekKey});
+   const channelId=await this.storage.get<string>(EVENT_ANNOUNCEMENT_CHANNEL_KEY);
+   if(!channelId||!/^\d{17,20}$/.test(channelId))return json({status:'skipped',reason:'announcement_channel_not_configured',weekKey:announcement.weekKey});
+   const claimed=await claimWeeklyAnnouncement(this.storage,announcement.weekKey);
+   if(!claimed)return json({status:'already_processed_or_in_progress',weekKey:announcement.weekKey});
+   try{
+    const headers={Authorization:'Bot '+this.env.DISCORD_BOT_TOKEN,Accept:'application/json'};
+    const channelResponse=await fetch('https://discord.com/api/v10/channels/'+channelId,{headers,signal:AbortSignal.timeout(10000)});
+    if(!channelResponse.ok)throw new Error('discord_channel_lookup_failed');
+    const channel=await channelResponse.json() as Record<string,unknown>;
+    if(channel.id!==channelId||channel.guild_id!=='1585593468904931341'||channel.name!=='イベント情報'||(channel.type!==0&&channel.type!==5))throw new Error('event_announcement_channel_rejected');
+    const nonce='unity-'+announcement.weekKey.replace(/-/g,'');
+    const posted=await fetch('https://discord.com/api/v10/channels/'+channelId+'/messages',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({content:announcement.content,components:announcement.components,allowed_mentions:{parse:[]},nonce,enforce_nonce:true}),signal:AbortSignal.timeout(10000)});
+    if(!posted.ok)throw new Error('discord_announcement_post_failed');
+    const message=await posted.json() as {id?:unknown};
+    if(typeof message.id!=='string'||!/^\d{17,20}$/.test(message.id))throw new Error('discord_announcement_response_invalid');
+    await finishWeeklyAnnouncement(this.storage,announcement.weekKey,{status:'sent',messageId:message.id});
+    return json({status:'published',weekKey:announcement.weekKey,eventCount:announcement.eventCount});
+   }catch{
+    await finishWeeklyAnnouncement(this.storage,announcement.weekKey,{status:'failed'});
+    return json({error:'weekly_event_announcement_failed',weekKey:announcement.weekKey},503);
+   }
   }
   if(path==='/_internal/daily'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{const previous=await this.storage.get(DAILY_KEY);if(previous)await recordOperationDay(this.store,DailyRecord.parse(previous)).catch(()=>null);const daily=await runDaily(this.store,this.storage,this.env.UNITY_ANALYTICS_READ_TOKEN??'');if(['success','partial'].includes(daily.status))await runFreeAI(this.store,this.env.AI,this.env.UNITY_FREE_CLOUD_CONFIRMED==='true');const history=await recordOperationDay(this.store,daily).catch(()=>({status:'blocked'}));const discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===origin;const alert=await runOperationsAlert(this.store,this.storage,daily,this.env.DISCORD_BOT_TOKEN??'',!!this.env.AI,discordReady).then(value=>value).catch(()=>({status:'failed'}));const operations=await runAutonomousOperations(this.store,this.storage,daily,!!this.env.AI,discordReady).catch(()=>({status:'failed',created:0,blocked:1}));return json({...daily,history,alert,operations});}catch{return json({error:'daily_run_failed'},503);}}
   if(path==='/_internal/daily-watchdog'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{const value=await this.storage.get(DAILY_KEY),daily=value?DailyRecord.parse(value):null;const discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===origin;const alert=await runOperationsAlert(this.store,this.storage,daily,this.env.DISCORD_BOT_TOKEN??'',!!this.env.AI,discordReady).then(result=>result).catch(()=>({status:'failed'}));const operations=await runAutonomousOperations(this.store,this.storage,daily,!!this.env.AI,discordReady).catch(()=>({status:'failed',created:0,blocked:1}));return json({status:'watchdog_checked',alert,operations});}catch{return json({error:'watchdog_failed'},503);}}

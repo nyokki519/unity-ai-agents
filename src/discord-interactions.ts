@@ -1,3 +1,5 @@
+import {isFreshCompleteSnapshot,weekendWindow} from './weekly-event-announcement.js';
+
 const MAX_BODY_BYTES = 64_000;
 const MAX_TIMESTAMP_SKEW_SECONDS = 300;
 const DISCORD_PING_TYPE = 1;
@@ -68,6 +70,22 @@ export interface DiscordAskServices {
  waitUntil?: (promise:Promise<unknown>)=>void;
 }
 
+
+function eventTitle(value:string):string{return safeDraftField(value,100).replace(/[*_~`|>\[\]()]/g,' ');}
+function eventDateTime(value:string):string{
+ const date=new Date(value);
+ return new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false}).format(date);
+}
+async function participantEventFeed(services:DiscordAskServices,now:Date){
+ if(!services.operations)return {fresh:false,events:[] as Record<string,unknown>[]};
+ try{
+  const result=await services.operations('event_list');
+  const fresh=isFreshCompleteSnapshot({syncStatus:result.sourceSyncStatus,observedAt:result.sourceObservedAt,sourceUpdatedAt:result.sourceUpdatedAt},now);
+  const events=Array.isArray(result.sourceEvents)?(result.sourceEvents as Record<string,unknown>[]).filter(event=>fresh&&typeof event.startsAt==='string'&&Number.isFinite(Date.parse(event.startsAt))&&Date.parse(event.startsAt)>=now.getTime()&&['open','scheduled'].includes(String(event.status))):[];
+  return {fresh,events:events.sort((a,b)=>Date.parse(String(a.startsAt))-Date.parse(String(b.startsAt)))};
+ }catch{return {fresh:false,events:[] as Record<string,unknown>[]};}
+}
+function eventLinkComponents(){return [{type:1,components:[{type:2,style:5,label:'イベント詳細・参加申込',url:'https://tunagate.com/circle/93279'}]}];}
 function json(data: unknown, status = 200): Response {
  return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Strict-Transport-Security':'max-age=31536000','Referrer-Policy':'no-referrer'}});
 }
@@ -232,13 +250,32 @@ export async function handleDiscordInteraction(
    }catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'管理状況を取得できませんでした。時間をおいて管理画面を確認してください。',flags:EPHEMERAL_FLAG}});}
   }
 
+  if(data.name==='event-channel-setup'){
+   if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
+   const channelId=typeof payload.channel_id==='string'?payload.channel_id:'';
+   if(!/^\d{17,20}$/.test(channelId)||!services.operations)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'チャンネル情報を取得できませんでした。#イベント情報内で実行してください。',flags:EPHEMERAL_FLAG}});
+   try{
+    const result=await services.operations('event_channel_set',{channelId});
+    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'✅ 自動告知先を **#イベント情報** に設定しました。毎週月曜09:00（日本時間）に、次の週末の開催予定がある場合だけ自動告知します。',flags:EPHEMERAL_FLAG}});
+   }catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このチャンネルを告知先に設定できませんでした。必ずUnityサーバーの **#イベント情報** 内で実行し、Botにチャンネル閲覧・メッセージ送信権限があるか確認してください。',flags:EPHEMERAL_FLAG}});}
+  }
   if(data.name==='events'){
    if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
-   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unityのイベント一覧**\\n\\n最新の開催予定・日時・参加費・空席・申込条件は、公式サークルページで確認できます。\\n\\n🔗 https://tunagate.com/circle/93279\\n\\n**参加までの流れ**\\n1. イベント一覧から参加したい企画を選ぶ\\n2. イベントごとの詳細・注意事項を確認する\\n3. 公式ページから申し込む\\n\\n※開催情報や空席は変わるため、この案内では固定の日程・料金を表示しません。Discordでの発言だけでは申込・参加確定になりません。',flags:EPHEMERAL_FLAG}});
+   const now=new Date(nowSeconds*1000),feed=await participantEventFeed(services,now),lines=feed.events.slice(0,6).map(event=>'・'+eventDateTime(String(event.startsAt))+'　'+eventTitle(String(event.title??'イベント名未取得')));
+   const content=['**Unityの開催予定**','',...(lines.length?lines:['現在表示できる最新の開催予定はありません。']),'',feed.fresh?'日程は最新の同期データから表示しています。':'最新データを確認できないため、公式ページで開催予定を確認してください。','空席・参加条件は公式ページで確認してね。気になる企画は詳細を見て申し込んでね。','初参加・ひとり参加も歓迎！','', '※Discordでの発言だけでは申込・参加確定になりません。'].join('\\n').slice(0,1800);
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,components:eventLinkComponents(),allowed_mentions:{parse:[]},flags:EPHEMERAL_FLAG}});
+  }
+  if(data.name==='weekend'){
+   if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
+   const now=new Date(nowSeconds*1000),window=weekendWindow(now),feed=await participantEventFeed(services,now),start=Date.parse(window.start+'T00:00:00+09:00'),end=Date.parse(window.endExclusive+'T00:00:00+09:00');
+   const events=feed.events.filter(event=>Date.parse(String(event.startsAt))>=start&&Date.parse(String(event.startsAt))<end),lines=events.slice(0,6).map(event=>'・'+eventDateTime(String(event.startsAt))+'　'+eventTitle(String(event.title??'イベント名未取得')));
+   const range=(value:string)=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',weekday:'short'}).format(new Date(value+'T12:00:00+09:00'));
+   const content=['**今週末のUnityイベント**','',range(window.start)+'〜'+range(new Date(Date.parse(window.endExclusive+'T00:00:00Z')-86400000).toISOString().slice(0,10)),'',...(lines.length?lines:['この週末の開催予定は現在表示できません。']),'',feed.fresh?'最新の同期データをもとに表示しています。':'最新データを確認できないため、公式ページで確認してください。','参加条件・詳細を見て、気になる企画があればぜひ参加してね！','初参加・ひとり参加も歓迎 ☕','', '🔗 https://tunagate.com/circle/93279','※Discordでの発言だけでは申込・参加確定になりません。'].join('\\n').slice(0,1800);
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,components:eventLinkComponents(),allowed_mentions:{parse:[]},flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='start'){
    if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
-   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'🌱 **Unityへようこそ！まずはここから**\\n\\n**1. どんなコミュニティ？**\\nUnityはカフェや趣味をきっかけに、自然な交流を楽しむコミュニティです。初参加・ひとり参加も歓迎。\\n\\n**2. 最初に見る場所**\\n・#はじめに — サーバーの案内\\n・#ルール・ガイド — 安心して楽しむための約束\\n・#イベント情報 — 開催予定と公式申込リンク\\n\\n**3. 交流を始める**\\n・気が向いたら /intro で自己紹介（任意）\\n・#雑談 や興味のある活動チャンネルをのぞいてみよう\\n・迷ったら /channels や /faq で確認\\n\\n**4. イベントに参加する**\\n/events で公式イベント一覧を確認し、イベントごとの詳細・公式申込ページから申し込んでね。Discordでの発言だけでは申込・参加確定になりません。\\n\\n自己紹介や発言は強制ではありません。見るだけ・自分のペースでも大丈夫！',flags:EPHEMERAL_FLAG}});
+   return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'🌱 **Unityへようこそ！まずはここから**\\n\\n**1. どんなコミュニティ？**\\nUnityはカフェや趣味をきっかけに、自然な交流を楽しむコミュニティです。初参加・ひとり参加も歓迎。\\n\\n**2. 最初に見る場所**\\n・#はじめに — サーバーの案内\\n・#ルール・ガイド — 安心して楽しむための約束\\n・#イベント情報 — 開催予定と公式申込リンク\\n\\n**3. 交流を始める**\\n・気が向いたら /intro で自己紹介（任意）\\n・#雑談 や興味のある活動チャンネルをのぞいてみよう\\n・迷ったら /channels や /faq で確認\\n\\n**4. イベントに参加する**\\n/events で開催予定を確認し、週末だけ見たいときは /weekend。イベントごとの詳細・公式申込ページから申し込んでね。Discordでの発言だけでは申込・参加確定になりません。\\n\\n自己紹介や発言は強制ではありません。見るだけ・自分のペースでも大丈夫！',flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='icebreaker'){
    if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
@@ -247,7 +284,7 @@ export async function handleDiscordInteraction(
   }
   if(data.name==='ops-help'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
-   const lines=['**Unity 運営コマンド案内**','','**状況確認**','・/agent-status — AIエージェント・タスク・問い合わせ・イベント進捗','・/approval-queue — 重要操作の承認待ち（閲覧専用）','・/incident — 直近の障害・診断履歴','・/agent-report — 保存済み週次運営レポート','・/event-metrics — Analyticsの集計値・改善候補','','**問い合わせ管理**','・/inquiry-log — 問い合わせ分類を匿名登録','・/inquiry-queue — 未解決案件を確認','・/inquiry-update — 案件状態を更新','','**イベント運営**','・/event-create — イベント準備ボードを作成','・/event-board — 準備進捗を確認','・/event-step — 準備項目を更新','・/event-checklist — 活動別チェックリスト','・/event-draft — 告知文の下書き（投稿は手動）','・/event-retro — 開催後の振り返り','','**基本ルール**','イベント日時・費用・空席・申込状況は公式ページを正とする。Discordの発言数を申込数・参加確定・実参加として扱わない。個人情報や相談本文はBotに登録しない。告知送信・決済・参加確定・ロール変更・DM・モデレーションは自動実行しない。'];
+   const lines=['**Unity 運営コマンド案内**','','**状況確認**','・/agent-status — AIエージェント・タスク・問い合わせ・イベント進捗','・/approval-queue — 重要操作の承認待ち（閲覧専用）','・/incident — 直近の障害・診断履歴','・/agent-report — 保存済み週次運営レポート','・/event-metrics — Analyticsの集計値・改善候補','','**問い合わせ管理**','・/inquiry-log — 問い合わせ分類を匿名登録','・/inquiry-queue — 未解決案件を確認','・/inquiry-update — 案件状態を更新','','**イベント運営**','・/event-channel-setup — #イベント情報を週次自動告知先に設定（最初に1回）','・/event-create — イベント準備ボードを作成','・/event-board — 準備進捗を確認','・/event-step — 準備項目を更新','・/event-checklist — 活動別チェックリスト','・/event-draft — 告知文の下書き（投稿は手動）','・/event-retro — 開催後の振り返り','','**基本ルール**','イベント日時・費用・空席・申込状況は公式ページを正とする。週次告知は最新かつ完全な同期データがあり、週末イベントがある場合だけ月曜に#イベント情報へ投稿する。個別告知の投稿・決済・参加確定・ロール変更・DM・モデレーションは自動実行しない。個人情報や相談本文はBotに登録しない。'];
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:lines.join('\n').slice(0,1950),flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='event-draft'){
@@ -329,7 +366,7 @@ export async function handleDiscordInteraction(
   }
   if(data.name==='intro')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'🌱 **Unityへようこそ！**\n\nまずは、話せる範囲で自己紹介してみよう。\n\n**自己紹介テンプレート**\n・呼ばれたい名前：\n・好きなこと／趣味：\n・参加してみたい活動：\n・ひとこと：\n\n全部埋めなくても大丈夫。書けるところだけでOK！',flags:EPHEMERAL_FLAG}});
   if(data.name==='guide')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity Discord ガイド**\n\n1. まずは自己紹介してみよう：/intro\n2. イベントや交流の案内は、各チャンネルの投稿を確認してね。\n3. 困ったときは運営メンバーに声をかけてね。\n\n初参加・ひとり参加も歓迎！自分のペースで楽しんでね。',flags:EPHEMERAL_FLAG}});
-  if(data.name==='help')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity Discord コマンド一覧**','','**参加者向け**','・/help — コマンド一覧','・/start — 初参加ガイド','・/events — 公式イベント一覧・申込ページ','・/intro — 自己紹介テンプレート','・/guide / /faq / /channels — 使い方・FAQ・チャンネル案内','・/contact — 質問・相談先','・/icebreaker — ゆるい交流テーマ','・/about / /rules — Unityについて・ルール','・/ask — Unity AIに質問（回数制限あり）','・/ping — Bot接続確認','・/serverid — サーバーID表示','','**運営向け（権限が必要）**','・/agent-status / /approval-queue / /incident / /agent-report','・/inquiry-log / /inquiry-queue / /inquiry-update','・/event-create / /event-board / /event-step','・/event-checklist / /event-draft / /event-retro / /event-metrics','・/ops-help — 運営コマンド案内','','Unityはカフェや趣味を楽しむ普通のコミュニティです。初参加・ひとり参加も歓迎！'].join('\\n'),flags:EPHEMERAL_FLAG}});
+  if(data.name==='help')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity Discord コマンド一覧**','','**参加者向け**','・/help — コマンド一覧','・/start — 初参加ガイド','・/events — 公式イベント一覧・申込ページ','・/weekend — 今週末の開催予定','・/intro — 自己紹介テンプレート','・/guide / /faq / /channels — 使い方・FAQ・チャンネル案内','・/contact — 質問・相談先','・/icebreaker — ゆるい交流テーマ','・/about / /rules — Unityについて・ルール','・/ask — Unity AIに質問（回数制限あり）','・/ping — Bot接続確認','・/serverid — サーバーID表示','','**運営向け（権限が必要）**','・/agent-status / /approval-queue / /incident / /agent-report','・/inquiry-log / /inquiry-queue / /inquiry-update','・/event-channel-setup — #イベント情報の週次自動告知先設定（初回のみ）','・/event-create / /event-board / /event-step','・/event-checklist / /event-draft / /event-retro / /event-metrics','・/ops-help — 運営コマンド案内','','Unityはカフェや趣味を楽しむ普通のコミュニティです。初参加・ひとり参加も歓迎！'].join('\\n'),flags:EPHEMERAL_FLAG}});
   if(data.name==='about')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unityについて**\n\nUnityは、カフェや趣味をきっかけに人と人がつながる、20代中心のコミュニティです。\n\n「一生ものの仲間と成長する。」を大切に、カフェ・グルメ、ボードゲーム、ダーツ、読書会、ラテアート、フットサル、交流会などを楽しんでいます。\n\n初参加・ひとり参加も歓迎！自分のペースで気軽に参加してね。',flags:EPHEMERAL_FLAG}});
   if(data.name==='faq')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**Unity よくある質問**\n\n**Q. 初参加・ひとり参加でも大丈夫？**\nもちろん歓迎！最初は見ているだけでも大丈夫です。\n\n**Q. どんな活動がある？**\nカフェ・グルメ、ボードゲーム、ダーツ、読書会、ラテアート、フットサル、交流会などです。\n\n**Q. イベントへの参加方法は？**\n#イベント情報 の案内から公式申込ページを確認してください。Discordでの発言だけでは参加確定になりません。\n\n**Q. キャンセルや支払いについて知りたい**\nイベントごとの公式案内を確認してください。案内に記載がない場合は #質問・お問い合わせ で運営へ確認してください。\n\n**Q. 何を話せばいい？**\n#自己紹介 や #雑談 で、話せる範囲から気軽にどうぞ！',flags:EPHEMERAL_FLAG}});
   if(data.name==='channels')return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**チャンネル案内**\n\n・#はじめに — 最初の案内\n・#ルール・ガイド — 参加前に確認したいルール\n・#お知らせ — 運営からの案内\n・#自己紹介 — 自己紹介や挨拶\n・#質問・お問い合わせ — 困ったときの相談\n・#雑談 — 気軽なおしゃべり\n・#カフェ・グルメ — お店や食べ物の話\n・#イベント情報 — 開催予定・申込案内\n・#参加者交流 — 活動を横断した交流\n・#ボードゲーム / #ダーツ / #読書会 / #ラテアート / #フットサル — 活動ごとの交流\n・#趣味・おすすめ / #写真・思い出 — 好きなものや思い出の共有\n\n迷ったら #雑談 か #質問・お問い合わせ へどうぞ！',flags:EPHEMERAL_FLAG}});

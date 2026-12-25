@@ -1,6 +1,6 @@
 # Unity Discord Integration
 
-## 現在の構成（2026-12-24）
+## 現在の構成（2026-12-26）
 
 Unity Discordは既存の `unity-ai-agents` Cloudflare WorkerでDiscord HTTP Interactionsを処理します。Unity MIX、Unity Analytics、Supabaseの既存環境は変更しません。
 
@@ -12,7 +12,7 @@ Unity Discordは既存の `unity-ai-agents` Cloudflare WorkerでDiscord HTTP Int
 
 ## 登録済みコマンド
 
-GitHub Actionsで29コマンドを管理・登録する構成。既存の無関係なglobal commandは保持します。
+GitHub Actionsで31コマンドを管理・登録する構成。既存の無関係なglobal commandは保持します。
 
 | コマンド | 内容 |
 |---|---|
@@ -27,7 +27,9 @@ GitHub Actionsで29コマンドを管理・登録する構成。既存の無関�
 | `/rules` | コミュニティルール |
 | `/ping` | 接続確認 |
 | `/serverid` | サーバーIDをephemeral表示 |
-| `/events` | 最新イベント一覧と公式申込ページへの案内（固定日程・空席は表示しない） |
+| `/events` | 最新イベント一覧（Analyticsの完全・新鮮な同期データ）と公式申込リンクボタン |
+| `/weekend` | 今週末（金〜日）のイベントだけを表示し、公式申込リンクへ案内 |
+| `/event-channel-setup` | 運営限定。実行したチャンネルを検証し、週次告知先に設定（#イベント情報内で初回1回） |
 | `/start` | 初参加者向けの最初の一歩ガイド |
 | `/icebreaker` | 任意参加の会話テーマをチャンネルへ投稿 |
 | `/ops-help` | 運営コマンドと基本運用の案内（運営限定） |
@@ -57,11 +59,19 @@ GitHub Actionsで29コマンドを管理・登録する構成。既存の無関�
 - /agent-status に未解決問い合わせ・未対応件数・進行中イベント・開催日超過の件数を追加しています。
 - すべて運営権限限定・ephemeral表示です。イベント準備ボードは内部チェックリストであり、公式申込ページや参加者名簿の代替ではありません。公開投稿、DM、決済、参加確定、ロール変更は行いません。
 
+## 週末イベントの自動告知
+- 毎週月曜09:00 JST（Cloudflare cron: `0 0 * * 1` UTC）に、次の金〜日曜のイベントを確認して `#イベント情報` へ告知します。
+- 初回のみ運営メンバーが `#イベント情報` 内で `/event-channel-setup` を実行します。BotはDiscord APIでGuild ID・チャンネル名・テキスト/Announcement channel種別を検証し、チャンネルIDだけをDurable Objectに保存します。Guild全チャンネル一覧を読むMANAGE_CHANNELS権限は要求しません。
+- Botには対象チャンネルのView ChannelとSend Messagesが必要です。チャンネル名変更・削除・Guild不一致があれば送信を停止します。
+- Analyticsの同期状態がcompleteで、観測時刻が36時間以内の場合だけ投稿します。次の週末に公開状態のイベントがなければ投稿しません。partial・古いデータ・同期失敗は必ずスキップします。
+- 投稿はイベント名・日本時間の開催日時・公式サークルへのリンクボタンだけ。空席や料金を推測せず、`@everyone`・`@here`・ユーザーメンション・DMは使いません。
+- Durable Objectの週単位記録とDiscord nonceで重複を抑止します。個別のイベント告知や参加者へのリマインドを勝手に投稿する機能ではありません。
+
 ## 自動運営アラート
 - 毎日07:40 JSTのAnalytics定期処理後に診断アラートと自律運営プランナーを実行し、08:15 JSTにも独立したwatchdogを実行します。両方の実行で、集計診断とインシデント履歴から未登録の要対応項目を内部改善ロードマップへ冪等登録します。watchdogは当日の定期処理記録がない場合も検知し、`#bot・障害通知` にスタッフ向けの集計アラートを最大1件/日投稿します。
 - 投稿先はGuild内で同名チャンネルが一つだけ存在し、`@everyone` のView Channelが明示的に拒否されている場合のみ使用します。確認できない場合は送信を停止します。
 - 内容はシステム名・状態・確認手順だけで、参加者の発言、ID、申込情報、個人情報は含めません。メンションは無効化し、Discord nonceで重複投稿を防ぎます。
-- 自動修復、ロール変更、公開チャンネル投稿、参加者DM、一斉連絡は行いません。緊急停止状態もスタッフ向けに通知します。
+- 自動修復、ロール変更、参加者DM、一斉連絡、週次告知以外の公開チャンネル投稿は行いません。緊急停止状態もスタッフ向けに通知します。
 
 ## AI conciergeの制限
 
@@ -89,7 +99,7 @@ Cloudflare Dashboard → Workers & Pages → `unity-ai-agents` → Settings → 
 - `UNITY_ADMIN_TOKEN`: 32文字以上のランダム値。Worker Secretとして設定。
 - `UNITY_PUBLIC_ORIGIN`: `https://unity-ai-agents.kukki519.workers.dev`（末尾スラッシュなし）。
 - `UNITY_FREE_CLOUD_CONFIRMED`: CloudflareアカウントがWorkers Freeであることを確認した場合のみ `true`。
-- `DISCORD_BOT_TOKEN`: 運営限定アラート・週次レポート送信に使うBot token。未設定ならDiscord通知は送信されません。値はチャットやGitHubへ貼らず、Cloudflare Secretに設定してください。
+- `DISCORD_BOT_TOKEN`: 運営限定アラート・週次レポート・週末イベント告知に使うBot token。未設定ならDiscord通知は送信されません。値はチャットやGitHubへ貼らず、Cloudflare Secretに設定してください。
 
 Wrangler設定のWorkers AI bindingとSQLite Durable Object bindingも必要です。Free契約を確認できない場合はAI機能・定期処理を有効化しないでください。Paidへの自動切替や有料fallbackはありません。
 
@@ -99,7 +109,9 @@ Wrangler設定のWorkers AI bindingとSQLite Durable Object bindingも必要で�
 2. Discord Developer Portal → General Information → Interactions Endpoint URLに上記Endpointを登録。Discordの検証リクエストが成功することを確認。
 3. GitHub Actionsのrepository secretsにBot tokenとCloudflare deploy credentialsを設定（値はチャットに貼らない）。
 4. Actionsのデプロイworkflowが成功し、Worker readiness checkが通ることを確認。
-5. Discordで `/help`、`/ping`、`/ask question: Unityではどんな活動ができる？` を試す。AI回答は実機確認が済むまで未検証扱い。
+5. Discordで `/help`、`/ping`、`/events`、`/weekend` を試す。
+6. 運営メンバーが `#イベント情報` 内で `/event-channel-setup` を1回実行し、ephemeralの設定完了を確認する。
+7. AI回答は実機確認が済むまで未検証扱い。
 
 ## Welcome、ロール、プライバシー
 

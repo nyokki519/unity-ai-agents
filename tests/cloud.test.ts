@@ -1,4 +1,4 @@
-import {describe,it,expect} from 'vitest';
+import {describe,it,expect,vi} from 'vitest';
 import {CloudConsole,CloudStore,type StoragePort} from '../src/cloud.js';
 class MemoryStorage implements StoragePort {
  data=new Map<string,unknown>();
@@ -73,6 +73,36 @@ describe('cloud console security and persistence',()=>{
   const saved=await app.fetch(req(path,payload,headers));
   expect(saved.status).toBe(200);
   expect(await saved.json()).toMatchObject({id,responseEvents:[{action:'checked_connection',outcome:'improved'}]});
+ });
+ it('verifies the event channel once and publishes the fresh weekend announcement only once',async()=>{
+  const now=new Date('2026-12-23T04:26:40.000Z'),storage=new MemoryStorage(),app=new CloudConsole(storage,{...env,DISCORD_BOT_TOKEN:'test-bot-token'});
+  vi.useFakeTimers();vi.setSystemTime(now);
+  const startsAt='2026-12-25T14:00:00+09:00';
+  await new CloudStore(storage).transaction(state=>{
+   state.analytics={previousSnapshot:null,tasksProcessedAt:null,lastAttemptAt:now.toISOString(),lastSuccessAt:now.toISOString(),lease:null,error:null,snapshot:{
+    observedAt:now.toISOString(),sourceUpdatedAt:now.toISOString(),period:{start:'2026-10-01T00:00:00.000Z',end:'2027-01-07T00:00:00.000Z'},findings:[],syncStatus:'complete',events:1,pastEvents:0,upcomingEvents:1,
+    bookings:{value:5,knownEvents:1,totalEvents:1},attendance:{value:null,knownEvents:0,totalEvents:0},pageviews:{value:40,knownEvents:1,totalEvents:1},revenue:null,repeatRate:null,satisfaction:null,
+    eventDetails:[{eventId:'a'.repeat(64),title:'Unity cafe event',startsAt,status:'open',capacity:20,applications:5,bookingsActive:5,cancelled:0,attended:null,firstTime:null,repeat:null,pageviews:40,memberHistoryComplete:false}]
+   }};
+  });
+  const calls:{url:string;body?:Record<string,unknown>}[]=[];
+  vi.stubGlobal('fetch',vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
+   const url=String(input),method=init?.method??'GET',body=init?.body?JSON.parse(String(init.body)) as Record<string,unknown>:undefined;
+   calls.push({url,body});
+   if(url==='https://discord.com/api/v10/channels/123456789012345678')return Response.json({id:'123456789012345678',guild_id:'1585593468904931341',name:'イベント情報',type:0});
+   if(url.endsWith('/messages')&&method==='POST')return Response.json({id:'223456789012345678'});
+   return new Response(null,{status:404});
+  }));
+  try{
+   const setup=await app.fetch(req('/_internal/discord-ops',{action:'event_channel_set',channelId:'123456789012345678'},{Authorization:'Bearer '+token}));
+   expect(setup.status).toBe(200);expect(await setup.json()).toMatchObject({configured:true,channelName:'イベント情報'});
+   const scheduled=()=>app.fetch(new Request(origin+'/_internal/weekly-event-announcement',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token}}));
+   const first=await scheduled();expect(first.status).toBe(200);expect(await first.json()).toMatchObject({status:'published',eventCount:1});
+   const second=await scheduled();expect(await second.json()).toMatchObject({status:'already_processed_or_in_progress'});
+   const posts=calls.filter(x=>x.url.endsWith('/messages'));
+   expect(posts).toHaveLength(1);expect(posts[0]?.body).toMatchObject({allowed_mentions:{parse:[]},enforce_nonce:true});
+   expect(String(posts[0]?.body?.content)).toContain('Unity cafe event');
+  }finally{vi.unstubAllGlobals();vi.useRealTimers();}
  });
  it('exposes only an authenticated aggregate summary to the Discord status bridge',async()=>{
   const storage=new MemoryStorage(),app=new CloudConsole(storage,env);

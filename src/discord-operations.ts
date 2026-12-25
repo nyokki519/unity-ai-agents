@@ -34,7 +34,7 @@ export async function listEventPlans(storage:StoragePort,snapshot:unknown=null){
   const rows=validEvents(await s.get(EVENTS)),source=snapshot&&typeof snapshot==='object'?snapshot as Record<string,unknown>:{};
   const details=Array.isArray(source.eventDetails)?source.eventDetails.filter((x):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)): [];
   const sourceEvents=details.filter(x=>typeof x.eventId==='string'&&typeof x.title==='string'&&typeof x.startsAt==='string'&&Number.isFinite(Date.parse(x.startsAt))).slice(0,20).map(x=>({
-   eventId:String(x.eventId),title:String(x.title).slice(0,100),date:String(x.startsAt).slice(0,10),
+   eventId:String(x.eventId),title:String(x.title).slice(0,100),startsAt:String(x.startsAt),date:String(x.startsAt).slice(0,10),
    status:['cancelled','completed','open','closed','scheduled'].includes(String(x.status))?String(x.status):'unknown',
    capacity:typeof x.capacity==='number'?x.capacity:null,applications:typeof x.applications==='number'?x.applications:null,
    bookingsActive:typeof x.bookingsActive==='number'?x.bookingsActive:null,cancelled:typeof x.cancelled==='number'?x.cancelled:null,
@@ -43,7 +43,7 @@ export async function listEventPlans(storage:StoragePort,snapshot:unknown=null){
    repeat:x.memberHistoryComplete===true&&typeof x.repeat==='number'?x.repeat:null,
    memberHistoryComplete:x.memberHistoryComplete===true
   }));
-  return {total:rows.length,sourceTotal:details.length,sourceSyncStatus:source.syncStatus??'unknown',sourceObservedAt:source.observedAt??null,sourceEvents,
+  return {total:rows.length,sourceTotal:details.length,sourceSyncStatus:source.syncStatus??'unknown',sourceObservedAt:source.observedAt??null,sourceUpdatedAt:source.sourceUpdatedAt??null,sourceEvents,
    items:rows.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10).map(x=>({id:x.id,title:x.title,date:x.date,activity:x.activity,progress:x.steps.filter(y=>y.status==='done').length,totalSteps:x.steps.length,status:x.steps.every(y=>y.status==='done')?'ready':x.steps.some(y=>y.status!=='todo')?'in_progress':'preparing',steps:x.steps}))};
  });
 }
