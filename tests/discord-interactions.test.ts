@@ -44,11 +44,11 @@ describe('Discord HTTP interactions',()=>{
  it('returns an ephemeral read-only agent summary to a Unity server manager',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'agent-status'}}),f.publicKey,f.now,{
-   agentStatus:async()=>{calls++;return {stopped:false,tasks:{open:4,failed:1,awaitingHuman:2,awaitingApproval:1,overdue:1,stalled:3},roadmap:{open:3,overdue:1},experiments:{total:5,planned:2,implemented:1,evaluated:2},daily:{status:'success',created:2,startedAt:'2026-12-25T00:00:00.000Z'},integrations:{analytics:true,github:false}};}
+   agentStatus:async()=>{calls++;return {stopped:false,tasks:{open:4,failed:1,awaitingHuman:2,awaitingApproval:1,approvalExpired:2,overdue:1,stalled:3},roadmap:{open:3,overdue:1},experiments:{total:5,planned:2,implemented:1,evaluated:2},daily:{status:'success',created:2,startedAt:'2026-12-25T00:00:00.000Z'},integrations:{analytics:true,github:false}};}
   });
   const payload=await response.json();
   expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
-  expect(payload.data.content).toContain('未完了 4');expect(payload.data.content).toContain('期限超過 1');expect(payload.data.content).toContain('重要操作の承認待ち 1');expect(payload.data.content).toContain('改善ロードマップ: 未完了 3 / 期限超過 1');
+  expect(payload.data.content).toContain('未完了 4');expect(payload.data.content).toContain('期限超過 1');expect(payload.data.content).toContain('重要操作の承認待ち 1');expect(payload.data.content).toContain('承認期限切れ 2');expect(payload.data.content).toContain('改善ロードマップ: 未完了 3 / 期限超過 1');
   expect(payload.data.content).toContain('実施前 2');expect(payload.data.content).toContain('Analytics 接続確認済み');
   expect(payload.data.content).toContain('タスク名・依頼内容・参加者情報は表示しません');
   expect(calls).toBe(1);
