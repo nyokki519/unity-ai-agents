@@ -248,6 +248,15 @@ export async function handleDiscordInteraction(
    }catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'管理状況を取得できませんでした。時間をおいて管理画面を確認してください。',flags:EPHEMERAL_FLAG}});}
   }
 
+  if(data.name==='event-channel-setup'){
+   if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
+   const channelId=typeof payload.channel_id==='string'?payload.channel_id:'';
+   if(!/^\\d{17,20}$/.test(channelId)||!services.operations)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'チャンネル情報を取得できませんでした。#イベント情報内で実行してください。',flags:EPHEMERAL_FLAG}});
+   try{
+    const result=await services.operations('event_channel_set',{channelId});
+    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'✅ 自動告知先を **#イベント情報** に設定しました。毎週月曜09:00（日本時間）に、次の週末の開催予定がある場合だけ自動告知します。',flags:EPHEMERAL_FLAG}});
+   }catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このチャンネルを告知先に設定できませんでした。必ずUnityサーバーの **#イベント情報** 内で実行し、Botにチャンネル閲覧・メッセージ送信権限があるか確認してください。',flags:EPHEMERAL_FLAG}});}
+  }
   if(data.name==='events'){
    if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
    const now=new Date(nowSeconds*1000),feed=await participantEventFeed(services,now),lines=feed.events.slice(0,6).map(event=>'・'+eventDateTime(String(event.startsAt))+'　'+eventTitle(String(event.title??'イベント名未取得')));
@@ -273,7 +282,7 @@ export async function handleDiscordInteraction(
   }
   if(data.name==='ops-help'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
-   const lines=['**Unity 運営コマンド案内**','','**状況確認**','・/agent-status — AIエージェント・タスク・問い合わせ・イベント進捗','・/approval-queue — 重要操作の承認待ち（閲覧専用）','・/incident — 直近の障害・診断履歴','・/agent-report — 保存済み週次運営レポート','・/event-metrics — Analyticsの集計値・改善候補','','**問い合わせ管理**','・/inquiry-log — 問い合わせ分類を匿名登録','・/inquiry-queue — 未解決案件を確認','・/inquiry-update — 案件状態を更新','','**イベント運営**','・/event-create — イベント準備ボードを作成','・/event-board — 準備進捗を確認','・/event-step — 準備項目を更新','・/event-checklist — 活動別チェックリスト','・/event-draft — 告知文の下書き（投稿は手動）','・/event-retro — 開催後の振り返り','','**基本ルール**','イベント日時・費用・空席・申込状況は公式ページを正とする。Discordの発言数を申込数・参加確定・実参加として扱わない。個人情報や相談本文はBotに登録しない。告知送信・決済・参加確定・ロール変更・DM・モデレーションは自動実行しない。'];
+   const lines=['**Unity 運営コマンド案内**','','**状況確認**','・/agent-status — AIエージェント・タスク・問い合わせ・イベント進捗','・/approval-queue — 重要操作の承認待ち（閲覧専用）','・/incident — 直近の障害・診断履歴','・/agent-report — 保存済み週次運営レポート','・/event-metrics — Analyticsの集計値・改善候補','','**問い合わせ管理**','・/inquiry-log — 問い合わせ分類を匿名登録','・/inquiry-queue — 未解決案件を確認','・/inquiry-update — 案件状態を更新','','**イベント運営**','・/event-channel-setup — #イベント情報を週次自動告知先に設定（最初に1回）','・/event-create — イベント準備ボードを作成','・/event-board — 準備進捗を確認','・/event-step — 準備項目を更新','・/event-checklist — 活動別チェックリスト','・/event-draft — 告知文の下書き（投稿は手動）','・/event-retro — 開催後の振り返り','','**基本ルール**','イベント日時・費用・空席・申込状況は公式ページを正とする。週次告知は最新かつ完全な同期データがあり、週末イベントがある場合だけ月曜に#イベント情報へ投稿する。個別告知の投稿・決済・参加確定・ロール変更・DM・モデレーションは自動実行しない。個人情報や相談本文はBotに登録しない。'];
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:lines.join('\n').slice(0,1950),flags:EPHEMERAL_FLAG}});
   }
   if(data.name==='event-draft'){
