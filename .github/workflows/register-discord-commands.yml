@@ -49,6 +49,7 @@ jobs:
             { name: 'events', description: 'Show the latest Unity events and official signup page', type: 1 },
             { name: 'weekend', description: 'Show Unity events happening this weekend', type: 1 },
             { name: 'event-channel-setup', description: 'Set this verified #イベント情報 channel as the weekly announcement target (organizers only)', type: 1 },
+            { name: 'announcement-status', description: 'Show weekly event announcement setup and delivery status (organizers only)', type: 1 },
             { name: 'start', description: 'Show the first steps for new Unity members', type: 1 },
             { name: 'icebreaker', description: 'Post a low-pressure Unity conversation prompt', type: 1 },
             { name: 'ops-help', description: 'Show organizer command and operations guidance', type: 1 },
@@ -80,5 +81,5 @@ jobs:
           if (!updateResponse.ok) throw new Error(`Discord command registration failed (HTTP ${updateResponse.status}).`);
           const registered = await updateResponse.json();
           if (!Array.isArray(registered) || managed.some(command => !registered.some(item => item.name === command.name))) throw new Error('Discord did not confirm all Unity commands.');
-          process.stdout.write('Registered 31 Unity commands. Existing unrelated global commands were preserved.\n');
+          process.stdout.write('Registered 32 Unity commands. Existing unrelated global commands were preserved.\n');
           NODE
