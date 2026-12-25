@@ -53,6 +53,23 @@ describe('Discord HTTP interactions',()=>{
   expect(payload.data.content).toContain('タスク名・依頼内容・参加者情報は表示しません');
   expect(calls).toBe(1);
  });
+ it('returns a private approval queue with minimal metadata to a manager',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'approval-queue'}}),f.publicKey,f.now,{
+   approvalQueue:async()=>{calls++;return {total:1,items:[{id:'ab12cd34',priority:1,createdAt:'2026-12-25T10:00:00.000Z'}]};}
+  });
+  const payload=await response.json();expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('承認待ち 1件');expect(payload.data.content).toContain('ab12cd34');expect(payload.data.content).toContain('優先度 P1');
+  expect(payload.data.content).not.toContain('instruction');expect(payload.data.content).toContain('承認や実行はできません');expect(calls).toBe(1);
+ });
+ it('denies approval queue access to non-managers and outside the Unity guild',async()=>{
+  const f=await fixture();let calls=0;
+  const service={approvalQueue:async()=>{calls++;return {total:0,items:[]};}};
+  const denied=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'approval-queue'}}),f.publicKey,f.now,service);
+  expect((await denied.json()).data.content).toContain('運営メンバーのみ');
+  const wrongGuild=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'111111111111111111',member:{permissions:'8'},data:{name:'approval-queue'}}),f.publicKey,f.now,service);
+  expect((await wrongGuild.json()).data.content).toContain('運営メンバーのみ');expect(calls).toBe(0);
+ });
  it('denies agent status to non-managers and never calls the status service',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'agent-status'}}),f.publicKey,f.now,{agentStatus:async()=>{calls++;throw new Error('must not run');}});
