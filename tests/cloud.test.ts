@@ -209,4 +209,27 @@ describe('cloud console security and persistence',()=>{
   expect(Object.keys(budget).sort()).toEqual(['count','day','ids','users']);
  });
 
+ it('serves private task metadata and allows priority-only updates for queued tasks',async()=>{
+  const storage=new MemoryStorage(),app=new CloudConsole(storage,env),headers=await login(app);
+  const created=await app.fetch(req('/api/tasks',{instruction:'イベント運営の企画方針を整理',idempotencyKey:'ops-panel-task-test'},headers));
+  expect(created.status).toBe(201);
+  const task=(await created.json() as {task:{id:string;status:string}}).task;
+  expect(task.status).toBe('awaiting_inference');
+  const internal={Authorization:'Bearer '+token};
+  const list=await app.fetch(req('/_internal/discord-ops',{action:'task_list'},internal));
+  expect(list.status).toBe(200);
+  const listing=await list.json() as {total:number;items:Record<string,unknown>[]};
+  expect(listing.total).toBe(1);expect(listing.items[0]).toMatchObject({id:task.id,status:'awaiting_inference',priority:2});
+  expect(listing.items[0]).not.toHaveProperty('instruction');
+  const detail=await app.fetch(req('/_internal/discord-ops',{action:'task_detail',taskId:task.id},internal));
+  expect(detail.status).toBe(200);expect(await detail.json()).toMatchObject({id:task.id,status:'awaiting_inference',steps:[{action:'handoff.reasoning'},{action:'local.audit'}]});
+  const locked=await app.fetch(req('/_internal/discord-ops',{action:'task_priority',taskId:task.id,priority:1},internal));
+  expect(locked.status).toBe(409);
+  await new CloudStore(storage).transaction(state=>{state.tasks.find(item=>item.id===task.id)!.status='queued';});
+  const updated=await app.fetch(req('/_internal/discord-ops',{action:'task_priority',taskId:task.id,priority:1},internal));
+  expect(updated.status).toBe(200);expect(await updated.json()).toMatchObject({id:task.id,priority:1,status:'queued'});
+  const state=await (await app.fetch(req('/api/state',undefined,headers))).json() as {tasks:{priority:number}[];audit:{event:string}[]};
+  expect(state.tasks[0]!.priority).toBe(1);expect(state.audit.some(item=>item.event==='task_priority_changed')).toBe(true);
+ });
+
 });
