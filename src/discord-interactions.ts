@@ -84,7 +84,7 @@ async function participantEventFeed(services:DiscordAskServices,now:Date){
  }catch{return {fresh:false,events:[] as Record<string,unknown>[]};}
 }
 function eventLinkComponents(){return [{type:1,components:[{type:2,style:5,label:'イベント詳細・参加申込',url:'https://tunagate.com/circle/93279'}]}];}
-\nfunction json(data: unknown, status = 200): Response {
+function json(data: unknown, status = 200): Response {
  return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Strict-Transport-Security':'max-age=31536000','Referrer-Policy':'no-referrer'}});
 }
 
