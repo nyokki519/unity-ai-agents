@@ -179,7 +179,34 @@ describe('Discord HTTP interactions',()=>{
   expect(response.status).toBe(200);
   const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});
-  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/start','/icebreaker','/ops-help','/event-checklist','/event-retro','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
+  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/start','/icebreaker','/ops-help','/event-checklist','/event-retro','/inquiry-log','/inquiry-queue','/inquiry-update','/event-create','/event-board','/event-step','/event-metrics','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
+ });
+ it('keeps inquiry and event operations commands manager-only',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'inquiry-queue'}}),f.publicKey,f.now,{operations:async()=>({total:0,items:[]})});
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営メンバーのみ')}});
+ });
+ it('creates a private anonymized inquiry case through the operations service',async()=>{
+  const f=await fixture();let received:unknown;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'inquiry-log',options:[{name:'category',type:3,value:'event'}]}}),f.publicKey,f.now,{operations:async(action,input)=>{received={action,input};return {id:'AB12CD34',category:'event',status:'open'};}});
+  const payload=await response.json();
+  expect(received).toEqual({action:'inquiry_create',input:{category:'event'}});
+  expect(payload.data.content).toContain('AB12CD34');
+  expect(payload.data.content).toContain('相談本文・DiscordユーザーID・連絡先は保存していません');
+ });
+ it('creates event preparation plans without publishing participant-facing messages',async()=>{
+  const f=await fixture();let received:unknown;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'event-create',options:[{name:'title',type:3,value:'Unity Cafe'},{name:'date',type:3,value:'2027-01-10'},{name:'activity',type:3,value:'cafe'}]}}),f.publicKey,f.now,{operations:async(action,input)=>{received={action,input};return {id:'EF56GH78',title:'Unity Cafe',date:'2027-01-10'};}});
+  expect(received).toEqual({action:'event_create',input:{title:'Unity Cafe',date:'2027-01-10',activity:'cafe'}});
+  expect((await response.json()).data.content).toContain('準備項目：6件');
+ });
+ it('shows aggregate Analytics data through the private manager command',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'event-metrics'}}),f.publicKey,f.now,{operations:async()=>({available:true,observedAt:'2026-12-25T10:00:00Z',syncStatus:'complete',events:3,pastEvents:1,upcomingEvents:2,bookings:{value:9,knownEvents:2,totalEvents:3},attendance:{value:7,knownEvents:1,totalEvents:3},pageviews:{value:90,knownEvents:3,totalEvents:3},findings:[]})});
+  const payload=await response.json();
+  expect(payload.data.content).toContain('申込：9');
+  expect(payload.data.content).toContain('参加：7');
+  expect(payload.data.content).toContain('PV：90');
  });
  it('answers the rules command privately with Unity-specific community boundaries',async()=>{
   const f=await fixture();
