@@ -91,7 +91,7 @@ function eventLinkComponents(){return [{type:1,components:[{type:2,style:5,label
 
 function opsPanelComponents(extraRows:Record<string,unknown>[][]=[]){
  const button=(label:string,view:string,style=2)=>({type:2,style,label,custom_id:'unity_ops:'+view});
- return [...extraRows,{type:1,components:[button('概要','home',1),button('イベント','events'),button('問い合わせ','inquiries'),button('Analytics','metrics'),button('システム','system')]},{type:1,components:[button('運営タスク','tasks')]}];
+ return [{type:1,components:[button('概要','home',1),button('イベント','events'),button('問い合わせ','inquiries'),button('Analytics','metrics'),button('システム','system')]},{type:1,components:[button('運営タスク','tasks')]},...extraRows];
 }
 function opsButtonRows(buttons:Record<string,unknown>[]):Record<string,unknown>[] {
  const rows:Record<string,unknown>[]=[];
