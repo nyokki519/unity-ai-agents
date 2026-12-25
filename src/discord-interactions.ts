@@ -69,7 +69,7 @@ export interface DiscordAskServices {
 }
 
 
-function eventTitle(value:string):string{return safeDraftField(value,100).replace(/[*_~`|>\\[\\]()]/g,' ');}
+function eventTitle(value:string):string{return safeDraftField(value,100).replace(/[*_~`|>\[\]()]/g,' ');}
 function eventDateTime(value:string):string{
  const date=new Date(value);
  return new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false}).format(date);
