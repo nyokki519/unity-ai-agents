@@ -7,7 +7,7 @@ export const ANALYTICS_URL='https://unity-analytics.vercel.app/api/agent/summary
 const count=z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),date=z.iso.datetime({offset:true});
 const event=z.object({event_id:z.string().min(1).max(100),title:z.string().max(200).optional(),starts_at:date,status:z.enum(['cancelled','completed','open','closed','scheduled']),capacity:count.optional().default(null),applications:count.optional().default(null),bookings_active:count,attended:count,first_time:count.optional().default(null),repeat:count.optional().default(null),member_history_complete:z.boolean().optional().default(false),cancelled:count.optional().default(null),pv:count});
 const envelope=z.object({schema_version:z.literal('1'),source:z.literal('unity-analytics:93279'),timezone:z.literal('Asia/Tokyo'),observed_at:date,source_updated_at:date.nullable(),period:z.object({start:date,end:date}),sync_status:z.enum(['complete','partial']),events:z.array(event).max(500)});
-/** Fixed endpoint only; titles/IDs/PII and unrecognised fields are never persisted. */
+/** Fixed endpoint only; retain public event metadata and aggregate counts, never participant identifiers, PII or raw payloads. */
 export async function readAnalytics(url:string,token:string,transport:typeof fetch=fetch):Promise<AnalyticsSnapshotData>{
  if(url!==ANALYTICS_URL)throw new Error('analytics_destination_rejected');
  if(!token)throw new Error('analytics_not_configured');
