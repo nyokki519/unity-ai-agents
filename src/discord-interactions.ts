@@ -331,13 +331,17 @@ export async function handleDiscordInteraction(
    ].join('\n');
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG}});
   }
-  if(['inquiry-log','inquiry-queue','inquiry-update','event-create','event-board','event-step','event-metrics','event-ops-digest'].includes(String(data.name))){
+  if(['inquiry-log','inquiry-queue','inquiry-update','event-create','event-board','event-step','event-metrics','event-ops-digest','event-reminder-draft'].includes(String(data.name))){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
    if(!services.operations)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'運営データ機能に接続できません。管理画面を確認してください。',flags:EPHEMERAL_FLAG}});
    try{
+    if(data.name==='event-reminder-draft'){
+     const result=await services.operations('event_reminder_draft',{eventId:interactionOption(data,'event_id').toUpperCase()});
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:String(result.content??'下書きを作成できませんでした。').slice(0,1900),flags:EPHEMERAL_FLAG,allowed_mentions:{parse:[]}}});
+    }
     if(data.name==='event-ops-digest'){
      const result=await services.operations('event_ops_digest'),items=Array.isArray(result.items)?result.items as Record<string,unknown>[]:[],lines=items.flatMap(x=>['・'+String(x.date)+'「'+safeDraftField(String(x.title),80)+'」：'+(x.due==='overdue'?'開催日超過':x.due==='today'?'本日':x.due==='1_day'?'開催前日':x.due==='3_days'?'開催3日前':'開催7日前')+' / 準備 '+String(x.completed)+'/'+String(x.total),...(Array.isArray(x.remaining)?(x.remaining as Record<string,unknown>[]).slice(0,3).map(y=>'  - '+String(y.label)):[])]),retro=result.retrospectives&&typeof result.retrospectives==='object'?result.retrospectives as Record<string,unknown>:{};
-     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity イベント運営リマインド**','未完了の要確認イベント：'+String(result.pending??0),'',...(lines.length?lines:['期限が近い未完了チェックはありません。']),'','**振り返り実績（直近10件）**','保存件数：'+String(retro.total??0),'平均参加率：'+String(retro.averageAttendanceRate??'未取得')+'% / 平均満足度：'+String(retro.averageSatisfaction??'未取得')+'/5','','/event-retro で集計を保存できます。','※運営向け表示のみ。参加者へのDM・公開投稿は行いません。'].join('\\n').slice(0,1800),flags:EPHEMERAL_FLAG}});
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity イベント運営リマインド**','未完了の要確認イベント：'+String(result.pending??0),'',...(lines.length?lines:['期限が近い未完了チェックはありません。']),'','**振り返り実績（直近10件）**','保存件数：'+String(retro.total??0),'平均参加率：'+String(retro.averageAttendanceRate??'未取得')+'% / 平均満足度：'+String(retro.averageSatisfaction??'未取得')+'/5',...(retro.comparison&&typeof retro.comparison==='object'?['前5件との比較：参加率差 '+String((retro.comparison as Record<string,unknown>).attendanceRateDelta??'比較データ不足')+'pt / 満足度差 '+String((retro.comparison as Record<string,unknown>).satisfactionDelta??'比較データ不足')]:[]),...(Array.isArray(result.improvementHints)?['','**改善候補**',...(result.improvementHints as string[]).slice(0,3).map(x=>'・'+x)]:[]),'','/event-retro で集計を保存できます。','※運営向け表示のみ。参加者へのDM・公開投稿は行いません。'].join('\\n').slice(0,1800),flags:EPHEMERAL_FLAG}});
     }
     if(data.name==='inquiry-log'){
      const category=interactionOption(data,'category'),result=await services.operations('inquiry_create',{category});

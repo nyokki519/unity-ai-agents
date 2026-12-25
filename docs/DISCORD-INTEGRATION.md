@@ -36,7 +36,8 @@ GitHub Actionsで31コマンドを管理・登録する構成。既存の無関�
 | `/ops-help` | 運営コマンドと基本運用の案内（運営限定） |
 | `/event-checklist activity:` | 活動別のイベント準備チェックリスト（運営限定・表示のみ） |
 | `/event-retro` | 開催後の振り返りテンプレート表示、または申込数・実参加数・満足度の集計保存（運営限定） |
-| `/event-ops-digest` | 開催日が近いイベントの未完了準備項目と振り返り集計を確認（運営限定） |
+| `/event-ops-digest` | 開催日が近いイベントの未完了準備項目、振り返り比較、改善候補を確認（運営限定） |
+| `/event-reminder-draft event_id:` | 保存済みイベント情報から開催前リマインドの下書きを作成（運営限定・投稿は手動） |
 | `/inquiry-log category:` | 匿名の問い合わせ分類を登録（運営限定） |
 | `/inquiry-queue` | 未解決問い合わせのID・分類・状態を確認（運営限定） |
 | `/inquiry-update case_id: status:` | 問い合わせ状態を更新（運営限定） |
