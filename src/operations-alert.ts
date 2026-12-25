@@ -39,6 +39,7 @@ export async function runOperationsAlert(store:StateStore,storage:StoragePort,da
  const response=await fetch('https://discord.com/api/v10/channels/'+channel.id+'/messages',{method:'POST',headers:{Authorization:'Bot '+botToken,'Content-Type':'application/json'},body:JSON.stringify({content:record.content,nonce,enforce_nonce:true,allowed_mentions:{parse:[]}})});
  if(!response.ok)throw new Error('discord_alert_post_failed');
  const message=await response.json() as {id?:string};
+ if(!message.id)throw new Error('discord_alert_confirmation_missing');
  await storage.put(key,{...record,status:'posted',messageId:message.id,updatedAt:now.toISOString()});
  return {status:'posted',day,issues:issues.length};
 }
