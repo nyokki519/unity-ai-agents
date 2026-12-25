@@ -1,3 +1,10 @@
+## Scheduled autonomous operations planner (2026-12-25 JST・PR #54)
+- Runs after the 07:40 JST daily Analytics workflow and during the 08:15 JST watchdog.
+- Reuses deterministic system diagnostics and bounded incident history to add actionable P0/P1/P2 recommendations to the internal improvement roadmap.
+- Roadmap items are deduplicated by source key; existing tasks are not duplicated on watchdog reruns.
+- No AI inference/API calls, task execution, service repair, settings changes, role changes, participant messaging, or external writes. The planner only records aggregate incident metadata and internal roadmap entries.
+- Human operators still decide whether to execute, publish, deploy, pay, or change permissions.
+
 ## Missed daily run watchdog (2026-12-25 JST・CI verified; PR #54 Draft)
 - Adds a second scheduled check at 08:15 JST, separate from the 07:40 JST Analytics run, so a missed daily invocation can be detected even when the primary Cron does not execute.
 - The watchdog reads the existing daily record only; it does not rerun Analytics, AI, task creation, or queue execution.
