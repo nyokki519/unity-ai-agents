@@ -6,6 +6,7 @@ const DISCORD_PING_TYPE = 1;
 const DISCORD_APPLICATION_COMMAND_TYPE = 2;
 const DISCORD_PONG_RESPONSE_TYPE = 1;
 const DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE = 4;
+const DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE = 7;
 const EPHEMERAL_FLAG = 64;
 const UNITY_GUILD_ID = '1585593468904931341';
 const UNITY_APPLICATION_ID = '1585587756849958944';
@@ -87,6 +88,43 @@ async function participantEventFeed(services:DiscordAskServices,now:Date){
  }catch{return {fresh:false,events:[] as Record<string,unknown>[]};}
 }
 function eventLinkComponents(){return [{type:1,components:[{type:2,style:5,label:'イベント詳細・参加申込',url:'https://tunagate.com/circle/93279'}]}];}
+
+function opsPanelComponents(){
+ const button=(label:string,view:string,style=2)=>({type:2,style,label,custom_id:'unity_ops:'+view});
+ return [{type:1,components:[button('概要','home',1),button('イベント','events'),button('問い合わせ','inquiries'),button('Analytics','metrics'),button('システム','system')]}];
+}
+async function opsPanelContent(view:string,services:DiscordAskServices):Promise<string>{
+ if(!services.operations)return '運営データ連携が利用できません。管理者はシステム診断を確認してください。';
+ if(view==='home'){
+  const x=await services.operations('overview');
+  return ['**Unity 運営ダッシュボード**','現在の運営状況をまとめています。','', '未解決問い合わせ：'+String(x.openInquiries??'未取得')+'件','未着手問い合わせ：'+String(x.unassignedInquiries??'未取得')+'件','進行中イベント準備：'+String(x.activeEventPlans??'未取得')+'件','開催日超過の準備：'+String(x.overdueEventPlans??'未取得')+'件','','下のボタンから確認・管理したい項目を選んでください。'].join('\n');
+ }
+ if(view==='events'){
+  const x=await services.operations('event_list');
+  const items=Array.isArray(x.items)?x.items as Record<string,unknown>[]:[];
+  const lines=items.slice(0,6).map(e=>'・'+String(e.date)+' '+String(e.title)+' — '+String(e.progress)+'/'+String(e.totalSteps)+'項目');
+  const source=Array.isArray(x.sourceEvents)?(x.sourceEvents as Record<string,unknown>[]).slice(0,4).map(e=>'・'+String(e.date)+' '+String(e.title)+'（公式データ）'):[];
+  return ['**イベント管理**','**運営準備ボード**',...(lines.length?lines:['準備ボードはまだありません。']),'','**公式イベント情報**',...(source.length?source:['表示できる公式イベント情報はありません。']),'','※準備ボードの更新は既存の運営コマンドから行えます。'].join('\n');
+ }
+ if(view==='inquiries'){
+  const x=await services.operations('inquiry_list'),items=Array.isArray(x.items)?x.items as Record<string,unknown>[]:[];
+  const lines=items.slice(0,8).map(e=>'・'+String(e.id)+' — '+String(e.category)+' / '+String(e.status));
+  return ['**問い合わせ管理**','未解決 '+String(x.total??0)+'件','未着手 '+String((x.counts as Record<string,unknown>|undefined)?.open??0)+' / 対応中 '+String((x.counts as Record<string,unknown>|undefined)?.inProgress??0)+' / 要フォロー '+String((x.counts as Record<string,unknown>|undefined)?.followUp??0),'',...(lines.length?lines:['未解決の案件はありません。']),'','※匿名案件ID・分類・状態のみ表示します。相談本文や個人情報は扱いません。'].join('\n');
+ }
+ if(view==='metrics'){
+  const x=await services.operations('event_metrics');
+  if(x.available!==true)return '**Analytics**\n集計データは現在取得できません。同期状態を確認してください。';
+  const metric=(key:string,label:string)=>{const m=x[key] as Record<string,unknown>|null;return label+'：'+String(m?.value??'未取得')+'（対象 '+String(m?.knownEvents??0)+'/'+String(m?.totalEvents??0)+'開催）';};
+  return ['**Unity Analytics**','同期状態：'+String(x.syncStatus??'不明'),'更新観測：'+String(x.observedAt??'不明'),metric('applications','申込'),metric('attendance','実参加'),metric('firstTime','新規'),metric('repeat','リピーター'),metric('pageviews','PV'),'','※個人単位の情報は表示しません。'].join('\n');
+ }
+ if(view==='system'){
+  const x=services.agentStatus?await services.agentStatus():null;
+  const incident=services.incidentSummary?await services.incidentSummary():null;
+  return ['**システム・運営タスク**',x?'エージェント：'+(x.stopped?'停止中':'稼働中')+' / 未完了タスク '+String(x.tasks.open)+'件 / 失敗 '+String(x.tasks.failed)+'件 / 期限超過 '+String(x.tasks.overdue)+'件':'エージェント状態：取得できません',x?'Analytics連携：'+(x.integrations.analytics?'接続確認済み':'未確認')+' / GitHub連携：'+(x.integrations.github?'接続確認済み':'未確認'):'','障害履歴：'+(incident?String(incident.unresolved)+'件が未解決':'取得できません'),'','※この画面は状況確認専用です。自動修復や外部操作は行いません。'].filter(Boolean).join('\n');
+ }
+ return '表示する項目を選択してください。';
+}
+
 function json(data: unknown, status = 200): Response {
  return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Strict-Transport-Security':'max-age=31536000','Referrer-Policy':'no-referrer'}});
 }
@@ -155,6 +193,16 @@ export async function handleDiscordInteraction(
  try{payload=JSON.parse(body);}catch{return json({error:'payload_invalid'},400);}
  if(!isRecord(payload)||typeof payload.type!=='number')return json({error:'payload_invalid'},400);
  if(payload.type===DISCORD_PING_TYPE)return json({type:DISCORD_PONG_RESPONSE_TYPE});
+ 
+ if(payload.type===3){
+  if(!isUnityManager(payload))return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この画面はUnityの運営メンバーのみ利用できます。',components:[]}});
+  const componentData=isRecord(payload.data)?payload.data:{},customId=typeof componentData.custom_id==='string'?componentData.custom_id:'';
+  const view=customId.startsWith('unity_ops:')?customId.slice('unity_ops:'.length):'';
+  if(!['home','events','inquiries','metrics','system'].includes(view))return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この操作は利用できません。',components:[]}});
+  try{return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:await opsPanelContent(view,services),components:opsPanelComponents(),allowed_mentions:{parse:[]}}});}
+  catch{return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'運営データを取得できませんでした。時間をおいて再度お試しください。',components:opsPanelComponents()}});}
+ }
+
  if(payload.type===DISCORD_APPLICATION_COMMAND_TYPE){
   const data=isRecord(payload.data)?payload.data:{};
   if(data.name==='ask'){
@@ -225,6 +273,12 @@ export async function handleDiscordInteraction(
     const content=['**Unity 承認待ち一覧**','',queue.total===0?'現在、承認待ちタスクはありません。':'承認待ち '+queue.total+'件（表示 '+queue.items.length+'件）',...lines,'','※確認専用です。タスクの内容・個人情報・操作リンクは表示せず、このコマンドから承認や実行はできません。'].join('\n').slice(0,1900);
     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG}});
    }catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'承認待ち一覧を取得できませんでした。時間をおいて管理画面を確認してください。',flags:EPHEMERAL_FLAG}});}
+  }
+
+  if(data.name==='ops-panel'){
+   if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'この画面はUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
+   try{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:await opsPanelContent('home',services),components:opsPanelComponents(),allowed_mentions:{parse:[]},flags:EPHEMERAL_FLAG}});}
+   catch{return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'運営ダッシュボードを取得できませんでした。時間をおいて再度お試しください。',flags:EPHEMERAL_FLAG}});}
   }
   if(data.name==='agent-status'){
    if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityサーバー内で使ってね。',flags:EPHEMERAL_FLAG}});
