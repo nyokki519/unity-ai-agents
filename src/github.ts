@@ -16,8 +16,8 @@ export class GitHubReader{
  private record(stage:GitHubDiagnosticData['stage'],endpoint:z.infer<typeof Endpoint>,error:unknown=null,httpStatus:number|null=null,response?:Response){
   const header=(name:string)=>{const value=response?.headers.get(name);return value&&/^[a-zA-Z0-9-]{1,80}$/.test(value)?value:null;};
   const remaining=response?.headers.get('x-ratelimit-remaining'),retry=response?.headers.get('retry-after');
-  const parsedRemaining=remaining!==null&&remaining!==undefined&&/^\d+$/.test(remaining)?Number(remaining):null;
-  const parsedRetry=retry!==null&&retry!==undefined&&/^\d+$/.test(retry)?Math.min(86400,Number(retry)):null;
+  const parsedRemaining=remaining!==null&&Number.isSafeInteger(Number(remaining))&&Number(remaining)>=0?Number(remaining):null;
+  const parsedRetry=retry!==null&&Number.isSafeInteger(Number(retry))&&Number(retry)>=0?Math.min(86400,Number(retry)):null;
   this.diagnostic=Diagnostic.parse({stage,endpoint,errorName:error?safeErrorName(error):null,causeCode:error?safeCauseCode(error):null,httpStatus,requestId:header('x-github-request-id'),rateLimitRemaining:parsedRemaining,retryAfterSeconds:parsedRetry,observedAt:this.clock().toISOString()});
  }
  private async get(endpoint:z.infer<typeof Endpoint>,suffix:string){
