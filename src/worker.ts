@@ -1,6 +1,6 @@
 import {CloudConsole,type CloudEnv,type StoragePort} from './cloud.js';
 import {handleDiscordInteraction} from './discord-interactions.js';
-import type {DiscordAgentStatus,DiscordApprovalQueue,DiscordIncidentSummary} from './discord-interactions.js';
+import type {DiscordAgentStatus,DiscordApprovalQueue,DiscordIncidentSummary,DiscordWeeklyReport} from './discord-interactions.js';
 interface Context {storage:StoragePort;blockConcurrencyWhile<T>(fn:()=>Promise<T>):Promise<T>}
 interface Env extends CloudEnv {
  CONSOLE:{idFromName(name:string):unknown;get(id:unknown):{fetch(req:Request):Promise<Response>}};
@@ -29,6 +29,13 @@ export default {
   if(url.pathname==='/api/discord/interactions')return handleDiscordInteraction(request,env.DISCORD_PUBLIC_KEY,undefined,{
    ai:env.AI,
    freeConfirmed:env.UNITY_FREE_CLOUD_CONFIRMED==='true',
+   weeklyReport:async()=>{
+    if(!env.UNITY_ADMIN_TOKEN||!env.UNITY_PUBLIC_ORIGIN||env.UNITY_FREE_CLOUD_CONFIRMED!=='true')throw new Error('weekly_report_not_configured');
+    const internal=new Request(env.UNITY_PUBLIC_ORIGIN+'/_internal/discord-weekly-report',{method:'GET',headers:{Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN}});
+    const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(internal);
+    if(!response.ok)throw new Error('weekly_report_unavailable');
+    return await response.json() as DiscordWeeklyReport;
+   },
    incidentSummary:async()=>{
     if(!env.UNITY_ADMIN_TOKEN||!env.UNITY_PUBLIC_ORIGIN||env.UNITY_FREE_CLOUD_CONFIRMED!=='true')throw new Error('incident_history_not_configured');
     const internal=new Request(env.UNITY_PUBLIC_ORIGIN+'/_internal/discord-incidents',{method:'GET',headers:{Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN}});
