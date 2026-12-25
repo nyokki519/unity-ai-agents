@@ -19,7 +19,7 @@ import {recordSystemIncidents,recordIncidentResponse,readSystemIncidents} from '
 import {buildIncidentInsights,buildIncidentRecommendations} from './incident-insights.js';
 import {readImprovementRoadmap,addRoadmapRecommendation,updateRoadmapItem} from './improvement-roadmap.js';
 import {runAutonomousOperations} from './autonomous-operations.js';
-import {createInquiry,listInquiries,updateInquiry,createEventPlan,listEventPlans,updateEventStep,readEventMetrics,operationsOverview} from './discord-operations.js';
+import {createInquiry,listInquiries,updateInquiry,createEventPlan,listEventPlans,updateEventStep,readEventMetrics,operationsOverview} from './discord-operations.js';\nimport {buildWeeklyEventAnnouncement,claimWeeklyAnnouncement,finishWeeklyAnnouncement} from './weekly-event-announcement.js';
 
 export interface StoragePort {
  get<T>(key:string):Promise<T|undefined>;
@@ -135,6 +135,33 @@ export class CloudConsole {
     if(input.action==='event_step')return json(await updateEventStep(this.storage,input.eventId??'',input.stepId??'',input.status??''));
     const state=await this.store.read();return json(await readEventMetrics(state.analytics?.snapshot??null));
    }catch(error){const code=error instanceof Error?error.message:'discord_ops_failed';const status=code.endsWith('_missing')?404:code.endsWith('_invalid')?400:503;return json({error:status===503?'discord_ops_unavailable':code},status);}
+  }
+  if(path==='/_internal/weekly-event-announcement'){
+   if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
+   const state=await this.store.read(),announcement=buildWeeklyEventAnnouncement(state.analytics?.snapshot??null);
+   if(announcement.status==='skipped')return json({status:'skipped',reason:announcement.reason,weekKey:announcement.weekKey});
+   if(!this.env.DISCORD_BOT_TOKEN)return json({status:'skipped',reason:'discord_bot_not_configured',weekKey:announcement.weekKey});
+   const claimed=await claimWeeklyAnnouncement(this.storage,announcement.weekKey);
+   if(!claimed)return json({status:'already_processed_or_in_progress',weekKey:announcement.weekKey});
+   try{
+    const headers={Authorization:'Bot '+this.env.DISCORD_BOT_TOKEN,Accept:'application/json'};
+    const channelsResponse=await fetch('https://discord.com/api/v10/guilds/1585593468904931341/channels',{headers,signal:AbortSignal.timeout(10000)});
+    if(!channelsResponse.ok)throw new Error('discord_channel_lookup_failed');
+    const channels=await channelsResponse.json() as unknown;
+    if(!Array.isArray(channels))throw new Error('discord_channel_lookup_invalid');
+    const matches=channels.filter((channel):channel is Record<string,unknown>=>!!channel&&typeof channel==='object'&&!Array.isArray(channel)&&channel.guild_id==='1585593468904931341'&&channel.name==='イベント情報'&&(channel.type===0||channel.type===5)&&typeof channel.id==='string'&&/^\\d{17,20}$/.test(channel.id));
+    if(matches.length!==1)throw new Error('event_announcement_channel_not_unique');
+    const channelId=String(matches[0].id),nonce='unity-'+announcement.weekKey.replace(/-/g,'');
+    const posted=await fetch('https://discord.com/api/v10/channels/'+channelId+'/messages',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({content:announcement.content,embeds:[announcement.embed],components:announcement.components,allowed_mentions:{parse:[]},nonce,enforce_nonce:true}),signal:AbortSignal.timeout(10000)});
+    if(!posted.ok)throw new Error('discord_announcement_post_failed');
+    const message=await posted.json() as {id?:unknown};
+    if(typeof message.id!=='string'||!/^\\d{17,20}$/.test(message.id))throw new Error('discord_announcement_response_invalid');
+    await finishWeeklyAnnouncement(this.storage,announcement.weekKey,{status:'sent',messageId:message.id});
+    return json({status:'published',weekKey:announcement.weekKey,eventCount:announcement.eventCount});
+   }catch{
+    await finishWeeklyAnnouncement(this.storage,announcement.weekKey,{status:'failed'});
+    return json({error:'weekly_event_announcement_failed',weekKey:announcement.weekKey},503);
+   }
   }
   if(path==='/_internal/daily'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{const previous=await this.storage.get(DAILY_KEY);if(previous)await recordOperationDay(this.store,DailyRecord.parse(previous)).catch(()=>null);const daily=await runDaily(this.store,this.storage,this.env.UNITY_ANALYTICS_READ_TOKEN??'');if(['success','partial'].includes(daily.status))await runFreeAI(this.store,this.env.AI,this.env.UNITY_FREE_CLOUD_CONFIRMED==='true');const history=await recordOperationDay(this.store,daily).catch(()=>({status:'blocked'}));const discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===origin;const alert=await runOperationsAlert(this.store,this.storage,daily,this.env.DISCORD_BOT_TOKEN??'',!!this.env.AI,discordReady).then(value=>value).catch(()=>({status:'failed'}));const operations=await runAutonomousOperations(this.store,this.storage,daily,!!this.env.AI,discordReady).catch(()=>({status:'failed',created:0,blocked:1}));return json({...daily,history,alert,operations});}catch{return json({error:'daily_run_failed'},503);}}
   if(path==='/_internal/daily-watchdog'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{const value=await this.storage.get(DAILY_KEY),daily=value?DailyRecord.parse(value):null;const discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===origin;const alert=await runOperationsAlert(this.store,this.storage,daily,this.env.DISCORD_BOT_TOKEN??'',!!this.env.AI,discordReady).then(result=>result).catch(()=>({status:'failed'}));const operations=await runAutonomousOperations(this.store,this.storage,daily,!!this.env.AI,discordReady).catch(()=>({status:'failed',created:0,blocked:1}));return json({status:'watchdog_checked',alert,operations});}catch{return json({error:'watchdog_failed'},503);}}
