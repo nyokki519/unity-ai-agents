@@ -62,7 +62,11 @@ export default {
     if(!env.UNITY_ADMIN_TOKEN||!env.UNITY_PUBLIC_ORIGIN||env.UNITY_FREE_CLOUD_CONFIRMED!=='true')throw new Error('discord_ops_not_configured');
     const internal=new Request(env.UNITY_PUBLIC_ORIGIN+'/_internal/discord-ops',{method:'POST',headers:{Origin:env.UNITY_PUBLIC_ORIGIN,Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({action,...input})});
     const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(internal);
-    if(!response.ok)throw new Error('discord_ops_unavailable');
+    if(!response.ok){
+     let code='discord_ops_unavailable';
+     try{const body=await response.json() as {error?:unknown};if(typeof body.error==='string'&&/^[a-z0-9_]{1,64}$/.test(body.error))code=body.error;}catch{}
+     throw new Error(code);
+    }
     return await response.json() as Record<string,unknown>;
    },
    waitUntil:ctx?promise=>ctx.waitUntil(promise):undefined,
