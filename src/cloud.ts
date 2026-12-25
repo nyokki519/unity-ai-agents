@@ -11,7 +11,7 @@ import type {StateStore} from './state-store.js';
 import {Engine} from './engine.js';
 import {GitHubReader,syncGitHub} from './github.js';
 import {view} from './view.js';
-import {runWeeklyReport} from './weekly-report.js';
+import {runWeeklyReport,readLatestWeeklyReport} from './weekly-report.js';
 import {assertNoCredentials} from './input-safety.js';
 import {readExperiments,createExperiment,markExperimentImplemented,addExperimentFollowup,effectSummary} from './experiments.js';
 import {systemDiagnostics} from './system-diagnostics.js';
@@ -90,6 +90,10 @@ export class CloudConsole {
     const items=pending.sort((a,b)=>a.priority-b.priority||a.createdAt.localeCompare(b.createdAt)).slice(0,10).map(task=>({id:task.id.slice(0,8),priority:task.priority,createdAt:task.createdAt}));
     return json({total:pending.length,items});
    }catch{return json({error:'approval_queue_unavailable'},503);}
+  }
+  if(path==='/_internal/discord-weekly-report'){
+   if(req.method!=='GET'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
+   try{return json({report:await readLatestWeeklyReport(this.storage)});}catch{return json({error:'weekly_report_unavailable'},503);}
   }
   if(path==='/_internal/discord-incidents'){
    if(req.method!=='GET'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
