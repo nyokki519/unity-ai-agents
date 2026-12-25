@@ -21,9 +21,14 @@ export function weekendWindow(now=new Date()){
  return {start:dateKey(friday),endExclusive:dateKey(monday),weekKey:dateKey(friday)};
 }
 export function isFreshCompleteSnapshot(snapshot:Snapshot,now=new Date()){
- if(snapshot.syncStatus!=='complete'||typeof snapshot.observedAt!=='string'||typeof snapshot.sourceUpdatedAt!=='string')return false;
- const observed=Date.parse(snapshot.observedAt),source=Date.parse(snapshot.sourceUpdatedAt),current=now.getTime();
- return Number.isFinite(observed)&&Number.isFinite(source)&&observed<=current+5*60*1000&&source<=current+5*60*1000&&current-observed<=FRESHNESS_MS&&current-source<=FRESHNESS_MS;
+ if(snapshot.syncStatus!=='complete'||typeof snapshot.observedAt!=='string')return false;
+ const observed=Date.parse(snapshot.observedAt),current=now.getTime();
+ if(!Number.isFinite(observed)||observed>current+5*60*1000||current-observed>FRESHNESS_MS)return false;
+ if(typeof snapshot.sourceUpdatedAt==='string'){
+  const source=Date.parse(snapshot.sourceUpdatedAt);
+  if(!Number.isFinite(source)||source>current+5*60*1000)return false;
+ }
+ return true;
 }
 function formatDateTime(value:string){
  const date=new Date(value);
