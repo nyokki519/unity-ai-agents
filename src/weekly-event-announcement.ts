@@ -15,8 +15,8 @@ function tokyoDateParts(now:Date){
 function dateKey(date:Date){return date.toISOString().slice(0,10);}
 export function weekendWindow(now=new Date()){
  const p=tokyoDateParts(now),today=new Date(Date.UTC(p.year,p.month-1,p.day)),weekday=today.getUTCDay();
- const daysUntilFriday=weekday>=5?0:(5-weekday+7)%7;
- const friday=new Date(today.getTime()+daysUntilFriday*86400000);
+ const fridayOffset=weekday===6?-1:weekday===0?-2:weekday===5?0:5-weekday;
+ const friday=new Date(today.getTime()+fridayOffset*86400000);
  const monday=new Date(friday.getTime()+3*86400000);
  return {start:dateKey(friday),endExclusive:dateKey(monday),weekKey:dateKey(friday)};
 }
