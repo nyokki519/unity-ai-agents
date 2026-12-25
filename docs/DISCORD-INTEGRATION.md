@@ -32,7 +32,14 @@ GitHub Actionsで29コマンドを管理・登録する構成。既存の無関�
 | `/icebreaker` | 任意参加の会話テーマをチャンネルへ投稿 |
 | `/ops-help` | 運営コマンドと基本運用の案内（運営限定） |
 | `/event-checklist activity:` | 活動別のイベント準備チェックリスト（運営限定・表示のみ） |
-| `/event-retro` | 開催後の振り返りテンプレート（運営限定・表示のみ・保存なし） |\n| `/inquiry-log category:` | 匿名の問い合わせ分類を登録（運営限定） |\n| `/inquiry-queue` | 未解決問い合わせのID・分類・状態を確認（運営限定） |\n| `/inquiry-update case_id: status:` | 問い合わせ状態を更新（運営限定） |\n| `/event-create title: date: activity:` | イベント準備ボードを作成（運営限定） |\n| `/event-board` | イベント準備進捗を確認（運営限定） |\n| `/event-step event_id: step_id: status:` | 準備チェック項目を更新（運営限定） |\n| `/event-metrics` | Analyticsの集計値・改善候補を確認（運営限定） |
+| `/event-retro` | 開催後の振り返りテンプレート（運営限定・表示のみ・保存なし） |
+| `/inquiry-log category:` | 匿名の問い合わせ分類を登録（運営限定） |
+| `/inquiry-queue` | 未解決問い合わせのID・分類・状態を確認（運営限定） |
+| `/inquiry-update case_id: status:` | 問い合わせ状態を更新（運営限定） |
+| `/event-create title: date: activity:` | イベント準備ボードを作成（運営限定） |
+| `/event-board` | イベント準備進捗を確認（運営限定） |
+| `/event-step event_id: step_id: status:` | 準備チェック項目を更新（運営限定） |
+| `/event-metrics` | Analyticsの集計値・改善候補を確認（運営限定） |
 | `/event-draft` | 告知文の下書き生成（運営限定・ephemeral表示のみ。投稿は手動） |
 | `/agent-status` | AIエージェントの稼働状況（運営限定・ephemeral表示） |
 | `/approval-queue` | 承認待ち一覧（運営限定・ephemeral表示・閲覧専用） |
