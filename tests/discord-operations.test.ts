@@ -37,8 +37,16 @@ describe('privacy-minimized Discord operations',()=>{
   await expect(updateEventStep(s,'ABCD1234','missing','done')).rejects.toThrow('event_plan_missing');
  });
  it('returns aggregate Analytics metrics only',async()=>{
-  const result=await readEventMetrics({observedAt:'2026-12-25T10:00:00.000Z',syncStatus:'complete',events:4,pastEvents:2,upcomingEvents:2,bookings:{value:12,knownEvents:3,totalEvents:4},attendance:{value:8,knownEvents:2,totalEvents:4},pageviews:{value:100,knownEvents:4,totalEvents:4},findings:[]});
+  const result=await readEventMetrics({observedAt:'2026-12-25T10:00:00.000Z',syncStatus:'complete',events:4,pastEvents:2,upcomingEvents:2,bookings:{value:12,knownEvents:3,totalEvents:4},attendance:{value:8,knownEvents:2,totalEvents:4},pageviews:{value:100,knownEvents:4,totalEvents:4},eventDetails:[{applications:5,firstTime:2,repeat:1,memberHistoryComplete:true},{applications:null,firstTime:null,repeat:null,memberHistoryComplete:false}],findings:[]});
   expect(result).toMatchObject({available:true,bookings:{value:12},attendance:{value:8},pageviews:{value:100}});
-  expect(JSON.stringify(result)).not.toContain('userId');
+  expect(result).toMatchObject({applications:{value:5,knownEvents:1,totalEvents:2},firstTime:{value:2,knownEvents:1,totalEvents:1},repeat:{value:1,knownEvents:1,totalEvents:1},repeatHistoryCoverage:{knownEvents:1,totalEvents:2}});expect(JSON.stringify(result)).not.toContain('userId');
+ });
+
+ it('shows official Analytics events separately from manual checklists',async()=>{
+  const store=memory(),manual=await createEventPlan(store,{title:'Manual plan',date:'2027-01-12',activity:'cafe'});
+  const result=await listEventPlans(store,{observedAt:'2026-12-25T10:00:00.000Z',syncStatus:'partial',eventDetails:[{eventId:'a'.repeat(64),title:'Tunagate event',startsAt:'2027-01-10T10:00:00+09:00',status:'open',capacity:20,applications:8,bookingsActive:7,cancelled:1,attended:null,pageviews:120,firstTime:null,repeat:null,memberHistoryComplete:false}]});
+  expect(result.items[0]?.id).toBe(manual.id);
+  expect(result).toMatchObject({sourceSyncStatus:'partial',sourceTotal:1,sourceEvents:[{eventId:'a'.repeat(64),title:'Tunagate event',applications:8,bookingsActive:7,capacity:20,attended:null,firstTime:null,repeat:null}]});
+  expect(JSON.stringify(result)).not.toContain('participantName');
  });
 });

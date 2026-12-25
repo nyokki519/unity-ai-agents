@@ -29,8 +29,23 @@ export async function createEventPlan(storage:StoragePort,input:{title:string;da
  if(title.length<2||!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||!Number.isFinite(Date.parse(input.date+'T00:00:00Z'))||new Date(input.date+'T00:00:00Z').toISOString().slice(0,10)!==input.date||!activities.has(input.activity))throw new Error('event_plan_invalid');
  return storage.transaction(async s=>{const rows=validEvents(await s.get(EVENTS));const record:EventPlan={id:makeId(),title,date:input.date,activity:input.activity,createdAt:now.toISOString(),updatedAt:now.toISOString(),steps:stepTemplates.map(x=>({...x,status:'todo'}))};rows.push(record);await s.put(EVENTS,rows.slice(-80));return record;});
 }
-export async function listEventPlans(storage:StoragePort){
- return storage.transaction(async s=>{const rows=validEvents(await s.get(EVENTS));return {total:rows.length,items:rows.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10).map(x=>({id:x.id,title:x.title,date:x.date,activity:x.activity,progress:x.steps.filter(y=>y.status==='done').length,totalSteps:x.steps.length,status:x.steps.every(y=>y.status==='done')?'ready':x.steps.some(y=>y.status!=='todo')?'in_progress':'preparing',steps:x.steps}))};});
+export async function listEventPlans(storage:StoragePort,snapshot:unknown=null){
+ return storage.transaction(async s=>{
+  const rows=validEvents(await s.get(EVENTS)),source=snapshot&&typeof snapshot==='object'?snapshot as Record<string,unknown>:{};
+  const details=Array.isArray(source.eventDetails)?source.eventDetails.filter((x):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)): [];
+  const sourceEvents=details.filter(x=>typeof x.eventId==='string'&&typeof x.title==='string'&&typeof x.startsAt==='string'&&Number.isFinite(Date.parse(x.startsAt))).slice(0,20).map(x=>({
+   eventId:String(x.eventId),title:String(x.title).slice(0,100),date:String(x.startsAt).slice(0,10),
+   status:['cancelled','completed','open','closed','scheduled'].includes(String(x.status))?String(x.status):'unknown',
+   capacity:typeof x.capacity==='number'?x.capacity:null,applications:typeof x.applications==='number'?x.applications:null,
+   bookingsActive:typeof x.bookingsActive==='number'?x.bookingsActive:null,cancelled:typeof x.cancelled==='number'?x.cancelled:null,
+   attended:typeof x.attended==='number'?x.attended:null,pageviews:typeof x.pageviews==='number'?x.pageviews:null,
+   firstTime:x.memberHistoryComplete===true&&typeof x.firstTime==='number'?x.firstTime:null,
+   repeat:x.memberHistoryComplete===true&&typeof x.repeat==='number'?x.repeat:null,
+   memberHistoryComplete:x.memberHistoryComplete===true
+  }));
+  return {total:rows.length,sourceTotal:details.length,sourceSyncStatus:source.syncStatus??'unknown',sourceObservedAt:source.observedAt??null,sourceEvents,
+   items:rows.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10).map(x=>({id:x.id,title:x.title,date:x.date,activity:x.activity,progress:x.steps.filter(y=>y.status==='done').length,totalSteps:x.steps.length,status:x.steps.every(y=>y.status==='done')?'ready':x.steps.some(y=>y.status!=='todo')?'in_progress':'preparing',steps:x.steps}))};
+ });
 }
 export async function updateEventStep(storage:StoragePort,eventId:string,stepId:string,status:string,now=new Date()){
  if(!/^[A-Z0-9]{6,8}$/.test(eventId)||!['todo','in_progress','done'].includes(status))throw new Error('event_step_invalid');
@@ -39,7 +54,13 @@ export async function updateEventStep(storage:StoragePort,eventId:string,stepId:
 export async function readEventMetrics(snapshot:unknown){
  if(!snapshot||typeof snapshot!=='object')return {available:false,reason:'analytics_snapshot_missing'};
  const s=snapshot as Record<string,unknown>,metric=(key:string)=>{const v=s[key];if(!v||typeof v!=='object')return null;const m=v as Record<string,unknown>;return {value:typeof m.value==='number'?m.value:null,knownEvents:typeof m.knownEvents==='number'?m.knownEvents:0,totalEvents:typeof m.totalEvents==='number'?m.totalEvents:0};};
- return {available:true,observedAt:typeof s.observedAt==='string'?s.observedAt:null,syncStatus:s.syncStatus??'unknown',events:s.events??null,pastEvents:s.pastEvents??null,upcomingEvents:s.upcomingEvents??null,bookings:metric('bookings'),attendance:metric('attendance'),pageviews:metric('pageviews'),findings:Array.isArray(s.findings)?s.findings.slice(0,5).map((x:Record<string,unknown>)=>({kind:x.kind,priority:x.priority,title:x.title,check:x.check})):[]};
+ const details=Array.isArray(s.eventDetails)?s.eventDetails.filter((x):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)):[];
+ const sum=(key:string,eligible:(x:Record<string,unknown>)=>boolean=()=>true)=>{const rows=details.filter(x=>eligible(x)&&typeof x[key]==='number'&&Number.isSafeInteger(x[key])&&(x[key] as number)>=0);return {value:rows.length?rows.reduce((n,x)=>n+(x[key] as number),0):null,knownEvents:rows.length,totalEvents:details.filter(eligible).length};};
+ const historyEligible=(x:Record<string,unknown>)=>x.memberHistoryComplete===true;
+ return {available:true,observedAt:typeof s.observedAt==='string'?s.observedAt:null,syncStatus:s.syncStatus??'unknown',events:s.events??null,pastEvents:s.pastEvents??null,upcomingEvents:s.upcomingEvents??null,
+  bookings:metric('bookings'),attendance:metric('attendance'),pageviews:metric('pageviews'),applications:sum('applications'),firstTime:sum('firstTime',historyEligible),repeat:sum('repeat',historyEligible),
+  repeatHistoryCoverage:{knownEvents:details.filter(historyEligible).length,totalEvents:details.length},
+  findings:Array.isArray(s.findings)?s.findings.slice(0,5).map((x:Record<string,unknown>)=>({kind:x.kind,priority:x.priority,title:x.title,check:x.check})):[]};
 }
 
 export async function operationsOverview(storage:StoragePort,now=new Date()){

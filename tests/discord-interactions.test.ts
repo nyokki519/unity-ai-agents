@@ -204,7 +204,7 @@ describe('Discord HTTP interactions',()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'event-metrics'}}),f.publicKey,f.now,{operations:async()=>({available:true,observedAt:'2026-12-25T10:00:00Z',syncStatus:'complete',events:3,pastEvents:1,upcomingEvents:2,bookings:{value:9,knownEvents:2,totalEvents:3},attendance:{value:7,knownEvents:1,totalEvents:3},pageviews:{value:90,knownEvents:3,totalEvents:3},findings:[]})});
   const payload=await response.json();
-  expect(payload.data.content).toContain('申込：9');
+  expect(payload.data.content).toContain('予約中：9');
   expect(payload.data.content).toContain('参加：7');
   expect(payload.data.content).toContain('PV：90');
  });
