@@ -63,6 +63,7 @@ export interface DiscordAskServices {
  approvalQueue?: ()=>Promise<DiscordApprovalQueue>;
  incidentSummary?: ()=>Promise<DiscordIncidentSummary>;
  weeklyReport?: ()=>Promise<DiscordWeeklyReport>;
+ operations?: (action:string,input?:Record<string,string>)=>Promise<Record<string,unknown>>;
  waitUntil?: (promise:Promise<unknown>)=>void;
 }
 
@@ -266,6 +267,47 @@ export async function handleDiscordInteraction(
     '','※個人名・連絡先・健康情報・個別相談内容は記録しないでください。参加人数や費用は公式記録と照合し、推測値を実績として扱わないでください。このコマンドはテンプレート表示のみで、記録保存や投稿は行いません。'
    ].join('\n');
    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content,flags:EPHEMERAL_FLAG}});
+  }
+  if(['inquiry-log','inquiry-queue','inquiry-update','event-create','event-board','event-step','event-metrics'].includes(String(data.name))){
+   if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
+   if(!services.operations)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'運営データ機能に接続できません。管理画面を確認してください。',flags:EPHEMERAL_FLAG}});
+   try{
+    if(data.name==='inquiry-log'){
+     const category=interactionOption(data,'category'),result=await services.operations('inquiry_create',{category});
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**匿名問い合わせ案件を登録しました**\\n案件ID：'+String(result.id)+'\\n分類：'+String(result.category)+'\\n状態：未対応\\n\\n※相談本文・DiscordユーザーID・連絡先は保存していません。相談内容の詳細は公式フォーム／LINEで受け付けてください。',flags:EPHEMERAL_FLAG}});
+    }
+    if(data.name==='inquiry-queue'){
+     const result=await services.operations('inquiry_list'),items=Array.isArray(result.items)?result.items as Record<string,unknown>[]:[];
+     const lines=items.map(x=>String(x.id)+' · '+String(x.category)+' · '+String(x.status)+' · '+String(x.createdAt).slice(0,10));
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity 問い合わせ対応キュー**','未解決：'+String(result.total??0),'未対応：'+String((result.counts as Record<string,unknown>|undefined)?.open??0)+' / 対応中：'+String((result.counts as Record<string,unknown>|undefined)?.inProgress??0)+' / 要フォロー：'+String((result.counts as Record<string,unknown>|undefined)?.followUp??0),'',...(lines.length?lines:['未解決案件はありません。']),'','状態更新：/inquiry-update','※匿名の分類・状態のみ。相談本文や個人情報は表示・保存しません。'].join('\\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
+    }
+    if(data.name==='inquiry-update'){
+     const caseId=interactionOption(data,'case_id').toUpperCase(),status=interactionOption(data,'status'),result=await services.operations('inquiry_update',{caseId,status});
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'案件 '+String(result.id)+' の状態を「'+String(result.status)+'」に更新しました。',flags:EPHEMERAL_FLAG}});
+    }
+    if(data.name==='event-create'){
+     const result=await services.operations('event_create',{title:interactionOption(data,'title'),date:interactionOption(data,'date'),activity:interactionOption(data,'activity')});
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'**イベント運営ボードを作成しました**\\nID：'+String(result.id)+'\\n企画：'+String(result.title)+'\\n開催日：'+String(result.date)+'\\n準備項目：6件\\n\\n/event-board で進捗確認、/event-step で更新できます。\\n※参加者情報・申込・決済・告知投稿は扱いません。',flags:EPHEMERAL_FLAG}});
+    }
+    if(data.name==='event-board'){
+     const result=await services.operations('event_list'),items=Array.isArray(result.items)?result.items as Record<string,unknown>[]:[];
+     const lines=items.map(x=>String(x.id)+' · '+String(x.date)+' · '+String(x.title)+' · '+String(x.progress)+'/'+String(x.totalSteps)+' · '+String(x.status));
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity イベント運営ボード**',...(lines.length?lines:['イベント計画はまだありません。']),'','/event-create で計画作成、/event-step で準備項目を更新。','項目ID：announce / venue / staff / reminder / materials / closeout','※このボードは運営用チェックリストです。公式申込情報の代替にはなりません。'].join('\\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
+    }
+    if(data.name==='event-step'){
+     const result=await services.operations('event_step',{eventId:interactionOption(data,'event_id').toUpperCase(),stepId:interactionOption(data,'step_id'),status:interactionOption(data,'status')});
+     return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'イベント '+String(result.id)+' の準備項目 '+String(result.step)+' を更新しました。\\n進捗：'+String(result.progress)+'/'+String(result.totalSteps),flags:EPHEMERAL_FLAG}});
+    }
+    const result=await services.operations('event_metrics');
+    if(result.available!==true)return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'Analytics集計はまだ取得できません。日次同期の状態を確認してください。',flags:EPHEMERAL_FLAG}});
+    const metric=(key:string,label:string)=>{const m=result[key] as Record<string,unknown>|null;return label+'：'+(m?.value??'未取得')+'（対象 '+String(m?.knownEvents??0)+'/'+String(m?.totalEvents??0)+' 件）';};
+    const findings=Array.isArray(result.findings)?(result.findings as Record<string,unknown>[]).map(x=>'・'+String(x.title)+'：'+String(x.check)): [];
+    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:['**Unity Analytics 集計サマリー**','同期状態：'+String(result.syncStatus),'更新観測：'+String(result.observedAt??'不明'),'イベント数：'+String(result.events??'未取得')+'（過去 '+String(result.pastEvents??'—')+' / 今後 '+String(result.upcomingEvents??'—')+'）',metric('bookings','申込'),metric('attendance','参加'),metric('pageviews','PV'),'','**確認候補**',...(findings.length?findings:['現時点で表示できる指摘はありません。']),'','※個人単位の情報は含まず、公式Analyticsの集計値のみ表示します。'].join('\\n').slice(0,1900),flags:EPHEMERAL_FLAG}});
+   }catch(error){
+    const message=error instanceof Error?error.message:'';
+    const text=message.includes('missing')?'対象が見つかりません。IDを確認してください。':message.includes('invalid')?'入力内容を確認してください。':'運営データを処理できませんでした。時間をおいて再度お試しください。';
+    return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:text,flags:EPHEMERAL_FLAG}});
+   }
   }
   if(data.name==='event-checklist'){
    if(!isUnityManager(payload))return json({type:DISCORD_CHANNEL_MESSAGE_RESPONSE_TYPE,data:{content:'このコマンドはUnityの運営メンバーのみ利用できます。',flags:EPHEMERAL_FLAG}});
