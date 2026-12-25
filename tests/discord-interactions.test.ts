@@ -44,14 +44,59 @@ describe('Discord HTTP interactions',()=>{
  it('returns an ephemeral read-only agent summary to a Unity server manager',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'agent-status'}}),f.publicKey,f.now,{
-   agentStatus:async()=>{calls++;return {stopped:false,tasks:{open:4,failed:1,awaitingHuman:2,overdue:1,stalled:3},experiments:{total:5,planned:2,implemented:1,evaluated:2},daily:{status:'success',created:2,startedAt:'2026-12-25T00:00:00.000Z'},integrations:{analytics:true,github:false}};}
+   agentStatus:async()=>{calls++;return {stopped:false,tasks:{open:4,failed:1,awaitingHuman:2,awaitingApproval:1,approvalExpired:2,overdue:1,stalled:3},roadmap:{open:3,overdue:1},experiments:{total:5,planned:2,implemented:1,evaluated:2},daily:{status:'success',created:2,startedAt:'2026-12-25T00:00:00.000Z'},integrations:{analytics:true,github:false}};}
   });
   const payload=await response.json();
   expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
-  expect(payload.data.content).toContain('未完了 4');expect(payload.data.content).toContain('期限超過 1');
+  expect(payload.data.content).toContain('未完了 4');expect(payload.data.content).toContain('期限超過 1');expect(payload.data.content).toContain('重要操作の承認待ち 1');expect(payload.data.content).toContain('承認期限切れ履歴 2');expect(payload.data.content).toContain('改善ロードマップ: 未完了 3 / 期限超過 1');
   expect(payload.data.content).toContain('実施前 2');expect(payload.data.content).toContain('Analytics 接続確認済み');
   expect(payload.data.content).toContain('タスク名・依頼内容・参加者情報は表示しません');
   expect(calls).toBe(1);
+ });
+ it('returns the latest saved weekly report privately to a manager without triggering new work',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'agent-report'}}),f.publicKey,f.now,{
+   weeklyReport:async()=>{calls++;return {report:{week:{start:'2026-12-21',end:'2026-12-27'},status:'posted',aiStatus:'succeeded',updatedAt:'2026-12-28T00:35:00.000Z',content:'予約合計: 5\\n実参加合計: 2'}};}
+  });
+  const payload=await response.json();expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('対象期間：2026-12-21〜2026-12-27');expect(payload.data.content).toContain('Discord投稿済み');expect(payload.data.content).toContain('予約合計: 5');
+  expect(payload.data.content).toContain('再分析・再投稿は行いません');expect(calls).toBe(1);
+ });
+ it('denies weekly report access to non-managers without calling the report service',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'agent-report'}}),f.publicKey,f.now,{weeklyReport:async()=>{calls++;return {report:null};}});
+  expect((await response.json()).data.content).toContain('運営メンバーのみ');expect(calls).toBe(0);
+ });
+ it('returns a private incident summary with metadata only to a manager',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'incident'}}),f.publicKey,f.now,{
+   incidentSummary:async()=>{calls++;return {total:2,unresolved:1,items:[{key:'discord',status:'warning',occurrenceCount:3,lastSeenAt:'2026-12-25T10:00:00.000Z',resolved:false}]};}
+  });
+  const payload=await response.json();expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('記録 2件 / 未解決 1件');expect(payload.data.content).toContain('discord');expect(payload.data.content).toContain('3回');
+  expect(payload.data.content).not.toContain('participant');expect(payload.data.content).toContain('自由記述は含みません');expect(calls).toBe(1);
+ });
+ it('denies incident history to non-managers',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'incident'}}),f.publicKey,f.now,{incidentSummary:async()=>{calls++;return {total:0,unresolved:0,items:[]};}});
+  expect((await response.json()).data.content).toContain('運営メンバーのみ');expect(calls).toBe(0);
+ });
+ it('returns a private approval queue with minimal metadata to a manager',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'approval-queue'}}),f.publicKey,f.now,{
+   approvalQueue:async()=>{calls++;return {total:1,items:[{id:'ab12cd34',priority:1,createdAt:'2026-12-25T10:00:00.000Z'}]};}
+  });
+  const payload=await response.json();expect(response.status).toBe(200);expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('承認待ち 1件');expect(payload.data.content).toContain('ab12cd34');expect(payload.data.content).toContain('優先度 P1');
+  expect(payload.data.content).not.toContain('instruction');expect(payload.data.content).toContain('承認や実行はできません');expect(calls).toBe(1);
+ });
+ it('denies approval queue access to non-managers and outside the Unity guild',async()=>{
+  const f=await fixture();let calls=0;
+  const service={approvalQueue:async()=>{calls++;return {total:0,items:[]};}};
+  const denied=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'approval-queue'}}),f.publicKey,f.now,service);
+  expect((await denied.json()).data.content).toContain('運営メンバーのみ');
+  const wrongGuild=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'111111111111111111',member:{permissions:'8'},data:{name:'approval-queue'}}),f.publicKey,f.now,service);
+  expect((await wrongGuild.json()).data.content).toContain('運営メンバーのみ');expect(calls).toBe(0);
  });
  it('denies agent status to non-managers and never calls the status service',async()=>{
   const f=await fixture();let calls=0;
@@ -134,7 +179,7 @@ describe('Discord HTTP interactions',()=>{
   expect(response.status).toBe(200);
   const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});
-  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
+  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/start','/icebreaker','/ops-help','/event-checklist','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
  });
  it('answers the rules command privately with Unity-specific community boundaries',async()=>{
   const f=await fixture();
@@ -217,4 +262,68 @@ describe('Discord HTTP interactions',()=>{
   expect(await wrongApp.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('処理できません')}});
  });
 
+ it('provides a private, low-pressure first-visit path',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'start'}}),f.publicKey,f.now);
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('初参加・ひとり参加も歓迎');
+  expect(payload.data.content).toContain('自己紹介や発言は強制ではありません');
+  expect(payload.data.content).toContain('公式申込ページ');
+ });
+ it('posts an optional public conversation prompt without mentions',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'icebreaker'}}),f.publicKey,f.now);
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{allowed_mentions:{parse:[]}}});
+  expect(payload.data.flags).toBeUndefined();
+  expect(payload.data.content).toContain('答えたい人だけ');
+ });
+ it('keeps conversation prompts inside the Unity guild',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'111111111111111111',data:{name:'icebreaker'}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('Unityサーバー内')}});
+ });
+ it('returns a cafe event preparation checklist only to managers',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'event-checklist',options:[{name:'activity',type:3,value:'cafe'}]}}),f.publicKey,f.now);
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('イベント準備チェックリスト：カフェ会');
+  expect(payload.data.content).toContain('集合場所・終了時刻');
+  expect(payload.data.content).toContain('予約可否');
+  expect(payload.data.content).toContain('申込・決済・参加確定・告知送信は行いません');
+ });
+ it('denies event preparation checklists to ordinary members',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'event-checklist',options:[{name:'activity',type:3,value:'cafe'}]}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営メンバーのみ')}});
+ });
+ it('returns operations guidance only to managers',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'8'},data:{name:'ops-help'}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営コマンド案内')}});
+ });
+ it('creates a private event announcement draft for a Unity manager without posting it',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'event-draft',options:[
+   {name:'title',type:3,value:'昼カフェ交流会'},{name:'date',type:3,value:'1/10（土）'},{name:'time',type:3,value:'14:00〜16:00'},{name:'venue',type:3,value:'大井町駅周辺'},{name:'fee',type:3,value:'1,500円'},{name:'signup_url',type:3,value:'https://example.com/signup'},{name:'notes',type:3,value:'初参加歓迎'}
+  ]}}),f.publicKey,f.now);
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64,allowed_mentions:{parse:[]}}});
+  expect(payload.data.content).toContain('昼カフェ交流会');expect(payload.data.content).toContain('https://example.com/signup');
+  expect(payload.data.content).toContain('投稿前に日時');
+ });
+ it('denies event announcement drafts to non-managers',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{name:'event-draft'}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('運営メンバーのみ')}});
+ });
+ it('rejects non-HTTPS event signup links',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'event-draft',options:[
+   {name:'title',type:3,value:'イベント'},{name:'date',type:3,value:'1/10'},{name:'time',type:3,value:'14:00'},{name:'venue',type:3,value:'大井町'},{name:'fee',type:3,value:'無料'},{name:'signup_url',type:3,value:'http://example.com'}
+  ]}}),f.publicKey,f.now);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64,content:expect.stringContaining('HTTPSリンク')}});
+ });
 });

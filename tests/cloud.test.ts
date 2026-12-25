@@ -80,8 +80,45 @@ describe('cloud console security and persistence',()=>{
   const response=await app.fetch(req('/_internal/discord-agent-status',undefined,{Authorization:'Bearer '+token}));
   expect(response.status).toBe(200);
   const summary=await response.json() as {stopped:boolean;tasks:{open:number;failed:number;overdue:number;stalled:number};experiments:{total:number};daily:unknown;integrations:{analytics:boolean;github:boolean}};
-  expect(summary).toMatchObject({stopped:false,tasks:{open:0,failed:0,overdue:0,stalled:0},experiments:{total:0},daily:null,integrations:{analytics:false,github:false}});
+  expect(summary).toMatchObject({stopped:false,tasks:{open:0,failed:0,awaitingApproval:0,overdue:0,stalled:0},roadmap:{open:0,overdue:0},experiments:{total:0},daily:null,integrations:{analytics:false,github:false}});
   expect(JSON.stringify(summary)).not.toContain('instruction');
+ });
+ it('exposes the saved weekly report only through the authenticated Discord bridge',async()=>{
+  const storage=new MemoryStorage(),app=new CloudConsole(storage,env);
+  storage.data.set('unity-weekly-2026-12-21',{week:{start:'2026-12-21',end:'2026-12-27'},status:'posted',startedAt:'2026-12-28T00:30:00.000Z',content:'予約合計: 5',messageId:'987654321098765432',aiStatus:'succeeded',updatedAt:'2026-12-28T00:35:00.000Z'});
+  expect((await app.fetch(req('/_internal/discord-weekly-report'))).status).toBe(401);
+  const response=await app.fetch(req('/_internal/discord-weekly-report',undefined,{Authorization:'Bearer '+token}));
+  expect(response.status).toBe(200);expect(await response.json()).toMatchObject({report:{week:{start:'2026-12-21',end:'2026-12-27'},status:'posted',content:'予約合計: 5'}});
+ });
+ it('exposes only a minimal authenticated incident summary to the Discord bridge',async()=>{
+  const storage=new MemoryStorage(),app=new CloudConsole(storage,env);
+  storage.data.set('system-incidents-v1',{version:1,items:[{id:'123e4567-e89b-12d3-a456-426614174000',key:'discord',status:'warning',firstSeenAt:'2026-12-25T09:00:00.000Z',lastSeenAt:'2026-12-25T10:00:00.000Z',occurrenceCount:2,resolvedAt:null,transitions:[{at:'2026-12-25T09:00:00.000Z',status:'warning'}],responseEvents:[]}]});
+  expect((await app.fetch(req('/_internal/discord-incidents'))).status).toBe(401);
+  const response=await app.fetch(req('/_internal/discord-incidents',undefined,{Authorization:'Bearer '+token}));
+  expect(response.status).toBe(200);
+  const summary=await response.json() as {total:number;unresolved:number;items:{key:string;status:string;occurrenceCount:number;resolved:boolean}[]};
+  expect(summary).toMatchObject({total:1,unresolved:1,items:[{key:'discord',status:'warning',occurrenceCount:2,resolved:false}]});
+  expect(JSON.stringify(summary)).not.toContain('responseEvents');expect(JSON.stringify(summary)).not.toContain('participant');
+ });
+ it('exposes only a minimal authenticated approval queue to the Discord bridge',async()=>{
+  const app=new CloudConsole(new MemoryStorage(),env);
+  expect((await app.fetch(req('/_internal/discord-approval-queue'))).status).toBe(401);
+  const headers=await login(app);
+  const created=await app.fetch(req('/api/tasks',{instruction:'本番デプロイして',idempotencyKey:'approval-queue-test'},headers));
+  expect(created.status).toBe(201);
+  const response=await app.fetch(req('/_internal/discord-approval-queue',undefined,{Authorization:'Bearer '+token}));
+  expect(response.status).toBe(200);
+  const queue=await response.json() as {total:number;items:{id:string;priority:number;createdAt:string}[]};
+  expect(queue.total).toBe(1);expect(queue.items).toHaveLength(1);expect(queue.items[0]).toMatchObject({priority:2});
+  expect(queue.items[0]!.id).toHaveLength(8);expect(JSON.stringify(queue)).not.toContain('本番デプロイ');
+ });
+ it('protects the scheduled watchdog endpoint and never reruns daily work',async()=>{
+  const app=new CloudConsole(new MemoryStorage(),env);
+  const unauthorized=await app.fetch(new Request(origin+'/_internal/daily-watchdog',{method:'POST',headers:{Origin:origin}}));
+  expect(unauthorized.status).toBe(401);
+  const authorized=await app.fetch(new Request(origin+'/_internal/daily-watchdog',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token}}));
+  expect(authorized.status).toBe(200);
+  expect(await authorized.json()).toMatchObject({status:'watchdog_checked',alert:{status:'discord_not_configured'}});
  });
  it('keeps login throttling across restarts and rejects oversized bodies',async()=>{
   const storage=new MemoryStorage();for(let i=0;i<5;i++)expect((await new CloudConsole(storage,env).fetch(req('/api/login',{token:'wrong'}))).status).toBe(401);

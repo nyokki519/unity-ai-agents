@@ -1,4 +1,5 @@
 import {recordOperationDay} from './operations-history.js';
+import {runOperationsAlert} from './operations-alert.js';
 import {automationHealth} from './automation-health.js';
 import {runFreeAI,type AIPort} from './free-ai.js';
 import {runDaily,DAILY_KEY,DailyRecord} from './daily.js';
@@ -10,13 +11,14 @@ import type {StateStore} from './state-store.js';
 import {Engine} from './engine.js';
 import {GitHubReader,syncGitHub} from './github.js';
 import {view} from './view.js';
-import {runWeeklyReport} from './weekly-report.js';
+import {runWeeklyReport,readLatestWeeklyReport} from './weekly-report.js';
 import {assertNoCredentials} from './input-safety.js';
 import {readExperiments,createExperiment,markExperimentImplemented,addExperimentFollowup,effectSummary} from './experiments.js';
 import {systemDiagnostics} from './system-diagnostics.js';
 import {recordSystemIncidents,recordIncidentResponse,readSystemIncidents} from './incidents.js';
 import {buildIncidentInsights,buildIncidentRecommendations} from './incident-insights.js';
 import {readImprovementRoadmap,addRoadmapRecommendation,updateRoadmapItem} from './improvement-roadmap.js';
+import {runAutonomousOperations} from './autonomous-operations.js';
 
 export interface StoragePort {
  get<T>(key:string):Promise<T|undefined>;
@@ -69,15 +71,37 @@ export class CloudConsole {
   if(path==='/_internal/discord-agent-status'){
    if(req.method!=='GET'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
    try{
-    const state=await this.store.read(),summary=view(state),experiments=await readExperiments(this.storage),dailyValue=await this.storage.get(DAILY_KEY),daily=dailyValue?DailyRecord.parse(dailyValue):null;
+    await this.engine.expireApprovals();const state=await this.store.read(),summary=view(state),experiments=await readExperiments(this.storage),dailyValue=await this.storage.get(DAILY_KEY),daily=dailyValue?DailyRecord.parse(dailyValue):null;const roadmap=await readImprovementRoadmap(this.storage),today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     return json({
      stopped:state.stopped,
-     tasks:{open:summary.taskOverview.open,failed:summary.taskOverview.failed,awaitingHuman:summary.taskOverview.awaitingHuman,overdue:summary.taskOverview.overdue.count,stalled:summary.taskOverview.stagnation.items.length},
+     tasks:{open:summary.taskOverview.open,failed:summary.taskOverview.failed,awaitingHuman:summary.taskOverview.awaitingHuman,awaitingApproval:state.tasks.filter(task=>task.status==='awaiting_approval').length,approvalExpired:state.approvals.filter(approval=>approval.status==='expired').length,overdue:summary.taskOverview.overdue.count,stalled:summary.taskOverview.stagnation.items.length},roadmap:{open:roadmap.filter(item=>['planned','in_progress'].includes(item.status)).length,overdue:roadmap.filter(item=>['planned','in_progress'].includes(item.status)&&!!item.dueDate&&item.dueDate<today).length},
      experiments:{total:experiments.length,planned:experiments.filter(x=>x.status==='planned').length,implemented:experiments.filter(x=>x.status==='implemented').length,evaluated:experiments.filter(x=>x.status==='evaluated').length},
      daily:daily?{status:daily.status,created:daily.created,startedAt:daily.startedAt}:null,
      integrations:{analytics:!!state.analytics?.snapshot&&!state.analytics.error,github:!!state.github?.snapshot&&!state.github.error}
     });
    }catch{return json({error:'status_unavailable'},503);}
+  }
+  if(path==='/_internal/discord-approval-queue'){
+   if(req.method!=='GET'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
+   try{
+    await this.engine.expireApprovals();
+    const state=await this.store.read();
+    const pending=state.tasks.filter(task=>task.status==='awaiting_approval');
+    const items=pending.sort((a,b)=>a.priority-b.priority||a.createdAt.localeCompare(b.createdAt)).slice(0,10).map(task=>({id:task.id.slice(0,8),priority:task.priority,createdAt:task.createdAt}));
+    return json({total:pending.length,items});
+   }catch{return json({error:'approval_queue_unavailable'},503);}
+  }
+  if(path==='/_internal/discord-weekly-report'){
+   if(req.method!=='GET'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
+   try{return json({report:await readLatestWeeklyReport(this.storage)});}catch{return json({error:'weekly_report_unavailable'},503);}
+  }
+  if(path==='/_internal/discord-incidents'){
+   if(req.method!=='GET'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
+   try{
+    const incidents=await readSystemIncidents(this.storage);
+    const items=incidents.sort((a,b)=>b.lastSeenAt.localeCompare(a.lastSeenAt)).slice(0,5).map(item=>({key:item.key,status:item.status,occurrenceCount:item.occurrenceCount,lastSeenAt:item.lastSeenAt,resolved:item.resolvedAt!==null}));
+    return json({total:incidents.length,unresolved:incidents.filter(item=>item.resolvedAt===null).length,items});
+   }catch{return json({error:'incident_history_unavailable'},503);}
   }
   if(path==='/_internal/discord-ai-claim'){
    if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
@@ -96,7 +120,8 @@ export class CloudConsole {
     return json({allowed});
    }catch{return json({error:'request_invalid'},400);}
   }
-  if(path==='/_internal/daily'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{const previous=await this.storage.get(DAILY_KEY);if(previous)await recordOperationDay(this.store,DailyRecord.parse(previous)).catch(()=>null);const daily=await runDaily(this.store,this.storage,this.env.UNITY_ANALYTICS_READ_TOKEN??'');if(['success','partial'].includes(daily.status))await runFreeAI(this.store,this.env.AI,this.env.UNITY_FREE_CLOUD_CONFIRMED==='true');const history=await recordOperationDay(this.store,daily).catch(()=>({status:'blocked'}));return json({...daily,history});}catch{return json({error:'daily_run_failed'},503);}}
+  if(path==='/_internal/daily'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{const previous=await this.storage.get(DAILY_KEY);if(previous)await recordOperationDay(this.store,DailyRecord.parse(previous)).catch(()=>null);const daily=await runDaily(this.store,this.storage,this.env.UNITY_ANALYTICS_READ_TOKEN??'');if(['success','partial'].includes(daily.status))await runFreeAI(this.store,this.env.AI,this.env.UNITY_FREE_CLOUD_CONFIRMED==='true');const history=await recordOperationDay(this.store,daily).catch(()=>({status:'blocked'}));const discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===origin;const alert=await runOperationsAlert(this.store,this.storage,daily,this.env.DISCORD_BOT_TOKEN??'',!!this.env.AI,discordReady).then(value=>value).catch(()=>({status:'failed'}));const operations=await runAutonomousOperations(this.store,this.storage,daily,!!this.env.AI,discordReady).catch(()=>({status:'failed',created:0,blocked:1}));return json({...daily,history,alert,operations});}catch{return json({error:'daily_run_failed'},503);}}
+  if(path==='/_internal/daily-watchdog'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{const value=await this.storage.get(DAILY_KEY),daily=value?DailyRecord.parse(value):null;const discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===origin;const alert=await runOperationsAlert(this.store,this.storage,daily,this.env.DISCORD_BOT_TOKEN??'',!!this.env.AI,discordReady).then(result=>result).catch(()=>({status:'failed'}));const operations=await runAutonomousOperations(this.store,this.storage,daily,!!this.env.AI,discordReady).catch(()=>({status:'failed',created:0,blocked:1}));return json({status:'watchdog_checked',alert,operations});}catch{return json({error:'watchdog_failed'},503);}}
   if(path==='/_internal/weekly-report'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{return json(await runWeeklyReport(this.store,this.storage,this.env.AI,this.env.DISCORD_BOT_TOKEN??''));}catch{return json({error:'weekly_report_failed'},503);}}
   if(path==='/api/health'&&req.method==='GET')return json({status:'cloud_ready'});
   try{
@@ -132,7 +157,7 @@ export class CloudConsole {
     return json({ok:true},200,{'Set-Cookie':'unity_session=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'});
    }
    if(path==='/api/state'&&req.method==='GET'){
-    const rawState=await this.store.read(),data=view(rawState),last=await this.storage.get(DAILY_KEY),daily=last?DailyRecord.parse(last):null,experiments=await readExperiments(this.storage),automation=automationHealth(rawState,daily,!!this.env.AI),discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===url.origin;const diagnostics=systemDiagnostics(rawState,daily,!!this.env.AI,discordReady),incidentHistory=await recordSystemIncidents(this.storage,diagnostics.items),incidentInsights=buildIncidentInsights(incidentHistory.items),incidentRecommendations=buildIncidentRecommendations(diagnostics.items,incidentHistory.items);return json({...data,experiments:experiments.map(item=>({...item,effect:effectSummary(item)})),freeAIConfigured:!!this.env.AI,automation:{schedule:'毎日07:40（日本時間）',lastRun:daily,health:automation},systemDiagnostics:diagnostics,incidentHistory:incidentHistory.items,incidentHistoryStatus:incidentHistory.recordingStatus,incidentInsights,incidentRecommendations,improvementRoadmap:await readImprovementRoadmap(this.storage),usage:{...data.usage,mode:'cloud_rules_only',cloudUsage:null}});
+    await this.engine.expireApprovals();const rawState=await this.store.read(),data=view(rawState),last=await this.storage.get(DAILY_KEY),daily=last?DailyRecord.parse(last):null,experiments=await readExperiments(this.storage),automation=automationHealth(rawState,daily,!!this.env.AI),discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===url.origin;const diagnostics=systemDiagnostics(rawState,daily,!!this.env.AI,discordReady),incidentHistory=await recordSystemIncidents(this.storage,diagnostics.items),incidentInsights=buildIncidentInsights(incidentHistory.items),incidentRecommendations=buildIncidentRecommendations(diagnostics.items,incidentHistory.items);return json({...data,experiments:experiments.map(item=>({...item,effect:effectSummary(item)})),freeAIConfigured:!!this.env.AI,automation:{schedule:'毎日07:40（日本時間）',lastRun:daily,health:automation},systemDiagnostics:diagnostics,incidentHistory:incidentHistory.items,incidentHistoryStatus:incidentHistory.recordingStatus,incidentInsights,incidentRecommendations,improvementRoadmap:await readImprovementRoadmap(this.storage),usage:{...data.usage,mode:'cloud_rules_only',cloudUsage:null}});
    }
    if(req.method!=='POST')return json({error:'not_found'},404);
    if(path==='/api/roadmap'&&req.method==='POST'){
@@ -168,14 +193,14 @@ export class CloudConsole {
     if(!finding)return json({error:'github_finding_missing'},400);const ci=finding.kind==='ci_failure';
     return json(await this.engine.createAndAdvance({instruction:ci?`GitHub CI run #${finding.number}の失敗原因を調査して`:`GitHub Issue #${finding.number}の対応状況を確認して`,priority:ci?1:2,idempotencyKey:'github-source-'+finding.key.replace(':','-')}));
    }
-   const match=path.match(/^\/api\/tasks\/([0-9a-f-]{36})\/(pause|resume|handoff|approve)$/);
+   const match=path.match(/^\/api\/tasks\/([0-9a-f-]{36})\/(pause|resume|handoff|approve|reject)$/);
    if(match){const id=z.uuid().parse(match[1]);switch(match[2]){
     case 'pause':return json(await this.engine.pause(id));case 'resume':return json(await this.engine.resume(id));case 'handoff':return json(await this.engine.handoff(id,await readBody(req)));
-    case 'approve':{const input=z.object({operationHash:z.string().regex(/^[a-f0-9]{64}$/)}).strict().parse(await readBody(req));const a=await this.engine.approve(id,input.operationHash);return json({id:a.id,expiresAt:a.expiresAt,executable:false});}
+    case 'approve':{const input=z.object({operationHash:z.string().regex(/^[a-f0-9]{64}$/)}).strict().parse(await readBody(req));const a=await this.engine.approve(id,input.operationHash);return json({id:a.id,expiresAt:a.expiresAt,executable:false});}case 'reject':return json(await this.engine.rejectApproval(id));
    }}
    return json({error:'not_found'},404);
   }catch(e){
-   const safe=new Set(['request_invalid','secret_detected','repository_not_allowed','idempotency_conflict','dependency_missing','task_capacity_exceeded','request_capacity_exceeded','audit_capacity_exceeded','history_capacity_exceeded','handoff_not_expected','task_not_pauseable','task_not_resumable','approval_target_changed','approval_invalid','state_capacity_exceeded','session_capacity','experiment_idempotency_conflict','experiment_capacity_exceeded','experiment_not_planned','experiment_not_implemented','experiment_reading_capacity','incident_not_found','incident_response_capacity','roadmap_capacity','roadmap_not_found','roadmap_date_invalid']);
+   const safe=new Set(['request_invalid','secret_detected','repository_not_allowed','idempotency_conflict','dependency_missing','task_capacity_exceeded','request_capacity_exceeded','audit_capacity_exceeded','history_capacity_exceeded','handoff_not_expected','task_not_pauseable','task_not_resumable','approval_target_changed','approval_invalid','approval_not_expected','approval_already_active','approval_capacity_exceeded','state_capacity_exceeded','session_capacity','experiment_idempotency_conflict','experiment_capacity_exceeded','experiment_not_planned','experiment_not_implemented','experiment_reading_capacity','incident_not_found','incident_response_capacity','roadmap_capacity','roadmap_not_found','roadmap_date_invalid']);
    const code=e instanceof Error?e.message:'';return json({error:e instanceof z.ZodError?'request_invalid':safe.has(code)?code:'operation_failed'},e instanceof z.ZodError||safe.has(code)?400:503);
   }
  }

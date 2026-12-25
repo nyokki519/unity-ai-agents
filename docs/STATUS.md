@@ -1,3 +1,23 @@
+## Scheduled autonomous operations planner (2026-12-25 JST・PR #54)
+- Runs after the 07:40 JST daily Analytics workflow and during the 08:15 JST watchdog.
+- Reuses deterministic system diagnostics and bounded incident history to add actionable P0/P1/P2 recommendations to the internal improvement roadmap.
+- Roadmap items are deduplicated by source key; existing tasks are not duplicated on watchdog reruns.
+- No AI inference/API calls, task execution, service repair, settings changes, role changes, participant messaging, or external writes. The planner only records aggregate incident metadata and internal roadmap entries.
+- Human operators still decide whether to execute, publish, deploy, pay, or change permissions.
+
+## Missed daily run watchdog (2026-12-25 JST・CI verified; PR #54 Draft)
+- Adds a second scheduled check at 08:15 JST, separate from the 07:40 JST Analytics run, so a missed daily invocation can be detected even when the primary Cron does not execute.
+- The watchdog reads the existing daily record only; it does not rerun Analytics, AI, task creation, or queue execution.
+- A missing or previous-day daily record after 08:00 JST is elevated to a warning and passed through the existing private-channel alert gate. Existing per-JST-day deduplication and channel privacy checks remain in force.
+- UTC Cron expressions: `40 22 * * *` (07:40 JST), `15 23 * * *` (08:15 JST), and `30 23 * * SUN` (08:30 JST weekly report).
+- Uses the existing `DISCORD_BOT_TOKEN` Worker Secret for staff-only channel delivery; if absent, delivery remains disabled. No new secret value was created, no paid service, Gateway, privileged intent, participant data, automatic repair, public announcement, or production deployment.
+
+## Daily autonomous operations alert (2026-12-25 JST・CI verified; PR #54 Draft)
+- Adds a bounded daily diagnostic alert after the scheduled Analytics run. Only warning/critical system metadata is eligible.
+- Sends at most one message per JST day to the exact private `#bot・障害通知` channel after verifying that `@everyone` is denied View Channel. Missing, duplicate, or public channels fail closed.
+- Uses Discord nonce deduplication and disables mentions. No participant messages, IDs, application data, personal data, automatic repair, role changes, public posts, or member broadcasts.
+- No new permissions, paid services, or changes to Unity MIX/Analytics/Supabase data.
+
 ## Incident response outcome tracking (2026-12-25 JST・production deployed)
 - PR #38 merged as `0486114c5b15c16172e8c75ad5d020628fad4212`. Verification run `51685141557` passed tests, typecheck, build, Wrangler dry-run, and Worker/SQLite smoke. A first typecheck caught missing initialization for new records; fixed and verified on the passing run.
 - Extends the separate `system-incidents-v1` records with up to 10 structured response events per incident. Each event records timestamp, action category, and outcome category only.

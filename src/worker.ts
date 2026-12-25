@@ -1,6 +1,6 @@
 import {CloudConsole,type CloudEnv,type StoragePort} from './cloud.js';
 import {handleDiscordInteraction} from './discord-interactions.js';
-import type {DiscordAgentStatus} from './discord-interactions.js';
+import type {DiscordAgentStatus,DiscordApprovalQueue,DiscordIncidentSummary,DiscordWeeklyReport} from './discord-interactions.js';
 interface Context {storage:StoragePort;blockConcurrencyWhile<T>(fn:()=>Promise<T>):Promise<T>}
 interface Env extends CloudEnv {
  CONSOLE:{idFromName(name:string):unknown;get(id:unknown):{fetch(req:Request):Promise<Response>}};
@@ -16,9 +16,9 @@ export class UnityConsole {
 export default {
  async scheduled(event:{cron?:string},env:Env):Promise<void>{
   if(env.UNITY_FREE_CLOUD_CONFIRMED!=='true'||(env.UNITY_ADMIN_TOKEN?.length??0)<32||!env.UNITY_PUBLIC_ORIGIN?.startsWith('https://'))return;
-  const weekly=event.cron==='30 23 * * SUN',path=weekly?'/_internal/weekly-report':'/_internal/daily';
+  const weekly=event.cron==='30 23 * * SUN',watchdog=event.cron==='15 23 * * *',path=weekly?'/_internal/weekly-report':watchdog?'/_internal/daily-watchdog':'/_internal/daily';
   const req=new Request(env.UNITY_PUBLIC_ORIGIN+path,{method:'POST',headers:{Origin:env.UNITY_PUBLIC_ORIGIN,Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN}});
-  const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(req);if(!response.ok)throw new Error(weekly?'weekly_report_failed':'daily_run_failed');
+  const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(req);if(!response.ok)throw new Error(weekly?'weekly_report_failed':watchdog?'daily_watchdog_failed':'daily_run_failed');
  },
  async fetch(request:Request,env:Env,ctx?:{waitUntil(promise:Promise<unknown>):void}):Promise<Response>{
   const url=new URL(request.url);
@@ -29,6 +29,27 @@ export default {
   if(url.pathname==='/api/discord/interactions')return handleDiscordInteraction(request,env.DISCORD_PUBLIC_KEY,undefined,{
    ai:env.AI,
    freeConfirmed:env.UNITY_FREE_CLOUD_CONFIRMED==='true',
+   weeklyReport:async()=>{
+    if(!env.UNITY_ADMIN_TOKEN||!env.UNITY_PUBLIC_ORIGIN||env.UNITY_FREE_CLOUD_CONFIRMED!=='true')throw new Error('weekly_report_not_configured');
+    const internal=new Request(env.UNITY_PUBLIC_ORIGIN+'/_internal/discord-weekly-report',{method:'GET',headers:{Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN}});
+    const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(internal);
+    if(!response.ok)throw new Error('weekly_report_unavailable');
+    return await response.json() as DiscordWeeklyReport;
+   },
+   incidentSummary:async()=>{
+    if(!env.UNITY_ADMIN_TOKEN||!env.UNITY_PUBLIC_ORIGIN||env.UNITY_FREE_CLOUD_CONFIRMED!=='true')throw new Error('incident_history_not_configured');
+    const internal=new Request(env.UNITY_PUBLIC_ORIGIN+'/_internal/discord-incidents',{method:'GET',headers:{Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN}});
+    const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(internal);
+    if(!response.ok)throw new Error('incident_history_unavailable');
+    return await response.json() as DiscordIncidentSummary;
+   },
+   approvalQueue:async()=>{
+    if(!env.UNITY_ADMIN_TOKEN||!env.UNITY_PUBLIC_ORIGIN||env.UNITY_FREE_CLOUD_CONFIRMED!=='true')throw new Error('approval_queue_not_configured');
+    const internal=new Request(env.UNITY_PUBLIC_ORIGIN+'/_internal/discord-approval-queue',{method:'GET',headers:{Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN}});
+    const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(internal);
+    if(!response.ok)throw new Error('approval_queue_unavailable');
+    return await response.json() as DiscordApprovalQueue;
+   },
    agentStatus:async()=>{
     if(!env.UNITY_ADMIN_TOKEN||!env.UNITY_PUBLIC_ORIGIN||env.UNITY_FREE_CLOUD_CONFIRMED!=='true')throw new Error('status_not_configured');
     const origin=env.UNITY_PUBLIC_ORIGIN;

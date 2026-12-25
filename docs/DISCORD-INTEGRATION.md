@@ -7,12 +7,12 @@ Unity Discordは既存の `unity-ai-agents` Cloudflare WorkerでDiscord HTTP Int
 - Endpoint: `POST https://unity-ai-agents.kukki519.workers.dev/api/discord/interactions`
 - Discord署名: Ed25519検証、timestamp ±300秒、本文64KB上限。
 - Gateway常駐接続・Message Content Intent・DM監視は使用しません。
-- Discord Bot tokenはコマンド登録時のみGitHub Actions Secretから使用し、Workerへ渡しません。
+- Discord Bot tokenはGitHub Actionsのコマンド登録に加え、スタッフ限定の運営アラートと週次レポート送信にWorker Secret `DISCORD_BOT_TOKEN` として使用します。参加者へのDMや一斉送信には使用しません。
 - Workerの通常更新は同じWorker/既存Durable Object namespaceを維持し、`keep_vars: true` でDashboard設定を保持します。
 
 ## 登録済みコマンド
 
-GitHub Actionsで11コマンドを登録済み。無関係なglobal commandは保持します。
+GitHub Actionsで20コマンドを管理・登録する構成。既存の無関係なglobal commandは保持します。
 
 | コマンド | 内容 |
 |---|---|
@@ -27,8 +27,23 @@ GitHub Actionsで11コマンドを登録済み。無関係なglobal commandは�
 | `/rules` | コミュニティルール |
 | `/ping` | 接続確認 |
 | `/serverid` | サーバーIDをephemeral表示 |
+| `/start` | 初参加者向けの最初の一歩ガイド |
+| `/icebreaker` | 任意参加の会話テーマをチャンネルへ投稿 |
+| `/ops-help` | 運営コマンドと基本運用の案内（運営限定） |
+| `/event-checklist activity:` | 活動別のイベント準備チェックリスト（運営限定・表示のみ） |
+| `/event-draft` | 告知文の下書き生成（運営限定・ephemeral表示のみ。投稿は手動） |
+| `/agent-status` | AIエージェントの稼働状況（運営限定・ephemeral表示） |
+| `/approval-queue` | 承認待ち一覧（運営限定・ephemeral表示・閲覧専用） |
+| `/incident` | 直近の診断・障害履歴（運営限定・ephemeral表示・閲覧専用） |
+| `/agent-report` | 保存済み週次運営レポート（運営限定・ephemeral表示・閲覧専用。再分析・再投稿なし） |
 
-案内系コマンドはephemeral応答です。Unityはカフェや趣味を楽しむ普通のコミュニティであり、恋活・マッチング用途として案内しません。
+案内系コマンドはephemeral応答です。運営系コマンドは管理権限を確認し、閲覧専用の一覧には参加者情報やタスク本文を含めません。Unityはカフェや趣味を楽しむ普通のコミュニティであり、恋活・マッチング用途として案内しません。
+
+## 自動運営アラート
+- 毎日07:40 JSTのAnalytics定期処理後に診断アラートと自律運営プランナーを実行し、08:15 JSTにも独立したwatchdogを実行します。両方の実行で、集計診断とインシデント履歴から未登録の要対応項目を内部改善ロードマップへ冪等登録します。watchdogは当日の定期処理記録がない場合も検知し、`#bot・障害通知` にスタッフ向けの集計アラートを最大1件/日投稿します。
+- 投稿先はGuild内で同名チャンネルが一つだけ存在し、`@everyone` のView Channelが明示的に拒否されている場合のみ使用します。確認できない場合は送信を停止します。
+- 内容はシステム名・状態・確認手順だけで、参加者の発言、ID、申込情報、個人情報は含めません。メンションは無効化し、Discord nonceで重複投稿を防ぎます。
+- 自動修復、ロール変更、公開チャンネル投稿、参加者DM、一斉連絡は行いません。緊急停止状態もスタッフ向けに通知します。
 
 ## AI conciergeの制限
 
@@ -56,6 +71,7 @@ Cloudflare Dashboard → Workers & Pages → `unity-ai-agents` → Settings → 
 - `UNITY_ADMIN_TOKEN`: 32文字以上のランダム値。Worker Secretとして設定。
 - `UNITY_PUBLIC_ORIGIN`: `https://unity-ai-agents.kukki519.workers.dev`（末尾スラッシュなし）。
 - `UNITY_FREE_CLOUD_CONFIRMED`: CloudflareアカウントがWorkers Freeであることを確認した場合のみ `true`。
+- `DISCORD_BOT_TOKEN`: 運営限定アラート・週次レポート送信に使うBot token。未設定ならDiscord通知は送信されません。値はチャットやGitHubへ貼らず、Cloudflare Secretに設定してください。
 
 Wrangler設定のWorkers AI bindingとSQLite Durable Object bindingも必要です。Free契約を確認できない場合はAI機能・定期処理を有効化しないでください。Paidへの自動切替や有料fallbackはありません。
 

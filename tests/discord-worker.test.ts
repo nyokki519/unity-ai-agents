@@ -54,4 +54,14 @@ describe('Discord Worker route integration',()=>{
   expect(missing.status).toBe(503);
   expect(await missing.json()).toEqual({status:'discord_not_ready'});
  });
+ it('routes the independent 08:15 JST watchdog cron to the read-only watchdog endpoint',async()=>{
+  const calls:Request[]=[];
+  const forward=vi.fn(async(request:Request)=>{calls.push(request);return new Response(JSON.stringify({status:'watchdog_checked'}));});
+  const env={UNITY_FREE_CLOUD_CONFIRMED:'true',UNITY_ADMIN_TOKEN:'x'.repeat(40),UNITY_PUBLIC_ORIGIN:'https://unity.example',CONSOLE:{idFromName:vi.fn(()=> 'fixed'),get:vi.fn(()=>({fetch:forward}))}} as never;
+  await worker.scheduled({cron:'15 23 * * *'},env);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]!.url).toBe('https://unity.example/_internal/daily-watchdog');
+  expect(calls[0]!.method).toBe('POST');
+ });
+
 });

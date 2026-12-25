@@ -132,23 +132,32 @@ A custom join-event bot therefore requires a deliberate architecture change:
 
 ### Phase B — member experience
 - Native welcome / onboarding / rules / interest roles.
+- `/start` first-visit guide with optional, low-pressure next steps.
+- `/icebreaker` user-invoked public conversation prompt; no scheduled posting or forced participation.
 - Add /events as read-only cards only after a trusted, read-only Unity event data source is verified.
 - Add /activity or /interests only if native onboarding cannot meet the requirement.
 - Add event reminder opt-ins only with explicit consent and unsubscribe controls.
 
 ### Phase C — community engagement
-- Lightweight polls and icebreakers with rate limits and opt-out.
+- `/icebreaker` is available only when a member explicitly invokes it; prompts are optional and never scheduled automatically.
+- Lightweight polls and other icebreakers with rate limits and opt-out.
 - Board-game / cafe / reading group prompts.
 - Scheduled community prompts only after timezone, frequency, and opt-out behavior are tested.
 - No timer pressure or forced participation.
 
-### Phase D — Unity integrations
+### Phase D — organizer workflows
+- `/ops-help` documents organizer-only commands and operating boundaries.
+- `/event-checklist activity:` provides an ephemeral, activity-specific preparation checklist for cafe, board games, darts, reading, latte art, futsal, exchange meetups, and seasonal events.
+- Checklists are read-only guidance; no event publication, booking, payment, role change, DM, or participant-data collection.
+- Future inquiry triage and event publication workflows require a reviewed data source, retention policy, permission checks, and explicit human confirmation.
+
+### Phase E — Unity integrations
 - Link Unity member identity only through opt-in, short-lived, single-use linking codes.
 - Never assume Discord ID equals Unity member ID.
 - Unity MIX deep links only after confirming stable public URLs and safe room creation semantics.
 - Analytics only from aggregated, consented, minimized activity; do not collect raw message content or infer personal attributes.
 
-### Phase E — custom Gateway (optional)
+### Phase F — custom Gateway (optional)
 - Only if native Discord features are insufficient.
 - Document the exact reason, required events/intents, hosting, uptime, free quota, cost ceiling, secret storage, and failure mode.
 - Implement member join/leave events idempotently, retry-safe, and scoped to the configured guild ID.
