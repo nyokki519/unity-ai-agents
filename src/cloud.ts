@@ -268,7 +268,7 @@ export class CloudConsole {
    if(path==='/api/run')return json(await this.engine.runNext());
    if(path==='/api/stop'){const input=z.object({stopped:z.boolean()}).strict().parse(await readBody(req));if(access.limited&&!input.stopped)return json({error:'rate_limited'},429);return json(await this.engine.stop(input.stopped));}
    if(path==='/api/analytics/sync')return json(await syncAndPlanAnalytics(this.store,this.env.UNITY_ANALYTICS_READ_TOKEN??''));
-   if(path==='/api/github/sync')return json(await syncGitHub(this.store,new GitHubReader(fetch,()=>new Date(),'')));
+   if(path==='/api/github/sync'){const workerFetch:typeof fetch=(input,init)=>fetch(input,init);return json(await syncGitHub(this.store,new GitHubReader(workerFetch,()=>new Date(),'')));}
    if(path==='/api/github/tasks'){
     const input=z.object({key:z.string().max(120)}).strict().parse(await readBody(req));const finding=(await this.store.read()).github?.snapshot?.findings.find(f=>f.key===input.key);
     if(!finding)return json({error:'github_finding_missing'},400);const ci=finding.kind==='ci_failure';
