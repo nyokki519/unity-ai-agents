@@ -3,7 +3,8 @@ const iso=z.iso.datetime({offset:true});
 const issueSchema=z.object({number:z.number().int().positive(),title:z.string().max(2000),updated_at:iso,comments:z.number().int().nonnegative(),assignees:z.array(z.unknown()).max(100),labels:z.array(z.unknown()).max(100),state:z.literal('open'),pull_request:z.unknown().optional()});
 const runSchema=z.object({id:z.number().int().positive(),workflow_id:z.number().int().positive(),head_branch:z.string().max(300).nullable(),status:z.literal('completed'),conclusion:z.string().max(50).nullable(),created_at:iso});
 const Endpoint=z.enum(['repository','issues','workflow_runs']);
-const Diagnostic=z.object({stage:z.enum(['configuration','transport','http','body','json','schema']),tokenConfigured:z.boolean(),endpoint:Endpoint,errorName:z.string().max(40).nullable(),causeCode:z.string().max(50).nullable(),httpStatus:z.number().int().min(100).max(599).nullable(),requestId:z.string().max(80).nullable(),rateLimitRemaining:z.number().int().nonnegative().nullable(),retryAfterSeconds:z.number().int().nonnegative().nullable(),observedAt:z.string().datetime()}).strict();
+const HttpReason=z.enum(['rate_limit','secondary_rate_limit','token_permission','sso_required','ip_restriction','repository_access','other_forbidden','unknown']);
+const Diagnostic=z.object({stage:z.enum(['configuration','transport','http','body','json','schema']),tokenConfigured:z.boolean(),httpReason:HttpReason.nullable().default(null),endpoint:Endpoint,errorName:z.string().max(40).nullable(),causeCode:z.string().max(50).nullable(),httpStatus:z.number().int().min(100).max(599).nullable(),requestId:z.string().max(80).nullable(),rateLimitRemaining:z.number().int().nonnegative().nullable(),retryAfterSeconds:z.number().int().nonnegative().nullable(),observedAt:z.string().datetime()}).strict();
 export type GitHubDiagnosticData=z.infer<typeof Diagnostic>;
 const safeCauseCodes=new Set(['ETIMEDOUT','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT','ENOTFOUND','EAI_AGAIN','ECONNRESET','ECONNREFUSED','EHOSTUNREACH','ENETUNREACH','UND_ERR_SOCKET','CERT_HAS_EXPIRED','DEPTH_ZERO_SELF_SIGNED_CERT','UNABLE_TO_VERIFY_LEAF_SIGNATURE']);
 const safeErrorName=(error:unknown)=>error instanceof Error&&['TypeError','Error','TimeoutError','AbortError'].includes(error.name)?error.name:'Error';
@@ -13,12 +14,26 @@ const title=(text:string)=>text.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}
 export class GitHubReader{
  apiCalls=0;private remaining:number|null=null;private endpoint: z.infer<typeof Endpoint>='repository';diagnostic:GitHubDiagnosticData|null=null;
  constructor(private transport:typeof fetch=fetch,private clock=()=>new Date(),private token=process.env.UNITY_GITHUB_TOKEN??process.env.GITHUB_TOKEN??process.env.GH_TOKEN??''){}
- private record(stage:GitHubDiagnosticData['stage'],endpoint:z.infer<typeof Endpoint>,error:unknown=null,httpStatus:number|null=null,response?:Response){
+ private record(stage:GitHubDiagnosticData['stage'],endpoint:z.infer<typeof Endpoint>,error:unknown=null,httpStatus:number|null=null,response?:Response,httpReason:z.infer<typeof HttpReason>|null=null){
   const header=(name:string)=>{const value=response?.headers.get(name);return value&&/^[a-zA-Z0-9-]{1,80}$/.test(value)?value:null;};
   const remaining=response?.headers.get('x-ratelimit-remaining'),retry=response?.headers.get('retry-after');
   const parsedRemaining=remaining!==null&&Number.isSafeInteger(Number(remaining))&&Number(remaining)>=0?Number(remaining):null;
   const parsedRetry=retry!==null&&Number.isSafeInteger(Number(retry))&&Number(retry)>=0?Math.min(86400,Number(retry)):null;
-  this.diagnostic=Diagnostic.parse({stage,tokenConfigured:this.token.trim().length>0,endpoint,errorName:error?safeErrorName(error):null,causeCode:error?safeCauseCode(error):null,httpStatus,requestId:header('x-github-request-id'),rateLimitRemaining:parsedRemaining,retryAfterSeconds:parsedRetry,observedAt:this.clock().toISOString()});
+  this.diagnostic=Diagnostic.parse({stage,tokenConfigured:this.token.trim().length>0,httpReason,endpoint,errorName:error?safeErrorName(error):null,causeCode:error?safeCauseCode(error):null,httpStatus,requestId:header('x-github-request-id'),rateLimitRemaining:parsedRemaining,retryAfterSeconds:parsedRetry,observedAt:this.clock().toISOString()});
+ }
+ private async classifyHttp(response:Response):Promise<z.infer<typeof HttpReason>>{
+  let body='';
+  try{const reader=response.clone().body?.getReader();if(reader){let size=0;while(true){const part=await reader.read();if(part.done)break;const left=8192-size;body+=new TextDecoder().decode(part.value.subarray(0,Math.max(0,left)),{stream:true});size+=part.value.byteLength;if(size>=8192){await reader.cancel();break;}}}}
+  catch{/* Never let diagnostic parsing mask the original HTTP status. */}
+  const message=body.toLowerCase(),remaining=response.headers.get('x-ratelimit-remaining');
+  if(response.headers.has('x-github-sso')||message.includes('saml single sign-on')||message.includes('sso authorization'))return 'sso_required';
+  if(message.includes('ip allow list')||message.includes('ip address is not allowed')||message.includes('blocked by your organization'))return 'ip_restriction';
+  if(message.includes('secondary rate limit')||message.includes('abuse detection')||message.includes('temporarily rate limited'))return 'secondary_rate_limit';
+  if(remaining==='0'||message.includes('api rate limit exceeded'))return 'rate_limit';
+  if(message.includes('resource not accessible by personal access token')||message.includes('personal access token')||message.includes('must have admin rights to repository'))return 'token_permission';
+  if(message.includes('repository access blocked')||message.includes('not found'))return 'repository_access';
+  if(response.status===403)return 'other_forbidden';
+  return 'unknown';
  }
  private async get(endpoint:z.infer<typeof Endpoint>,suffix:string){
   this.endpoint=endpoint;
@@ -28,7 +43,7 @@ export class GitHubReader{
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
   let response:Response;try{response=await this.transport(`https://api.github.com/repos/${REPOSITORY}${suffix}`,{method:'GET',redirect:'manual',headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...this.token?{Authorization:'Bearer '+this.token}:{}},signal:controller.signal});}catch(error){this.record('transport',endpoint,error);throw new Error(fetchFailureCode(error));}finally{clearTimeout(timeout);}
   const remaining=response.headers.get('x-ratelimit-remaining');if(remaining!==null&&/^\d+$/.test(remaining))this.remaining=Number(remaining);
-  if(!response.ok||response.status<200||response.status>=300){this.record('http',endpoint,null,response.status,response);throw new Error(response.status>=300&&response.status<400?'github_redirect_rejected':'github_http_'+response.status);}
+  if(!response.ok||response.status<200||response.status>=300){const httpReason=await this.classifyHttp(response);this.record('http',endpoint,null,response.status,response,httpReason);throw new Error(response.status>=300&&response.status<400?'github_redirect_rejected':'github_http_'+response.status);}
   const reader=response.body?.getReader();if(!reader){this.record('body',endpoint);throw new Error('github_response_invalid');}
   const chunks:Uint8Array[]=[];let size=0;
   try{while(true){const result=await reader.read();if(result.done)break;size+=result.value.byteLength;if(size>1_000_000){await reader.cancel();this.record('body',endpoint);throw new Error('github_response_too_large');}chunks.push(result.value);}}catch(error){if(error instanceof Error&&error.message==='github_response_too_large')throw error;this.record('body',endpoint,error);throw new Error('github_response_invalid');}
