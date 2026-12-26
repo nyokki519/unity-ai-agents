@@ -3,7 +3,7 @@ const iso=z.iso.datetime({offset:true});
 const issueSchema=z.object({number:z.number().int().positive(),title:z.string().max(2000),updated_at:iso,comments:z.number().int().nonnegative(),assignees:z.array(z.unknown()).max(100),labels:z.array(z.unknown()).max(100),state:z.literal('open'),pull_request:z.unknown().optional()});
 const runSchema=z.object({id:z.number().int().positive(),workflow_id:z.number().int().positive(),head_branch:z.string().max(300).nullable(),status:z.literal('completed'),conclusion:z.string().max(50).nullable(),created_at:iso});
 const Endpoint=z.enum(['repository','issues','workflow_runs']);
-const Diagnostic=z.object({stage:z.enum(['configuration','transport','http','body','json','schema']),endpoint:Endpoint,errorName:z.string().max(40).nullable(),causeCode:z.string().max(50).nullable(),httpStatus:z.number().int().min(100).max(599).nullable(),requestId:z.string().max(80).nullable(),rateLimitRemaining:z.number().int().nonnegative().nullable(),retryAfterSeconds:z.number().int().nonnegative().nullable(),observedAt:z.string().datetime()}).strict();
+const Diagnostic=z.object({stage:z.enum(['configuration','transport','http','body','json','schema']),tokenConfigured:z.boolean(),endpoint:Endpoint,errorName:z.string().max(40).nullable(),causeCode:z.string().max(50).nullable(),httpStatus:z.number().int().min(100).max(599).nullable(),requestId:z.string().max(80).nullable(),rateLimitRemaining:z.number().int().nonnegative().nullable(),retryAfterSeconds:z.number().int().nonnegative().nullable(),observedAt:z.string().datetime()}).strict();
 export type GitHubDiagnosticData=z.infer<typeof Diagnostic>;
 const safeCauseCodes=new Set(['ETIMEDOUT','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT','ENOTFOUND','EAI_AGAIN','ECONNRESET','ECONNREFUSED','EHOSTUNREACH','ENETUNREACH','UND_ERR_SOCKET','CERT_HAS_EXPIRED','DEPTH_ZERO_SELF_SIGNED_CERT','UNABLE_TO_VERIFY_LEAF_SIGNATURE']);
 const safeErrorName=(error:unknown)=>error instanceof Error&&['TypeError','Error','TimeoutError','AbortError'].includes(error.name)?error.name:'Error';
@@ -18,7 +18,7 @@ export class GitHubReader{
   const remaining=response?.headers.get('x-ratelimit-remaining'),retry=response?.headers.get('retry-after');
   const parsedRemaining=remaining!==null&&Number.isSafeInteger(Number(remaining))&&Number(remaining)>=0?Number(remaining):null;
   const parsedRetry=retry!==null&&Number.isSafeInteger(Number(retry))&&Number(retry)>=0?Math.min(86400,Number(retry)):null;
-  this.diagnostic=Diagnostic.parse({stage,endpoint,errorName:error?safeErrorName(error):null,causeCode:error?safeCauseCode(error):null,httpStatus,requestId:header('x-github-request-id'),rateLimitRemaining:parsedRemaining,retryAfterSeconds:parsedRetry,observedAt:this.clock().toISOString()});
+  this.diagnostic=Diagnostic.parse({stage,tokenConfigured:this.token.trim().length>0,endpoint,errorName:error?safeErrorName(error):null,causeCode:error?safeCauseCode(error):null,httpStatus,requestId:header('x-github-request-id'),rateLimitRemaining:parsedRemaining,retryAfterSeconds:parsedRetry,observedAt:this.clock().toISOString()});
  }
  private async get(endpoint:z.infer<typeof Endpoint>,suffix:string){
   this.endpoint=endpoint;

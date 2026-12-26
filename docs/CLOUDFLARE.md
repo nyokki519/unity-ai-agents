@@ -17,6 +17,7 @@ Cloudflareの **Workers Free** アカウントのみ。Workers Paidや有料ア�
    - `UNITY_PUBLIC_ORIGIN`: 実URLの `https://unity-ai-agents.<subdomain>.workers.dev` の部分。末尾 `/` なし。
    - `UNITY_FREE_CLOUD_CONFIRMED`: Free契約を確認後のみ `true`。
    - `UNITY_ADMIN_TOKEN`: **Secret** として、32文字以上のランダムな値。パスワードマネージャーで保管。ローカル生成なら `openssl rand -hex 32`。Codexが生成する場合も秘密値はログやGitに残さない。
+   - `UNITY_GITHUB_TOKEN`: **Secret** としてfine-grained PATを登録。対象は `nyokki519/unity-ai-agents` のみ。読み取り対象に応じて Metadata / Issues / Actions を Read-only にする。値はGit・ログ・チャットに書かない。
 6. 設定をDeployし、実URLで未認証 `/api/state` が401、認証後の指示登録と再読込みが成功することを確認する。iPhone Safariで開き、共有→ホーム画面に追加でショートカットにできる。オフラインアプリではない。
 
 `keep_vars:true` でDashboardに設定した変数を保持する。自動デプロイのGitHub Actionsは追加していない。Worker secret、アカウント契約、実URLの確認が済むまでは公開完了と報告しない。
@@ -25,6 +26,6 @@ Cloudflareの **Workers Free** アカウントのみ。Workers Paidや有料ア�
 - 設定したHTTPS Originだけ許可。CookieはSecure/HttpOnly/SameSite=Strict、1時間。CSRFはメモリのみ。再読込み時は再ログイン。管理者secret変更で既存セッション失効。
 - セッション/ログイン制限はDOに保存され、再起動でリセットされない。ログイン5回/分、認証済みAPI120回/分・2000回/日。未認証の読取りは管理者の操作枠を消費しない。認証＋CSRFを満たす緊急停止・ログアウトはアプリ内上限時も許可（停止解除は制限対象）。プロバイダ自体の停止を回避できるものではない。攻撃でログイン不能になる場合は窓の更新を待つ。Cloudflareの追加防御はFree範囲を確認して所有者が設定する。
 - SQLiteのtransactionで状態を検証して原子的に保存。32KB以下の片に分割、500タスク/2MB/履歴1000件。満杯で停止し、自動削除しない。無期限のバックアップや改ざん防止台帳ではない。
-- Workerは常駐タスクを回さない。新規タスク登録時にそのタスクだけ最大3工程を自動実行する。手動の1工程実行も可能。引継ぎ・承認・依存待ち・失敗・停止は人の対応待ち。GitHub Actionsの日次結果とWorker保存状態は自動同期しない。GitHub読取りは公開repoを認証なしで取得するためGitHub側のIP制限で失敗する場合もある。
+- Workerは常駐タスクを回さない。新規タスク登録時にそのタスクだけ最大3工程を自動実行する。手動の1工程実行も可能。引継ぎ・承認・依存待ち・失敗・停止は人の対応待ち。GitHub Actionsの日次結果とWorker保存状態は自動同期しない。GitHub読取りは固定repoへのGETのみ。`UNITY_GITHUB_TOKEN` の実行時読み込み有無は失敗診断に真偽値だけを記録し、トークン値は保存しない。GitHub側のIP制限でも失敗する場合がある。
 - 監査は既存のtask/実行/承認ログ。指示本文・認証値・生エラーはconsoleに出さない。Cloudflare observabilityは初期OFF。
 - 認証情報を失った場合はDashboardでsecretを再設定する。secretをIssueに書かない。DO/Worker削除はデータ消失につながるため、自動で実行しない。
