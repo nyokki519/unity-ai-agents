@@ -31,7 +31,7 @@ export class GitHubReader{
   const title=(response.headers.get('content-type')??'').toLowerCase();if(!title.includes('html'))return 'cloudflare_other';
   return 'cloudflare_other';
  }
- private extractCloudflareErrorCode(body:string):string|null{const candidates:string[]=[];try{const parsed=JSON.parse(body) as {title?:unknown;type?:unknown};if(typeof parsed.title==='string')candidates.push(parsed.title);if(typeof parsed.type==='string')candidates.push(parsed.type);}catch{/* HTML or plain text response. */}candidates.push(body.slice(0,8192));for(const value of candidates){const match=value.match(/\berror\s*(?:code\s*)?[:#]?\s*(1\d{3}|52[0-6])\b/i)??value.match(/\/errors\/(1\d{3}|52[0-6])\b/i);if(match)return match[1];}return null;}
+ private extractCloudflareErrorCode(body:string):string|null{const candidates:string[]=[];try{const parsed=JSON.parse(body) as {title?:unknown;type?:unknown};if(typeof parsed.title==='string')candidates.push(parsed.title);if(typeof parsed.type==='string')candidates.push(parsed.type);}catch{/* HTML or plain text response. */}candidates.push(body.slice(0,8192));for(const value of candidates){const match=value.match(/\berror\s*(?:code\s*)?[:#]?\s*(1\d{3}|52[0-6])\b/i)??value.match(/\/errors\/(1\d{3}|52[0-6])\b/i);if(match)return match[1]??null;}return null;}
  private async classifyHttp(response:Response):Promise<z.infer<typeof HttpReason>>{
   let body='';
   try{const reader=response.clone().body?.getReader();if(reader){let size=0;while(true){const part=await reader.read();if(part.done)break;const left=8192-size;body+=new TextDecoder().decode(part.value.subarray(0,Math.max(0,left)),{stream:true});size+=part.value.byteLength;if(size>=8192){await reader.cancel();break;}}}}
