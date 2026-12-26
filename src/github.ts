@@ -4,7 +4,7 @@ const issueSchema=z.object({number:z.number().int().positive(),title:z.string().
 const runSchema=z.object({id:z.number().int().positive(),workflow_id:z.number().int().positive(),head_branch:z.string().max(300).nullable(),status:z.literal('completed'),conclusion:z.string().max(50).nullable(),created_at:iso});
 const Endpoint=z.enum(['repository','issues','workflow_runs']);
 const HttpReason=z.enum(['rate_limit','secondary_rate_limit','token_permission','sso_required','ip_restriction','repository_access','other_forbidden','unknown']);
-const Diagnostic=z.object({stage:z.enum(['configuration','transport','http','body','json','schema']),tokenConfigured:z.boolean(),httpReason:HttpReason.nullable().default(null),endpoint:Endpoint,errorName:z.string().max(40).nullable(),causeCode:z.string().max(50).nullable(),httpStatus:z.number().int().min(100).max(599).nullable(),requestId:z.string().max(80).nullable(),rateLimitRemaining:z.number().int().nonnegative().nullable(),retryAfterSeconds:z.number().int().nonnegative().nullable(),observedAt:z.string().datetime()}).strict();
+const Diagnostic=z.object({stage:z.enum(['configuration','transport','http','body','json','schema']),tokenConfigured:z.boolean(),httpReason:HttpReason.nullable().default(null),responseSource:z.enum(['github_api','edge_or_proxy','unknown']).nullable().default(null),responseServer:z.enum(['cloudflare','github','other','unknown']).nullable().default(null),responseContentType:z.enum(['json','html','text','other','unknown']).nullable().default(null),githubRequestIdPresent:z.boolean().default(false),endpoint:Endpoint,errorName:z.string().max(40).nullable(),causeCode:z.string().max(50).nullable(),httpStatus:z.number().int().min(100).max(599).nullable(),requestId:z.string().max(80).nullable(),rateLimitRemaining:z.number().int().nonnegative().nullable(),retryAfterSeconds:z.number().int().nonnegative().nullable(),observedAt:z.string().datetime()}).strict();
 export type GitHubDiagnosticData=z.infer<typeof Diagnostic>;
 const safeCauseCodes=new Set(['ETIMEDOUT','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT','ENOTFOUND','EAI_AGAIN','ECONNRESET','ECONNREFUSED','EHOSTUNREACH','ENETUNREACH','UND_ERR_SOCKET','CERT_HAS_EXPIRED','DEPTH_ZERO_SELF_SIGNED_CERT','UNABLE_TO_VERIFY_LEAF_SIGNATURE']);
 const safeErrorName=(error:unknown)=>error instanceof Error&&['TypeError','Error','TimeoutError','AbortError'].includes(error.name)?error.name:'Error';
@@ -15,11 +15,15 @@ export class GitHubReader{
  apiCalls=0;private remaining:number|null=null;private endpoint: z.infer<typeof Endpoint>='repository';diagnostic:GitHubDiagnosticData|null=null;
  constructor(private transport:typeof fetch=fetch,private clock=()=>new Date(),private token=process.env.UNITY_GITHUB_TOKEN??process.env.GITHUB_TOKEN??process.env.GH_TOKEN??''){}
  private record(stage:GitHubDiagnosticData['stage'],endpoint:z.infer<typeof Endpoint>,error:unknown=null,httpStatus:number|null=null,response?:Response,httpReason:z.infer<typeof HttpReason>|null=null){
-  const header=(name:string)=>{const value=response?.headers.get(name);return value&&/^[a-zA-Z0-9-]{1,80}$/.test(value)?value:null;};
+  const header=(name:string)=>{const value=response?.headers.get(name);return value&&/^[a-zA-Z0-9:-]{1,80}$/.test(value)?value:null;};
+  const rawServer=response?.headers.get('server')?.toLowerCase()??'',rawType=response?.headers.get('content-type')?.toLowerCase()??'',hasRequestId=!!response?.headers.get('x-github-request-id');
+  const responseServer: 'cloudflare'|'github'|'other'|'unknown'=!response?'unknown':rawServer.includes('cloudflare')?'cloudflare':rawServer.includes('github')?'github':rawServer?'other':'unknown';
+  const responseContentType: 'json'|'html'|'text'|'other'|'unknown'=!response?'unknown':rawType.includes('json')?'json':rawType.includes('html')?'html':rawType.startsWith('text/')?'text':rawType?'other':'unknown';
+  const responseSource: 'github_api'|'edge_or_proxy'|'unknown'=!response?'unknown':hasRequestId||responseServer==='github'?'github_api':responseServer==='cloudflare'||responseContentType==='html'?'edge_or_proxy':'unknown';
   const remaining=response?.headers.get('x-ratelimit-remaining'),retry=response?.headers.get('retry-after');
   const parsedRemaining=remaining!==null&&Number.isSafeInteger(Number(remaining))&&Number(remaining)>=0?Number(remaining):null;
   const parsedRetry=retry!==null&&Number.isSafeInteger(Number(retry))&&Number(retry)>=0?Math.min(86400,Number(retry)):null;
-  this.diagnostic=Diagnostic.parse({stage,tokenConfigured:this.token.trim().length>0,httpReason,endpoint,errorName:error?safeErrorName(error):null,causeCode:error?safeCauseCode(error):null,httpStatus,requestId:header('x-github-request-id'),rateLimitRemaining:parsedRemaining,retryAfterSeconds:parsedRetry,observedAt:this.clock().toISOString()});
+  this.diagnostic=Diagnostic.parse({stage,tokenConfigured:this.token.trim().length>0,httpReason,responseSource:response?responseSource:null,responseServer:response?responseServer:null,responseContentType:response?responseContentType:null,githubRequestIdPresent:hasRequestId,endpoint,errorName:error?safeErrorName(error):null,causeCode:error?safeCauseCode(error):null,httpStatus,requestId:header('x-github-request-id'),rateLimitRemaining:parsedRemaining,retryAfterSeconds:parsedRetry,observedAt:this.clock().toISOString()});
  }
  private async classifyHttp(response:Response):Promise<z.infer<typeof HttpReason>>{
   let body='';
@@ -30,7 +34,7 @@ export class GitHubReader{
   if(message.includes('ip allow list')||message.includes('ip address is not allowed')||message.includes('blocked by your organization'))return 'ip_restriction';
   if(message.includes('secondary rate limit')||message.includes('abuse detection')||message.includes('temporarily rate limited'))return 'secondary_rate_limit';
   if(remaining==='0'||message.includes('api rate limit exceeded'))return 'rate_limit';
-  if(message.includes('resource not accessible by personal access token')||message.includes('personal access token')||message.includes('must have admin rights to repository'))return 'token_permission';
+  if(message.includes('resource not accessible by personal access token')||message.includes('resource not accessible by integration')||message.includes('personal access token')||message.includes('bad credentials')||message.includes('requires authentication')||message.includes('must have admin rights to repository'))return 'token_permission';
   if(message.includes('repository access blocked')||message.includes('not found'))return 'repository_access';
   if(response.status===403)return 'other_forbidden';
   return 'unknown';
