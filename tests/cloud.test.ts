@@ -232,6 +232,22 @@ describe('cloud console security and persistence',()=>{
   expect(state.tasks[0]!.priority).toBe(1);expect(state.audit.some(item=>item.event==='task_priority_changed')).toBe(true);
  });
 
+ it('uses the optional Worker GitHub token for read-only API requests',async()=>{
+  const storage=new MemoryStorage(),githubToken='test-github-read-token-'+ 'x'.repeat(40),app=new CloudConsole(storage,{...env,UNITY_GITHUB_TOKEN:githubToken}),headers=await login(app);
+  const payloads=[{full_name:'nyokki519/unity-ai-agents',private:false},[],{workflow_runs:[]}];
+  const authorizations:string[]=[];
+  const workerFetch=vi.fn((_input:RequestInfo|URL,init?:RequestInit)=>{authorizations.push(new Headers(init?.headers).get('Authorization')??'');return Promise.resolve(Response.json(payloads.shift()));});
+  vi.stubGlobal('fetch',workerFetch);
+  try{
+   const response=await app.fetch(req('/api/github/sync',{},headers));
+   expect(response.status).toBe(200);
+   expect(await response.json()).toMatchObject({status:'success',apiCalls:3});
+   expect(workerFetch).toHaveBeenCalledTimes(3);
+   expect(authorizations).toEqual(Array(3).fill('Bearer '+githubToken));
+   expect(workerFetch.mock.calls.every(([,init])=>init?.method==='GET')).toBe(true);
+  }finally{vi.unstubAllGlobals();}
+ });
+
  it('invokes the Worker global fetch without binding the GitHubReader instance as its receiver',async()=>{
   const storage=new MemoryStorage(),app=new CloudConsole(storage,env),headers=await login(app);
   const payloads=[
