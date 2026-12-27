@@ -1,3 +1,10 @@
+## Operations command center and task queue (2026-12-28 JST・PR #93 merged / Worker deployed)
+- Adds an above-the-fold action center with open, overdue, human-review, and failed task counts, plus direct navigation to task, approval, diagnostics, and integration views.
+- Surfaces up to three fixed-text attention items; shortcuts navigate only and do not execute operations.
+- Adds task keyword / ID search and status filters while preserving the latest-50 display limit and existing task actions.
+- No new APIs, state fields, personal data, external writes, permissions, or paid services.
+- GitHub Actions verification passed; Worker deploy run #52189375261 succeeded, including readiness checks.
+
 ## Operations command center and task queue (2026-12-28 JST・実装中)
 - Adds an above-the-fold action center with open, overdue, human-review, and failed counts, plus direct navigation to task, approval, diagnostics, and integration views.
 - Adds a prioritized attention list using existing fixed-text guidance; shortcuts only navigate and do not execute operations.
