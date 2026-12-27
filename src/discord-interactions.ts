@@ -143,7 +143,7 @@ async function opsEventDetail(eventId:string,services:DiscordAskServices){
   return (done?'☑':inProgress?'◐':'□')+' '+String(step.label)+'（'+(done?'完了':inProgress?'進行中':'未着手')+'）';
  });
  const content=['**イベント準備ボード**',safeDraftField(String(event.title),80),'開催日：'+String(event.date),'進捗：'+String(event.progress)+'/'+String(event.totalSteps),'',...lines,'','各項目のボタンで「進行中・完了・未着手」を切り替えられます。','※実際に確認・対応できた項目だけを「完了」にしてください。'].join('\n');
- return {content,components:opsPanelComponents(opsButtonRows(buttons))};
+ return {content,components:opsPanelComponents(opsButtonRows(buttons),'events')};
 }
 async function opsInquiryDetail(caseId:string,services:DiscordAskServices){
  const result=await services.operations?.('inquiry_list'),items=Array.isArray(result?.items)?result.items as Record<string,unknown>[]:[];
@@ -151,7 +151,7 @@ async function opsInquiryDetail(caseId:string,services:DiscordAskServices){
  if(!item)return {content:'対象の問い合わせ案件が見つかりません。解決済み、または一覧から更新されています。',components:opsPanelComponents()};
  const statuses=[['in_progress','対応中',1],['follow_up','要フォロー',2],['resolved','解決',3]] as const;
  const buttons=statuses.map(([status,label,style])=>({type:2,style,label,custom_id:'unity_ops:inquiry_status:'+caseId+':'+status}));
- return {content:['**問い合わせ対応**','案件ID：'+caseId,'分類：'+String(item.category),'現在の状態：'+String(item.status),'登録日：'+String(item.createdAt??'').slice(0,10),'','更新する状態を選択してください。','※匿名ID・分類・状態のみ。相談本文や個人情報は表示しません。'].join('\n'),components:opsPanelComponents([{type:1,components:buttons}])};
+ return {content:['**問い合わせ対応**','案件ID：'+caseId,'分類：'+String(item.category),'現在の状態：'+String(item.status),'登録日：'+String(item.createdAt??'').slice(0,10),'','更新する状態を選択してください。','※匿名ID・分類・状態のみ。相談本文や個人情報は表示しません。'].join('\n'),components:opsPanelComponents([{type:1,components:buttons}],'inquiries')};
 }
 async function opsTaskDetail(taskId:string,services:DiscordAskServices){
  const item=await services.operations?.('task_detail',{taskId});
@@ -160,7 +160,7 @@ async function opsTaskDetail(taskId:string,services:DiscordAskServices){
  const mutable=['queued','blocked','paused','failed'].includes(String(item.status));
  const buttons=mutable?[1,2,3].map(priority=>({type:2,style:priority===Number(item.priority)?1:2,label:'優先度 P'+priority,custom_id:'unity_ops:task_priority:'+taskId+':'+priority})):[];
  const content=['**運営タスク詳細**','ID：'+String(item.id),'状態：'+String(item.status),'優先度：P'+String(item.priority),'作成：'+String(item.createdAt),'最終更新：'+String(item.updatedAt),'期限：'+String(item.dueAt??'未設定'),'試行回数：'+String(item.attempts),'処理エラー：'+String(item.error??'なし'),'','**工程**',...steps.map(step=>(step.status==='done'?'☑':'□')+' '+String(step.agent)+' / '+String(step.action)),'',mutable?'優先度を変更できます。実行・再試行は行いません。':'この状態では優先度を変更できません。'].join('\n');
- return {content,components:opsPanelComponents(buttons.length?[{type:1,components:buttons}]:[])};
+ return {content,components:opsPanelComponents(buttons.length?[{type:1,components:buttons}]:[],'tasks')};
 }
 function modalInput(data:Record<string,unknown>,customId:string):string{
  const visit=(value:unknown):string=>{
@@ -358,7 +358,7 @@ export async function handleDiscordInteraction(
    const view=customId.startsWith('unity_ops:')?customId.slice('unity_ops:'.length):'';
    if(!['home','events','inquiries','metrics','system','tasks','deadlines'].includes(view))return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この操作は利用できません。',components:[]}});
    const content=await opsPanelContent(view,services),rows=await opsPanelExtraRows(view,services);
-   return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content,components:opsPanelComponents(rows),allowed_mentions:{parse:[]}}});
+   return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content,components:opsPanelComponents(rows,view),allowed_mentions:{parse:[]}}});
   }catch{return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'運営データを取得・更新できませんでした。時間をおいて再度お試しください。',components:opsPanelComponents(),allowed_mentions:{parse:[]}}});}
  }
 
