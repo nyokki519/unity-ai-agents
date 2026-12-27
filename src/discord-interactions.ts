@@ -177,7 +177,7 @@ async function opsPanelContent(view:string,services:DiscordAskServices):Promise<
  if(view==='home'){
   const x=await services.operations('overview');
   const overdue=Number(x.overdueEventPlans??0),open=Number(x.openInquiries??0),unassigned=Number(x.unassignedInquiries??0),active=Number(x.activeEventPlans??0);
-  return ['**UNITY / 運営ホーム**','いま確認が必要なことを、ここからすぐ開けます。','', '**対応が必要**', '📨 問い合わせ　**'+String(open)+'件**（未着手 '+String(unassigned)+'件）', (overdue>0?'⚠️':'📅')+' イベント準備　**'+String(active)+'件**（期限超過 '+String(overdue)+'件）', '', '**使い方**','上の「ホーム・イベント・問い合わせ・分析」から主要画面へ移動できます。','下段にはタスク・期限・システムの管理機能をまとめています。','', overdue>0?'⚠️ 期限超過の準備があります。「期限」を確認してください。':open>0?'問い合わせが残っています。「問い合わせ」から対応できます。':'現在、優先対応が必要な項目はありません。'].join('\\n');
+  return ['**UNITY / 運営ホーム**','いま確認が必要なことを、ここからすぐ開けます。','', '**対応が必要**', '📨 問い合わせ　**'+String(open)+'件**（未着手 '+String(unassigned)+'件）', (overdue>0?'⚠️':'📅')+' イベント準備　**'+String(active)+'件**（期限超過 '+String(overdue)+'件）', '', '**使い方**','上の「ホーム・イベント・問い合わせ・分析」から主要画面へ移動できます。','下段にはタスク・期限・システムの管理機能をまとめています。','', overdue>0?'⚠️ 期限超過の準備があります。「期限」を確認してください。':open>0?'問い合わせが残っています。「問い合わせ」から対応できます。':'現在、優先対応が必要な項目はありません。'].join('\n');
  }
  if(view==='events'){
   const x=await services.operations('event_list');
