@@ -17,7 +17,7 @@ const options={outboundService:async request=>{
 let mf=new Miniflare(convertV4MiniflareOptions(options));
 const post=(path,body,headers={})=>mf.dispatchFetch(origin+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
 try{
- const html=await mf.dispatchFetch(origin+'/');assert.equal(html.status,200);assert.match(await html.text(),/Unity AI Agents/);assert.match(html.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
+ const html=await mf.dispatchFetch(origin+'/');assert.equal(html.status,200);assert.match(await html.text(),/Unity Operations/);assert.match(html.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
  assert.equal((await mf.dispatchFetch(origin+'/api/state')).status,401);
  const login=await post('/api/login',{token});assert.equal(login.status,200);assert.match(login.headers.get('set-cookie'),/Secure/);
  const {csrf}=await login.json(),headers={cookie:login.headers.get('set-cookie').split(';')[0],'x-csrf-token':csrf};
