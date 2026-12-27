@@ -217,7 +217,7 @@ function json(data: unknown, status = 200): Response {
 /** Render operator dashboard messages with Discord Components V2 while retaining the existing button custom IDs. */
 function jsonV2(data: unknown, status = 200): Response {
  if(!isRecord(data)||!isRecord(data.data)||typeof data.data.content!=='string')return json(data,status);
- const message=data.data,content=message.content;
+ const message=data.data,content=message.content as string;
  const legacyRows=Array.isArray(message.components)?message.components:[];
  const children:Record<string,unknown>[]=[{type:10,content:content.slice(0,4000)}];
  for(const row of legacyRows){if(isRecord(row)&&row.type===1&&Array.isArray(row.components))children.push(row);}
