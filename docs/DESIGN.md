@@ -29,3 +29,10 @@
 - Inspect at 390px and 1280px; include iPhone Safari behavior where available.
 - Check keyboard focus, reduced motion, long Japanese text, loading / error / empty / stopped states, and no horizontal overflow.
 - If only mocked data or source-level checks are available, state that limitation. Do not claim live authenticated UI or full accessibility verification without evidence.
+
+
+## Action-first operator workflow
+- Keep key work visible above the fold: unresolved counts, due / overdue work, human-review queue, and the next useful navigation.
+- Use direct shortcuts to navigate; do not convert summary metrics or remote content into execution.
+- Search task titles / IDs and filter by explicit status. Preserve the newest-50 cap and clearly state when more matches exist.
+- Empty, unknown, failed, stopped, and pending states must remain distinguishable.
