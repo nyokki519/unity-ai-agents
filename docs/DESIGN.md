@@ -20,7 +20,7 @@
 - Preserve the distinction between measured facts, fixed rules, and unverified AI suggestions. Null means unknown, never zero.
 
 ## Discord-native experience
-- Discord UI must use supported native message components / Components V2 only. Custom CSS, arbitrary fonts, and arbitrary color styling are not available inside native Discord messages.
+- Discord UI must use supported native message components / Components V2 only. Custom CSS and arbitrary fonts are not available inside native Discord messages. Use the supported Container accent color sparingly for Unity forest green (`#24382F`) and a native separator before action rows.
 - Prefer concise sections, clear headings, separators, one obvious primary action, and a return path. Avoid overloading action rows or requiring command memorization.
 - Keep participant-facing guidance welcoming and low-pressure: first-time and solo participants are welcome; self-introduction is optional; official signup remains on the official event page.
 - Keep operator-only actions behind existing guild/application and permission checks.
