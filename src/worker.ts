@@ -27,7 +27,7 @@ async function fetchUpcomingEvents():Promise<DiscordUpcomingEvent[]>{
   if(!title||!Number.isFinite(Date.parse(startsAt))||Date.parse(startsAt)<=now)return [];
   const rawUrl=typeof item.url==='string'?item.url:null;
   let url:string|null=null;
-  if(rawUrl){try{const parsed=new URL(rawUrl);if(parsed.protocol==='https:'&&['tunagate.com','www.tunagate.com'].includes(parsed.hostname)&&/^\\/event\\/\\d+\\/?$/.test(parsed.pathname)&&!parsed.search&&!parsed.hash&&!parsed.username&&!parsed.password)url=parsed.href;}catch{}}
+  if(rawUrl){try{const parsed=new URL(rawUrl);if(parsed.protocol==='https:'&&['tunagate.com','www.tunagate.com'].includes(parsed.hostname)&&/^\/event\/\d+\/?$/.test(parsed.pathname)&&!parsed.search&&!parsed.hash&&!parsed.username&&!parsed.password)url=parsed.href;}catch{}}
   const endsAt=typeof item.endsAt==='string'&&Number.isFinite(Date.parse(item.endsAt))&&Date.parse(item.endsAt)>=Date.parse(startsAt)?item.endsAt:null;
   return [{title,startsAt,endsAt,category:typeof item.category==='string'?item.category.slice(0,40):'交流会',location:typeof item.location==='string'?item.location.slice(0,80):null,url}];
  }).sort((a,b)=>a.startsAt.localeCompare(b.startsAt)).slice(0,10);
