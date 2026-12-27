@@ -109,7 +109,7 @@ describe('cloud console security and persistence',()=>{
   vi.useFakeTimers();vi.setSystemTime(new Date('2026-12-27T13:00:00.000Z'));
   try{
    const storage=new MemoryStorage(),app=new CloudConsole(storage,env),auth={Authorization:'Bearer '+token};
-   expect((await app.fetch(req('/_internal/event-deadline-watch',{},auth))).status).toBe(200);
+   expect((await app.fetch(req('/_internal/event-deadline-watch',{}))).status).toBe(401);
    const created=await app.fetch(req('/_internal/discord-ops',{action:'event_create',title:'Unity Cafe',date:'2026-12-28',activity:'cafe'},auth));
    expect(created.status).toBe(201);
    const first=await app.fetch(req('/_internal/event-deadline-watch',{},auth));
