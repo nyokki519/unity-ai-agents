@@ -199,7 +199,7 @@ async function opsPanelContent(view:string,services:DiscordAskServices):Promise<
  }
  if(view==='deadlines'){
   const x=await services.operations('event_deadline_digest'),items=Array.isArray(x.items)?x.items as Record<string,unknown>[]:[];
-  const lines=items.slice(0,10).map(item=>'・'+String(item.date)+' / '+String(item.title)+' — '+String(item.daysUntil)<0?'開催日超過':'開催まで'+String(item.daysUntil)+'日'+' / 未完了 '+String((item.remaining as unknown[]|undefined)?.length??0)+'項目');
+  const lines=items.slice(0,10).map(item=>'・'+String(item.date)+' / '+String(item.title)+' — '+(Number(item.daysUntil)<0?'開催日超過':'開催まで'+String(item.daysUntil)+'日')+' / 未完了 '+String(Array.isArray(item.remaining)?item.remaining.length:0)+'項目');
   return ['**イベント期限チェック**','自動確認：'+String(x.lastScanAt??'まだ実行されていません'),'対象 '+String(x.pending??items.length)+'件','','',...(lines.length?lines:['期限が近い未完了の準備項目はありません。']),'','イベントを選ぶと、開催前の案内文を下書きできます。','※公式投稿・DM・参加者への通知は行いません。'].join('\n');
  }
  if(view==='system'){
@@ -303,21 +303,21 @@ export async function handleDiscordInteraction(
  if(payload.type===3){
   const componentData=isRecord(payload.data)?payload.data:{},customId=typeof componentData.custom_id==='string'?componentData.custom_id:'';
   if(customId.startsWith('unity_start:')){
-   if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で利用できる案内です。',components:[]}});
+   if(payload.guild_id!==UNITY_GUILD_ID||payload.application_id!==UNITY_APPLICATION_ID)return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'Unityサーバー内で利用できる案内です。',components:[]}});
    const view=customId.slice('unity_start:'.length),now=new Date(nowSeconds*1000);
-   if(view==='home')return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:participantStartHome(),components:participantStartButtons(true),allowed_mentions:{parse:[]}}});
+   if(view==='home')return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:participantStartHome(),components:participantStartButtons(true),allowed_mentions:{parse:[]}}});
    if(view==='events'){
     const feed=await participantEventFeed(services,now),lines=feed.events.slice(0,6).map(event=>'・'+eventDateTime(String(event.startsAt))+'　'+eventTitle(String(event.title??'イベント名未取得')));
     const content=['**Unityの開催予定**','',...(lines.length?lines:['現在表示できる最新の開催予定はありません。']),'',feed.fresh?'日程は最新の同期データから表示しています。':'最新データを確認できないため、公式ページで開催予定を確認してください。','空席・参加条件は公式ページで確認してね。','初参加・ひとり参加も歓迎！','', '※Discordでの発言だけでは申込・参加確定になりません。'].join('\n').slice(0,1800);
-    return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content,components:[{type:1,components:[{type:2,style:5,label:'イベント詳細・参加申込',url:'https://tunagate.com/circle/93279'},{type:2,style:2,label:'最初の案内に戻る',custom_id:'unity_start:home'}]}],allowed_mentions:{parse:[]}}});
+    return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content,components:[{type:1,components:[{type:2,style:5,label:'イベント詳細・参加申込',url:'https://tunagate.com/circle/93279'},{type:2,style:2,label:'最初の案内に戻る',custom_id:'unity_start:home'}]}],allowed_mentions:{parse:[]}}});
    }
    const pages:Record<string,string>={
     channels:'**チャンネル案内**\n\n・#はじめに — 最初の案内\n・#ルール・ガイド — 安心して楽しむためのルール\n・#お知らせ — 運営からの案内\n・#自己紹介 — 挨拶や自己紹介（任意）\n・#質問・お問い合わせ — 困ったときの相談\n・#雑談 — 気軽なおしゃべり\n・#カフェ・グルメ — お店や食べ物の話\n・#イベント情報 — 開催予定・申込案内\n・#参加者交流 — 活動を横断した交流\n・#ボードゲーム / #ダーツ / #読書会 / #ラテアート / #フットサル — 活動ごとの交流\n\n迷ったら #雑談 か #質問・お問い合わせ へどうぞ！',
     faq:'**Unity よくある質問**\n\n**Q. 初参加・ひとり参加でも大丈夫？**\nもちろん歓迎！最初は見ているだけでも大丈夫です。\n\n**Q. どんな活動がある？**\nカフェ・グルメ、ボードゲーム、ダーツ、読書会、ラテアート、フットサル、交流会などです。\n\n**Q. イベントへの参加方法は？**\n#イベント情報 の案内から公式申込ページを確認してください。Discordでの発言だけでは参加確定になりません。\n\n**Q. キャンセルや支払いについて知りたい**\nイベントごとの公式案内を確認してください。案内に記載がない場合は #質問・お問い合わせ で運営へ確認してください。\n\n**Q. 何を話せばいい？**\n#自己紹介 や #雑談 で、話せる範囲から気軽にどうぞ！',
     intro:'🌱 **自己紹介テンプレート**\n\n・呼ばれたい名前：\n・好きなこと／趣味：\n・参加してみたい活動：\n・ひとこと：\n\n全部埋めなくても大丈夫。書けるところだけでOK！自己紹介は任意です。'
    };
-   if(!pages[view])return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この案内は利用できません。',components:participantStartButtons(true)}});
-   return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:pages[view],components:participantStartButtons(false),allowed_mentions:{parse:[]}}});
+   if(!pages[view])return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この案内は利用できません。',components:participantStartButtons(true)}});
+   return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:pages[view],components:participantStartButtons(false),allowed_mentions:{parse:[]}}});
   }
   if(!isUnityManager(payload))return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この画面はUnityの運営メンバーのみ利用できます。',components:[]}});
   try{
