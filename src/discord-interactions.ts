@@ -97,9 +97,13 @@ function participantStartButtons(home=false){
  return [{type:1,components:home?[button('イベントを見る','events'),button('チャンネル案内','channels'),button('よくある質問','faq'),button('自己紹介テンプレ','intro')]:[button('最初の案内に戻る','home')]}];
 }
 
-function opsPanelComponents(extraRows:Record<string,unknown>[]=[] ){
- const button=(label:string,view:string,style=2)=>({type:2,style,label,custom_id:'unity_ops:'+view});
- return [{type:1,components:[button('概要','home',1),button('イベント','events'),button('問い合わせ','inquiries'),button('Analytics','metrics'),button('システム','system')]},{type:1,components:[button('運営タスク','tasks'),button('期限チェック','deadlines')]},...extraRows];
+function opsPanelComponents(extraRows:Record<string,unknown>[]=[] ,active='home'){
+ const button=(label:string,view:string)=>({type:2,style:active===view?1:2,label,custom_id:'unity_ops:'+view});
+ return [
+  {type:1,components:[button('ホーム','home'),button('イベント','events'),button('問い合わせ','inquiries'),button('分析','metrics')]},
+  {type:1,components:[button('タスク','tasks'),button('期限','deadlines'),button('システム','system')]},
+  ...extraRows
+ ];
 }
 function opsButtonRows(buttons:Record<string,unknown>[]):Record<string,unknown>[] {
  const rows:Record<string,unknown>[]=[];
@@ -172,7 +176,8 @@ async function opsPanelContent(view:string,services:DiscordAskServices):Promise<
  if(!services.operations)return '運営データ連携が利用できません。管理者はシステム診断を確認してください。';
  if(view==='home'){
   const x=await services.operations('overview');
-  return ['**Unity 運営ダッシュボード**','現在の運営状況をまとめています。','', '未解決問い合わせ：'+String(x.openInquiries??'未取得')+'件','未着手問い合わせ：'+String(x.unassignedInquiries??'未取得')+'件','進行中イベント準備：'+String(x.activeEventPlans??'未取得')+'件','開催日超過の準備：'+String(x.overdueEventPlans??'未取得')+'件','','下のボタンから確認・管理したい項目を選んでください。'].join('\n');
+  const overdue=Number(x.overdueEventPlans??0),open=Number(x.openInquiries??0),unassigned=Number(x.unassignedInquiries??0),active=Number(x.activeEventPlans??0);
+  return ['**UNITY / 運営ホーム**','いま確認が必要なことを、ここからすぐ開けます。','', '**対応が必要**', '📨 問い合わせ　**'+String(open)+'件**（未着手 '+String(unassigned)+'件）', (overdue>0?'⚠️':'📅')+' イベント準備　**'+String(active)+'件**（期限超過 '+String(overdue)+'件）', '', '**使い方**','上の「ホーム・イベント・問い合わせ・分析」から主要画面へ移動できます。','下段にはタスク・期限・システムの管理機能をまとめています。','', overdue>0?'⚠️ 期限超過の準備があります。「期限」を確認してください。':open>0?'問い合わせが残っています。「問い合わせ」から対応できます。':'現在、優先対応が必要な項目はありません。'].join('\\n');
  }
  if(view==='events'){
   const x=await services.operations('event_list');
@@ -336,7 +341,7 @@ export async function handleDiscordInteraction(
    if(customId.startsWith('unity_ops:inquiry_status:')){
     const parts=customId.split(':'),caseId=parts[2]??'',status=parts[3]??'';if(!caseId||!['in_progress','follow_up','resolved'].includes(status))throw new Error('inquiry_update_invalid');
     await services.operations?.('inquiry_update',{caseId,status});const content=await opsPanelContent('inquiries',services),rows=await opsPanelExtraRows('inquiries',services);
-    return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'案件 '+caseId+' の状態を更新しました。\n\n'+content,components:opsPanelComponents(rows),allowed_mentions:{parse:[]} }});
+    return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'案件 '+caseId+' の状態を更新しました。\n\n'+content,components:opsPanelComponents(rows,view),allowed_mentions:{parse:[]} }});
    }
    if(customId.startsWith('unity_ops:deadline:')){
     const eventId=customId.slice('unity_ops:deadline:'.length);
