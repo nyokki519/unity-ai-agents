@@ -5,7 +5,7 @@ const encoder=new TextEncoder();
 const hex=(bytes:ArrayBuffer)=>[...new Uint8Array(bytes)].map(value=>value.toString(16).padStart(2,'0')).join('');
 function responseText(payload:any):string{
  const parts:string[]=[];if(typeof payload?.data?.content==='string')parts.push(payload.data.content);
- const visit=(items:unknown)=>{if(!Array.isArray(items))return;for(const item of items){if(!item||typeof item!=='object')continue;const node=item as Record<string,unknown>;if(node.type===10&&typeof node.content==='string')parts.push(node.content);if(Array.isArray(node.components))visit(node.components);}};
+ const visit=(items:unknown)=>{if(!Array.isArray(items))return;for(const item of items){if(!item||typeof item!=='object')continue;const node=item as Record<string,unknown>;if(node.type===10&&typeof node.content==='string')parts.push(node.content);if(Array.isArray(node.components))visit(node.components);if(Array.isArray(node.items))for(const item of node.items)if(item&&typeof item==='object'&&Array.isArray((item as Record<string,unknown>).components))visit((item as Record<string,unknown>).components);}};
  visit(payload?.data?.components);return parts.join('\\n');
 }
 function responseButtons(payload:any):any[]{
@@ -43,14 +43,25 @@ describe('Discord HTTP interactions',()=>{
  it('opens a private button-driven operations dashboard for managers',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'ops-panel'}}),f.publicKey,f.now,{operations:async(action)=>{calls++;if(action==='overview')return {openInquiries:2,unassignedInquiries:1,activeEventPlans:3,overdueEventPlans:0};throw new Error('unexpected');}});
-  const payload=await response.json();expect(payload).toMatchObject({type:4,data:{flags:32832}});expect(payload.data.content).toBeUndefined();expect(payload.data.components[0].type).toBe(17);expect(payload.data.components[0].components[0]).toMatchObject({type:10,content:expect.stringContaining('Unity 運営ダッシュボード')});expect(payload.data.components[0].components[1].components).toHaveLength(5);expect(calls).toBe(1);
+  const payload=await response.json();expect(payload).toMatchObject({type:4,data:{flags:32832}});expect(payload.data.content).toBeUndefined();expect(payload.data.components[0].type).toBe(17);expect(payload.data.components[0].components[0]).toMatchObject({type:9,accessory:{type:25}});expect(payload.data.components[0].components[0].components[0]).toMatchObject({type:10,content:expect.stringContaining('Unity 運営ダッシュボード')});expect(payload.data.components[0].components[1]).toMatchObject({type:14,divider:true});expect(payload.data.components[0].components[2]).toMatchObject({type:24,items:[{label:'詳細・補足',expanded:false}]});expect(payload.data.components[0].components[3].components).toHaveLength(2);expect(calls).toBe(1);
  });
  it('updates the private operations dashboard when a manager selects a view',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:inquiries'}}),f.publicKey,f.now,{operations:async(action)=>{calls++;expect(action).toBe('inquiry_list');return {total:1,counts:{open:1,inProgress:0,followUp:0},items:[{id:'AB12CD34',category:'event',status:'open'}]};}});
-  const payload=await response.json();expect(payload).toMatchObject({type:7,data:{flags:32768}});expect(payload.data.content).toBeUndefined();expect(payload.data.components[0].components[0]).toMatchObject({type:10,content:expect.stringContaining('AB12CD34')});expect(payload.data.components[0].components[1].components).toHaveLength(5);expect(calls).toBe(2);
+  const payload=await response.json();expect(payload).toMatchObject({type:7,data:{flags:32768}});expect(payload.data.content).toBeUndefined();expect(payload.data.components[0].components[0]).toMatchObject({type:9,accessory:{type:25}});expect(payload.data.components[0].components[2]).toMatchObject({type:24,items:[{components:[{type:10,content:expect.stringContaining('AB12CD34')}]}]});expect(payload.data.components[0].components[3].components).toHaveLength(2);expect(calls).toBe(2);
  });
- it('denies dashboard buttons to non-managers without reading operations data',async()=>{
+
+ it('renders navigation inside an overflow menu and routes its action IDs through the existing manager gate',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'ops-panel'}}),f.publicKey,f.now,{operations:async(action)=>{calls++;if(action==='overview')return {openInquiries:0,unassignedInquiries:0,activeEventPlans:0,overdueEventPlans:0};throw new Error('unexpected');}});
+  const payload=await response.json(),menu=payload.data.components[0].components[0].accessory;
+  expect(menu).toMatchObject({type:25,groups:[{label:'画面を開く'},{label:'管理・診断'}]});
+  const ids=menu.groups.flatMap((group:any)=>group.components.map((item:any)=>item.custom_id));
+  expect(ids).toEqual(['unity_ops:home','unity_ops:events','unity_ops:inquiries','unity_ops:metrics','unity_ops:system','unity_ops:tasks','unity_ops:deadlines']);
+  const selected=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:metrics'}}),f.publicKey,f.now,{operations:async(action)=>{calls++;expect(action).toBe('event_metrics');return {available:false};}});
+  expect((await selected.json()).data.flags).toBe(32768);expect(calls).toBe(2);
+ });
+\n it('denies dashboard buttons to non-managers without reading operations data',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{custom_id:'unity_ops:home'}}),f.publicKey,f.now,{operations:async()=>{calls++;return {};}});
   expect((await response.json()).data.content).toContain('運営メンバーのみ');expect(calls).toBe(0);
