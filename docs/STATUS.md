@@ -1,8 +1,8 @@
-## Operations workspace visual redesign (2026-12-28 JST・実装中)
+## Operations workspace visual redesign (2026-12-28 JST・PR #92 merged / Worker deployed)
 - Replaces the plain top-header + horizontal tab strip with a workspace shell: grouped navigation, contextual page heading, persistent runtime status, and a focused content canvas.
 - Establishes a warm ivory / deep forest / muted sage / champagne palette with restrained borders, editorial type hierarchy, and responsive desktop-sidebar / iPhone horizontal navigation.
 - Keeps all existing routes, API calls, permissions, state model, and operational controls intact. This phase changes presentation and navigation only.
-- Verification status: full GitHub Actions suite passed on the latest commit (tests, typecheck, build, Cloudflare dry-run, and local Worker smoke). Live 390px/1280px browser inspection remains pending.
+- Verification status: full GitHub Actions suite passed (tests, typecheck, build, Cloudflare dry-run, and local Worker smoke). PR #92 merged; Worker deploy run #52189012454 succeeded, including `/api/health` and `/api/discord/health` readiness checks. Live 390px/1280px browser inspection remains pending.
 - Extends native Discord Components V2 containers with the supported Unity forest-green accent and a separator before action rows; preserves existing custom IDs, permissions, and native controls. Do not promise custom fonts or CSS inside Discord.
 
 ## Discord participant onboarding UX phase 2 (2026-12-27 JST・実装)
