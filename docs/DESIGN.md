@@ -1,12 +1,31 @@
-# 運営データ表示の基準
+# Unity UI / UX design system
 
-利用者の優先事項: 見やすさ、分かりやすさ、iPhoneでの日常利用。既存の深緑/淡い背景を再利用する。
+## Product character
+- Quiet Luxury × Modern Community × Intelligent Operations.
+- Unity is an ordinary cafe / hobby / community experience. Avoid dating-app, sales-funnel, gamified-dashboard, or generic SaaS-admin visual language.
+- The interface should feel calm, considered, trustworthy, and immediately understandable rather than decorative.
 
-1. 最初に全体の状態、観測日時、主要3指標、次の確認を示す。
-2. 主要値は数値カード。桁区切りと既知/対象イベント数を添える。nullは未取得、0は実測。
-3. AIは未検証の別領域。古い/不一致データを現在の成果と見せない。
-4. 長い比較・診断・実行情報はnative detailsで展開し、初期画面を長くしすぎない。警告の状態は要約にも残す。
-5. 色に加えて文字で意味を伝える。44px以上の操作領域、focus表示、文書順序を保つ。
-6. 390px/1280pxで確認。実データの認証画面を見られないときは模擬データであることを明記する。
+## Visual language for the web console
+- Core palette: deep forest `#24382F`, warm ivory `#F5F2EA`, off-white surface `#FFFDF8`, muted sage `#879B87`, champagne `#C8B991`, restrained terracotta `#A96D53`, charcoal `#292D28`.
+- Use contrast, whitespace, thin dividers, restrained radii, and typography to establish hierarchy. Avoid excessive cards, gradients, neon, dashboard chrome, and decorative icon noise.
+- Desktop: persistent grouped sidebar, contextual page heading, status / safety controls, focused content canvas.
+- iPhone: compact horizontal navigation, visible page title, full-width controls, no horizontal page overflow, no dense multi-column metrics.
+- Keep interactive targets at least 44px, preserve visible focus, reduced-motion preferences, semantic headings, and explicit text labels for status.
 
-2026-10-22のローカル画面確認: 以前は主要値が長い段落に埋まり、複数カードで確認事項が重複していた。現構成は数値カードと詳細展開を採用。専用ブラウザは使えず、ローカルChromiumの模擬画面で確認。ライブUI/全面的なアクセシビリティ準拠の検証ではない。`DESIGN_CAPTURE_DIR=/tmp/unity-design python scripts/daily-ui-smoke.py`で模擬データの画面と検証を再現できる。
+## Information architecture
+- Overview: overall status → measured values and denominators → next action → supporting detail.
+- Operations: tasks, agents, approvals.
+- Records: activity history, integrations, audit trail, settings.
+- A count or warning should lead to the screen where it can be resolved. Do not imply that a click performed a real operation before its response confirms success.
+- Preserve the distinction between measured facts, fixed rules, and unverified AI suggestions. Null means unknown, never zero.
+
+## Discord-native experience
+- Discord UI must use supported native message components / Components V2 only. Custom CSS, arbitrary fonts, and arbitrary color styling are not available inside native Discord messages.
+- Prefer concise sections, clear headings, separators, one obvious primary action, and a return path. Avoid overloading action rows or requiring command memorization.
+- Keep participant-facing guidance welcoming and low-pressure: first-time and solo participants are welcome; self-introduction is optional; official signup remains on the official event page.
+- Keep operator-only actions behind existing guild/application and permission checks.
+
+## Validation
+- Inspect at 390px and 1280px; include iPhone Safari behavior where available.
+- Check keyboard focus, reduced motion, long Japanese text, loading / error / empty / stopped states, and no horizontal overflow.
+- If only mocked data or source-level checks are available, state that limitation. Do not claim live authenticated UI or full accessibility verification without evidence.
