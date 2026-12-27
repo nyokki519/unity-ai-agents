@@ -94,7 +94,7 @@ function participantStartHome():string{
 }
 function participantStartButtons(home=false){
  const button=(label:string,view:string)=>({type:2,style:2,label,custom_id:'unity_start:'+view});
- return [{type:1,components:home?[button('イベントを見る','events'),button('チャンネル案内','channels'),button('よくある質問','faq'),button('自己紹介テンプレ','intro')]:[button('最初の案内に戻る','home')]}];
+ return [{type:1,components:home?[button('イベントを見る','events'),button('参加の流れ','flow'),button('チャンネル案内','channels'),button('よくある質問','faq'),button('自己紹介テンプレ','intro')]:[button('最初の案内に戻る','home')]}];
 }
 
 function opsPanelComponents(extraRows:Record<string,unknown>[]=[] ,active='home'){
@@ -319,7 +319,7 @@ export async function handleDiscordInteraction(
    const pages:Record<string,string>={
     channels:'**チャンネル案内**\n\n・#はじめに — 最初の案内\n・#ルール・ガイド — 安心して楽しむためのルール\n・#お知らせ — 運営からの案内\n・#自己紹介 — 挨拶や自己紹介（任意）\n・#質問・お問い合わせ — 困ったときの相談\n・#雑談 — 気軽なおしゃべり\n・#カフェ・グルメ — お店や食べ物の話\n・#イベント情報 — 開催予定・申込案内\n・#参加者交流 — 活動を横断した交流\n・#ボードゲーム / #ダーツ / #読書会 / #ラテアート / #フットサル — 活動ごとの交流\n\n迷ったら #雑談 か #質問・お問い合わせ へどうぞ！',
     faq:'**Unity よくある質問**\n\n**Q. 初参加・ひとり参加でも大丈夫？**\nもちろん歓迎！最初は見ているだけでも大丈夫です。\n\n**Q. どんな活動がある？**\nカフェ・グルメ、ボードゲーム、ダーツ、読書会、ラテアート、フットサル、交流会などです。\n\n**Q. イベントへの参加方法は？**\n#イベント情報 の案内から公式申込ページを確認してください。Discordでの発言だけでは参加確定になりません。\n\n**Q. キャンセルや支払いについて知りたい**\nイベントごとの公式案内を確認してください。案内に記載がない場合は #質問・お問い合わせ で運営へ確認してください。\n\n**Q. 何を話せばいい？**\n#自己紹介 や #雑談 で、話せる範囲から気軽にどうぞ！',
-    intro:'🌱 **自己紹介テンプレート**\n\n・呼ばれたい名前：\n・好きなこと／趣味：\n・参加してみたい活動：\n・ひとこと：\n\n全部埋めなくても大丈夫。書けるところだけでOK！自己紹介は任意です。'
+    flow:'**参加までの流れ**\n\n**1. イベントを選ぶ**\n「イベントを見る」から気になる企画をチェック。\n\n**2. 公式ページで内容を確認**\n開催日時・場所・参加条件・費用・空席を確認します。\n\n**3. 公式ページから申し込む**\n申込方法やキャンセル条件も、イベントごとの案内を確認してください。\n\n**4. 当日は案内に沿って参加**\n初参加・ひとり参加も歓迎です。自己紹介やDiscordでの発言は任意。自分のペースで楽しんでください。\n\n※Discordでの発言だけでは申込・参加確定になりません。',\n    intro:'🌱 **自己紹介テンプレート**\n\n・呼ばれたい名前：\n・好きなこと／趣味：\n・参加してみたい活動：\n・ひとこと：\n\n全部埋めなくても大丈夫。書けるところだけでOK！自己紹介は任意です。'
    };
    if(!pages[view])return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この案内は利用できません。',components:participantStartButtons(true)}});
    return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:pages[view],components:participantStartButtons(false),allowed_mentions:{parse:[]}}});
