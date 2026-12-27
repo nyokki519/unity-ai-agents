@@ -1,3 +1,10 @@
+## Operations workspace visual redesign (2026-12-28 JST・実装中)
+- Replaces the plain top-header + horizontal tab strip with a workspace shell: grouped navigation, contextual page heading, persistent runtime status, and a focused content canvas.
+- Establishes a warm ivory / deep forest / muted sage / champagne palette with restrained borders, editorial type hierarchy, and responsive desktop-sidebar / iPhone horizontal navigation.
+- Keeps all existing routes, API calls, permissions, state model, and operational controls intact. This phase changes presentation and navigation only.
+- Verification status: source-level navigation and layout changes are in progress; 390px/1280px browser inspection and full CI are pending.
+- The Discord UI remains native Components V2; do not promise custom fonts, CSS, or arbitrary colors inside Discord.
+
 ## Discord participant onboarding UX phase 2 (2026-12-27 JST・実装)
 - Adds a dedicated 「参加の流れ」 button and concise four-step guide from event discovery to official signup and attendance.
 - Makes the official signup boundary explicit: Discord messages do not create applications or confirm attendance; event-specific conditions remain on the official page.
