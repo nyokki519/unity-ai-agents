@@ -225,10 +225,12 @@ function jsonV2(data: unknown, status = 200): Response {
  const message=data.data,content=message.content as string;
  const legacyRows=Array.isArray(message.components)?message.components:[];
  const children:Record<string,unknown>[]=[{type:10,content:content.slice(0,4000)}];
- for(const row of legacyRows){if(isRecord(row)&&row.type===1&&Array.isArray(row.components))children.push(row);}
+ const actionRows=legacyRows.filter(row=>isRecord(row)&&row.type===1&&Array.isArray(row.components));
+ if(actionRows.length)children.push({type:14,divider:true,spacing:1});
+ for(const row of actionRows)children.push(row as Record<string,unknown>);
  const flags=(typeof message.flags==='number'?message.flags:0)|32768;
  const {content:_content,components:_components,flags:_flags,...rest}=message;
- return json({...data,data:{...rest,flags,components:[{type:17,components:children}]}},status);
+ return json({...data,data:{...rest,flags,components:[{type:17,accent_color:0x24382f,components:children}]}},status);
 }
 
 function fromHex(value: string): Uint8Array {
