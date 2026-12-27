@@ -319,7 +319,7 @@ export async function handleDiscordInteraction(
    if(!pages[view])return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この案内は利用できません。',components:participantStartButtons(true)}});
    return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:pages[view],components:participantStartButtons(false),allowed_mentions:{parse:[]}}});
   }
-  if(!isUnityManager(payload))return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この画面はUnityの運営メンバーのみ利用できます。',components:[]}});
+  if(!isUnityManager(payload))return json({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この画面はUnityの運営メンバーのみ利用できます。',components:[]}});
   try{
    if(customId==='unity_ops:event_new')return json({type:9,data:{custom_id:'unity_ops:create_event',title:'イベント準備ボードを作成',components:[
     {type:1,components:[{type:4,custom_id:'title',style:1,label:'企画名',min_length:2,max_length:60,required:true,placeholder:'例：Unity カフェ交流会'}]},
