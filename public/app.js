@@ -1,5 +1,5 @@
 'use strict';
-let csrf='',state=null,tab='ダッシュボード',busy=false,dashboardDetailsOpen=false,monthlyDetailsOpen=false,selectedReportMonth='';
+let csrf='',state=null,tab='ダッシュボード',busy=false,dashboardDetailsOpen=false,monthlyDetailsOpen=false,selectedReportMonth='',taskStatusFilter='all',taskSearch='';
 const tabs=['ダッシュボード','システム診断','エージェント','タスク','効果測定','実行履歴','承認待ち','連携状況','監査ログ','設定'];
 const tabGroups=[
  {label:'OVERVIEW',items:['ダッシュボード','システム診断','効果測定']},
@@ -70,6 +70,34 @@ function renderMonthly(m){
  const days=el('details');days.append(el('summary','日ごとの実行記録（'+r.days.length+'日）'));const list=el('ul',undefined,'run-days');for(const d of r.days){const item=el('li');item.append(el('strong',d.day),el('p',d.status+' / 作成'+d.created+'件'),el('small','AI: '+d.ai+(d.aiReason?' / '+d.aiReason:'')));list.append(item);}days.append(list);body.append(days);for(const note of r.notes)body.append(el('p',note,'digest-note'));
  if(m.atCapacity||m.storagePressure)body.append(el('p','履歴の保存上限に達しているため、新しい日付の追記は保留します。過去は削除せず、最新の取得・判定は継続します。','status-warning'));if(m.ignoredFutureDays)body.append(el('p','未来の日付の記録'+m.ignoredFutureDays+'件を集計から除いています。','status-warning'));
  body.append(el('p','運用記録: '+m.recordedDays+' / '+m.maximumDays+'日分。上限で古い記録を自動削除しません。','digest-note'));const save=el('button','月次レポートを保存（Markdown）');save.type='button';save.className='export-button';save.addEventListener('click',()=>{if(!busy)saveReport('unity-operations-month-'+r.month+'.md',r.markdown);});body.append(save);parent.append(body);$('content').append(parent);
+}
+
+function renderActionCenter(){
+ const r=state.taskOverview;if(!r)return;
+ const c=card('運営アクションセンター');c.classList.add('action-center');
+ c.append(el('p','いま確認が必要な件数と、よく使う操作をまとめています。','action-intro'));
+ const grid=el('div',undefined,'action-metric-grid');
+ for(const [label,value,caption,tone] of [
+  ['未完了',r.open,'対応・確認が必要',''],
+  ['期限超過',r.overdue?.count??0,'登録済み期限のみ','warning'],
+  ['人の確認待ち',r.awaitingHuman,'引継ぎ・承認',''],
+  ['失敗',r.failed,'原因確認が必要','danger']
+ ]){
+  const tile=el('div',undefined,'action-metric'+(tone?' '+tone:''));tile.append(el('span',label,'action-metric-label'),el('strong',String(value),'action-metric-value'),el('small',caption));grid.append(tile);
+ }
+ c.append(grid);
+ const shortcuts=el('div',undefined,'action-shortcuts');
+ button('新しい指示を登録',async()=>{tab='タスク';},shortcuts);
+ button('承認待ちを確認',async()=>{tab='承認待ち';},shortcuts);
+ button('システム診断',async()=>{tab='システム診断';},shortcuts);
+ button('連携状況',async()=>{tab='連携状況';},shortcuts);
+ c.append(shortcuts);
+ const items=(state.attention??[]).slice(0,3),queue=el('div',undefined,'attention-queue');
+ queue.append(el('h3','優先して確認すること'));
+ if(items.length){
+  for(const item of items){const row=el('div',undefined,'attention-row');row.append(el('p',item.message));button('確認する',async()=>{tab=item.target;},row);queue.append(row);}
+ }else queue.append(el('p','保存済みデータから追加の確認事項は検出していません。','muted'));
+ c.append(queue);
 }
 
 function renderExperiments(){
@@ -240,6 +268,7 @@ function render(){
  $('content').replaceChildren();
  if(tab==='ダッシュボード'){
   if(state.operationsDigest)renderDigest(state.operationsDigest);
+  renderActionCenter();
   if(state.monthlyOperations)renderMonthly(state.monthlyOperations);
   if(state.taskOverview){
    const r=state.taskOverview,c=card('タスク全体の状況'),grid=el('div',undefined,'metric-grid');
@@ -269,17 +298,35 @@ function render(){
   if(state.automation){const auto=card('自動監視'),r=state.automation.lastRun;auto.append(el('p','予定: '+state.automation.schedule),el('p','Analytics取得→確認候補→最大3タスク。無料AIは設定済みの場合のみ日次提案を生成します。外部操作は行いません。'),el('p',!r?'初回の定期実行待ち':date(r.startedAt)+' / '+({running:'実行中・未完了',success:'取得・判定成功',partial:'取得成功・タスク作成は一部/保留',failed:'失敗',stopped:'緊急停止により未実行',not_configured:'読取りキー未設定',cooldown:'取得間隔のため未実行'}[r.status]||r.status)+' / 作成 '+r.created+'件'));}
   const next=card('次に確認すること');for(const item of state.attention??[]){next.append(el('p',item.message));button(item.target+'を開く',async()=>{tab=item.target;},next);}if(!state.attention?.length)next.append(el('p','保存済みデータから検出した確認事項はありません。全サービスの正常稼働や施策の有効性を保証するものではありません。'));
   const c=card('今日の状態（日本時間・実行工程単位）'),grid=el('div',undefined,'grid');for(const [label,value] of [['本日の実行',state.metrics.todayExecutions],['成功',state.metrics.success],['失敗',state.metrics.failed],['保留タスク',state.metrics.pending],['承認待ち',state.metrics.approvalWaiting]]){const item=el('div');item.append(el('p',label),el('span',String(value),'stat'));grid.append(item);}c.append(grid,el('p','最終実行: '+date(state.metrics.lastRun)),el('p','日次の全体改善案は無料AIの設定時に自動生成します。個別の自由な指示は手動引継ぎです。外部データの取得状況は「連携状況」で確認できます。'));button('キューを1工程進める（手動）',()=>request('/api/run',{}),c);button('状態を再取得',async()=>{},c);
-  const sections=[...$('content').children],more=el('details',undefined,'dashboard-details');more.append(el('summary','比較・AI提案・実行履歴の詳細'));for(const section of sections)if(!section.classList.contains('overview-card')&&!section.classList.contains('monthly-overview'))more.append(section);more.open=dashboardDetailsOpen;more.addEventListener('toggle',()=>{dashboardDetailsOpen=more.open;});$('content').append(more);
+  const sections=[...$('content').children],more=el('details',undefined,'dashboard-details');more.append(el('summary','比較・AI提案・実行履歴の詳細'));for(const section of sections)if(!section.classList.contains('overview-card')&&!section.classList.contains('monthly-overview')&&!section.classList.contains('action-center'))more.append(section);more.open=dashboardDetailsOpen;more.addEventListener('toggle',()=>{dashboardDetailsOpen=more.open;});$('content').append(more);
  }
  if(tab==='効果測定')renderExperiments();
  if(tab==='システム診断')renderSystemDiagnostics();
  if(tab==='エージェント')for(const a of state.registry){const c=card(a.name+' Agent');c.append(el('p',a.description),el('p','使用可能: '+a.tools.join(', ')),el('small','必要時のみ。AIモデルの常駐プロセスではありません。'));details(c,'入出力と権限',JSON.stringify({input:a.input,output:a.output,permissions:a.permissions},null,2));}
  if(tab==='タスク'){
   const c=card('新しい指示'),form=el('form'),label=el('label','依頼内容'),input=el('textarea');input.required=true;input.maxLength=4000;input.placeholder='例: このシステムの稼働状態を確認 / 集客改善案を考えて';label.append(input);const select=el('select');for(const [value,text] of [['1','優先度 高'],['2','優先度 通常'],['3','優先度 低']]){const o=el('option',text);o.value=value;o.selected=value==='2';select.append(o);}const dueLabel=el('label','期限（任意）'),dueInput=el('input');dueInput.type='datetime-local';dueLabel.append(dueInput);const submit=el('button','指示を登録');form.append(label,select,dueLabel,submit);form.addEventListener('submit',e=>{e.preventDefault();perform(async()=>{const dueAt=dueInput.value?new Date(dueInput.value).toISOString():undefined;await request('/api/tasks',{instruction:input.value,priority:Number(select.value),idempotencyKey:crypto.randomUUID(),...(dueAt?{dueAt}:{})});input.value='';dueInput.value='';});});c.append(form,el('small','登録後、安全なルール処理は自動で進みます。AIへの引継ぎ・承認待ちでは停止します。秘密情報・個人情報は入力しないでください。'));const templateButton=el('button','集客確認テンプレートを入れる');templateButton.type='button';templateButton.addEventListener('click',()=>{if(busy)return;if(input.value.trim()){$('notice').textContent='入力中の依頼を残しています。テンプレートを使う場合は、内容を控えてから入力欄を空にしてください。';return;}$('notice').textContent='';input.value=state.marketingTemplate;input.focus();});c.append(templateButton);c.append(el('p','イベント情報・予約数・告知状況を整理する入力ひな形です。未確認のままでも登録できます。AIの検討は手動引継ぎで、外部操作は行いません。'));
-  for(const t of [...state.tasks].reverse().slice(0,50)){const item=card(t.instruction.split('\n')[0]);if(t.instruction.includes('\n'))details(item,'依頼内容・根拠',t.instruction);item.append(el('span',t.error==='approval_rejected'?'却下済み':labels[t.status]||t.status,'badge'),el('p','優先度 '+t.priority+' / '+date(t.createdAt)),...(t.dueAt?[el('p','期限: '+date(t.dueAt),'task-due')]:[]),el('small',t.id));if(t.guidance){const guide=el('details');guide.append(el('summary','確認手順・完了条件'));const steps=el('ol');for(const step of t.guidance.steps)steps.append(el('li',step));guide.append(steps,el('h3','完了として記録する条件'));const done=el('ul');for(const condition of t.guidance.doneWhen)done.append(el('li',condition));guide.append(done,el('p',t.guidance.ifUnknown));item.append(guide);}if(t.dependencies.length)item.append(el('p','依存タスク: '+t.dependencies.join(', ')));if(['queued','running'].includes(t.status))button('中断',()=>request('/api/tasks/'+t.id+'/pause',{}),item);if(t.status==='paused')button('再開',()=>request('/api/tasks/'+t.id+'/resume',{}),item);
+  const queue=card('タスクキュー');queue.classList.add('task-queue');
+  const filter=el('form',undefined,'task-filter-form'),searchLabel=el('label','キーワード'),search=el('input'),statusLabel=el('label','状態'),status=el('select');
+  search.type='search';search.placeholder='指示内容・タスクIDで検索';search.value=taskSearch;
+  const statusOptions=[['all','すべて'],['open','未完了'],['awaiting_approval','承認待ち'],['awaiting_inference','引継ぎ待ち'],['queued','実行待ち'],['running','実行中'],['blocked','保留'],['paused','中断'],['failed','失敗'],['succeeded','完了']];
+  for(const [value,labelText] of statusOptions){const option=el('option',labelText);option.value=value;option.selected=value===taskStatusFilter;status.append(option);}
+  searchLabel.append(search);statusLabel.append(status);const apply=el('button','絞り込む');apply.type='submit';const reset=el('button','条件をリセット');reset.type='button';reset.className='button-quiet';
+  reset.addEventListener('click',()=>{taskSearch='';taskStatusFilter='all';render();});
+  filter.append(searchLabel,statusLabel,apply,reset);filter.addEventListener('submit',e=>{e.preventDefault();taskSearch=search.value.trim();taskStatusFilter=status.value;render();});queue.append(filter);
+  const allTasks=[...(state.tasks??[])].reverse();
+  const visibleTasks=allTasks.filter(t=>{
+   const matchesStatus=taskStatusFilter==='all'||(taskStatusFilter==='open'?t.status!=='succeeded':t.status===taskStatusFilter);
+   const query=taskSearch.toLocaleLowerCase('ja-JP');
+   const matchesSearch=!query||t.instruction.toLocaleLowerCase('ja-JP').includes(query)||t.id.toLowerCase().includes(query);
+   return matchesStatus&&matchesSearch;
+  });
+  queue.append(el('p','表示 '+Math.min(visibleTasks.length,50)+'件 / 該当 '+visibleTasks.length+'件 / 全体 '+allTasks.length+'件','queue-count'));
+  const taskList=el('div',undefined,'task-list');queue.append(taskList);
+  if(!visibleTasks.length)taskList.append(el('p','条件に一致するタスクはありません。検索条件を変えてください。','muted'));
+  for(const t of visibleTasks.slice(0,50)){const item=card(t.instruction.split('\\n')[0],taskList);if(t.instruction.includes('\\n'))details(item,'依頼内容・根拠',t.instruction);item.append(el('span',t.error==='approval_rejected'?'却下済み':labels[t.status]||t.status,'badge'),el('p','優先度 '+t.priority+' / '+date(t.createdAt)),...(t.dueAt?[el('p','期限: '+date(t.dueAt),'task-due')]:[]),el('small',t.id));if(t.guidance){const guide=el('details');guide.append(el('summary','確認手順・完了条件'));const steps=el('ol');for(const step of t.guidance.steps)steps.append(el('li',step));guide.append(steps,el('h3','完了として記録する条件'));const done=el('ul');for(const condition of t.guidance.doneWhen)done.append(el('li',condition));guide.append(done,el('p',t.guidance.ifUnknown));item.append(guide);}if(t.dependencies.length)item.append(el('p','依存タスク: '+t.dependencies.join(', ')));if(['queued','running'].includes(t.status))button('中断',()=>request('/api/tasks/'+t.id+'/pause',{}),item);if(t.status==='paused')button('再開',()=>request('/api/tasks/'+t.id+'/resume',{}),item);
    details(item,'実行計画',JSON.stringify(t.steps,null,2));if(t.error)item.append(el('p','診断: '+t.error));savedResults(item,t);if(t.handoff){details(item,'ChatGPT / Codexへの引継ぎプロンプト',t.handoff);if(t.handoff.includes('【自動添付・Analytics参照データ'))item.append(el('p','引継ぎに保存済みAnalyticsデータを自動添付しています。取得日時・母数・判断保留の表示を確認してください。個別候補と一致しない場合は全体集計のみです。'));resultForm(item,t);}
   }
-  if(state.tasks.length>50)c.append(el('p','画面は最新50件です。保存容量は最大500タスク。'));
+  if(visibleTasks.length>50)queue.append(el('p','表示は最新50件です。検索・状態フィルターで対象を絞り込めます。','muted'));
  }
  if(tab==='実行履歴'){
   const c=card('実行履歴・自己改善の基礎集計');c.append(el('p','ルール処理の工程履歴です。クラウドの定期取得結果はダッシュボードの「自動監視」に表示します。'));details(c,'実行統計',JSON.stringify(state.optimization,null,2));for(const r of [...state.runs].reverse().slice(0,50))c.append(el('p',`${date(r.startedAt)} / ${labels[r.status]||r.status} / 試行${r.attempt}/3 / ${r.durationMs}ms / ${r.error||'—'}`));
