@@ -220,12 +220,12 @@ function jsonV2(data: unknown, status = 200): Response {
  if(!isRecord(data)||!isRecord(data.data)||typeof data.data.content!=='string')return json(data,status);
  const message=data.data,content=(message.content as string).slice(0,4000);
  const legacyRows=Array.isArray(message.components)?message.components:[];
- const lines=content.split('\\n');
+ const lines=content.split('\n');
  const heading=(lines.shift()??'**Unity 運営パネル**').slice(0,300);
  const summary:string[]=[];
  while(lines.length&&summary.length<2&&lines[0].trim()!=='')summary.push(lines.shift()!.slice(0,300));
  while(lines.length&&lines[0].trim()==='')lines.shift();
- const detail=lines.join('\\n').trim().slice(0,3200)||'この画面の詳細情報はありません。';
+ const detail=lines.join('\n').trim().slice(0,3200)||'この画面の詳細情報はありません。';
  const menu={type:25,groups:[
   {label:'画面を開く',components:[
    {type:26,label:'概要',description:'運営状況のサマリー',custom_id:'unity_ops:home'},
