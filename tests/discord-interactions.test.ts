@@ -43,12 +43,12 @@ describe('Discord HTTP interactions',()=>{
  it('opens a private button-driven operations dashboard for managers',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'ops-panel'}}),f.publicKey,f.now,{operations:async(action)=>{calls++;if(action==='overview')return {openInquiries:2,unassignedInquiries:1,activeEventPlans:3,overdueEventPlans:0};throw new Error('unexpected');}});
-  const payload=await response.json();expect(payload).toMatchObject({type:4,data:{flags:32832}});expect(payload.data.content).toBeUndefined();expect(payload.data.components[0].type).toBe(17);expect(payload.data.components[0].components[0]).toMatchObject({type:10,content:expect.stringContaining('UNITY / 運営ホーム')});expect(payload.data.components[0].components[1].components).toHaveLength(4);expect(payload.data.components[0].components[2].components).toHaveLength(3);expect(calls).toBe(1);
+  const payload=await response.json();expect(payload).toMatchObject({type:4,data:{flags:32832}});expect(payload.data.content).toBeUndefined();expect(payload.data.components[0]).toMatchObject({type:17,accent_color:0x24382f});expect(payload.data.components[0].components[0]).toMatchObject({type:10,content:expect.stringContaining('UNITY / 運営ホーム')});expect(payload.data.components[0].components[1]).toMatchObject({type:14,divider:true,spacing:1});expect(payload.data.components[0].components[2].components).toHaveLength(4);expect(payload.data.components[0].components[3].components).toHaveLength(3);expect(calls).toBe(1);
  });
  it('updates the private operations dashboard when a manager selects a view',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:inquiries'}}),f.publicKey,f.now,{operations:async(action)=>{calls++;expect(action).toBe('inquiry_list');return {total:1,counts:{open:1,inProgress:0,followUp:0},items:[{id:'AB12CD34',category:'event',status:'open'}]};}});
-  const payload=await response.json();expect(payload).toMatchObject({type:7,data:{flags:32768}});expect(payload.data.content).toBeUndefined();expect(payload.data.components[0].components[0]).toMatchObject({type:10,content:expect.stringContaining('AB12CD34')});expect(payload.data.components[0].components[1].components).toHaveLength(4);expect(payload.data.components[0].components[2].components).toHaveLength(3);expect(payload.data.components[0].components[1].components[2]).toMatchObject({label:'問い合わせ',style:1});expect(calls).toBe(2);
+  const payload=await response.json();expect(payload).toMatchObject({type:7,data:{flags:32768}});expect(payload.data.content).toBeUndefined();expect(payload.data.components[0]).toMatchObject({type:17,accent_color:0x24382f});expect(payload.data.components[0].components[0]).toMatchObject({type:10,content:expect.stringContaining('AB12CD34')});expect(payload.data.components[0].components[1]).toMatchObject({type:14,divider:true,spacing:1});expect(payload.data.components[0].components[2].components).toHaveLength(4);expect(payload.data.components[0].components[3].components).toHaveLength(3);expect(payload.data.components[0].components[2].components[2]).toMatchObject({label:'問い合わせ',style:1});expect(calls).toBe(2);
  });
  it('denies dashboard buttons to non-managers without reading operations data',async()=>{
   const f=await fixture();let calls=0;
@@ -399,7 +399,8 @@ describe('Discord HTTP interactions',()=>{
   expect(payload).toMatchObject({type:7,data:{flags:32768}});
   expect(payload.data.components[0].components[0].content).toContain('公式ページから申し込む');
   expect(payload.data.components[0].components[0].content).toContain('Discordでの発言だけでは申込・参加確定になりません');
-  expect(payload.data.components[0].components[1].components[0]).toMatchObject({label:'最初の案内に戻る',custom_id:'unity_start:home'});
+  expect(payload.data.components[0].components[1]).toMatchObject({type:14,divider:true,spacing:1});
+  expect(payload.data.components[0].components[2].components[0]).toMatchObject({label:'最初の案内に戻る',custom_id:'unity_start:home'});
  });
  it('lets ordinary Unity members navigate the private start guide without manager permissions',async()=>{
   const f=await fixture();
@@ -408,7 +409,8 @@ describe('Discord HTTP interactions',()=>{
   expect(payload).toMatchObject({type:7,data:{flags:32768}});
   expect(payload.data.components[0].type).toBe(17);
   expect(payload.data.components[0].components[0].content).toContain('#カフェ・グルメ');
-  expect(payload.data.components[0].components[1].components[0]).toMatchObject({label:'最初の案内に戻る',custom_id:'unity_start:home'});
+  expect(payload.data.components[0].components[1]).toMatchObject({type:14,divider:true,spacing:1});
+  expect(payload.data.components[0].components[2].components[0]).toMatchObject({label:'最初の案内に戻る',custom_id:'unity_start:home'});
  });
  it('shows only fresh official events in the participant start guide and preserves the signup link',async()=>{
   const f=await fixture(),observedAt=new Date(f.now*1000).toISOString();let calls=0;
@@ -418,7 +420,8 @@ describe('Discord HTTP interactions',()=>{
   const payload=await response.json();
   expect(payload.data.components[0].type).toBe(17);
   expect(payload.data.components[0].components[0].content).toContain('Unity カフェ会');
-  expect(payload.data.components[0].components[1].components[0]).toMatchObject({style:5,url:'https://tunagate.com/circle/93279'});
+  expect(payload.data.components[0].components[1]).toMatchObject({type:14,divider:true,spacing:1});
+  expect(payload.data.components[0].components[2].components[0]).toMatchObject({style:5,url:'https://tunagate.com/circle/93279'});
   expect(payload.data.allowed_mentions).toEqual({parse:[]});expect(calls).toBe(1);
  });
  it('keeps participant start buttons inside the Unity guild',async()=>{

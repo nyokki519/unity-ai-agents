@@ -17,7 +17,7 @@ const options={outboundService:async request=>{
 let mf=new Miniflare(convertV4MiniflareOptions(options));
 const post=(path,body,headers={})=>mf.dispatchFetch(origin+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
 try{
- const html=await mf.dispatchFetch(origin+'/');assert.equal(html.status,200);assert.match(await html.text(),/Unity AI Agents/);assert.match(html.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
+ const html=await mf.dispatchFetch(origin+'/');assert.equal(html.status,200);assert.match(await html.text(),/Unity Operations/);assert.match(html.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
  assert.equal((await mf.dispatchFetch(origin+'/api/state')).status,401);
  const login=await post('/api/login',{token});assert.equal(login.status,200);assert.match(login.headers.get('set-cookie'),/Secure/);
  const {csrf}=await login.json(),headers={cookie:login.headers.get('set-cookie').split(';')[0],'x-csrf-token':csrf};
@@ -41,7 +41,7 @@ try{
  await mf.dispose();mf=new Miniflare(convertV4MiniflareOptions({...options,resourcePersistencePath:join(directory,'daily-test')}));await (await mf.getWorker()).scheduled({cron:'40 22 * * *',scheduledTime:Date.now()});assert.equal(upstreamCalls,1,'persisted daily claim must survive restart');
  await mf.dispose();upstreamCalls=0;
  const aiOptions=convertV4MiniflareOptions({...options,resourcePersistencePath:join(directory,'ai-test'),serviceBindings:{...options.serviceBindings,AI:{name:'ai-mock',entrypoint:'FakeAI'}}});
- const mockAI=convertV4MiniflareOptions({name:'ai-mock',modules:true,compatibilityDate:'2026-10-18',script:`import {WorkerEntrypoint} from 'cloudflare:workers';export class FakeAI extends WorkerEntrypoint {async run(model,input){await new Promise(r=>setTimeout(r,100));if(model!=='@cf/meta/llama-3.1-8b-instruct-fp8-fast'||input.max_tokens!==1024||JSON.stringify(input).includes('private'))throw new Error('unsafe_input');return {response:JSON.stringify({summary:'確認を優先',proposals:[{action:'告知状況を確認',reason:'参照情報が未取得',effect:'判断材料を整理',effort:'low',risk:'原因は未確認',verification:'確認日時を記録'}],unverified:['施策効果は未確認']})};}}export default {fetch(){return new Response('mock');}};`});
+ const mockAI=convertV4MiniflareOptions({name:'ai-mock',modules:true,compatibilityDate:'2026-10-18',script:`import {WorkerEntrypoint} from 'cloudflare:workers';export class FakeAI extends WorkerEntrypoint {async run(model,input){await new Promise(r=>setTimeout(r,500));if(model!=='@cf/meta/llama-3.1-8b-instruct-fp8-fast'||input.max_tokens!==1024||JSON.stringify(input).includes('private'))throw new Error('unsafe_input');return {response:JSON.stringify({summary:'確認を優先',proposals:[{action:'告知状況を確認',reason:'参照情報が未取得',effect:'判断材料を整理',effort:'low',risk:'原因は未確認',verification:'確認日時を記録'}],unverified:['施策効果は未確認']})};}}export default {fetch(){return new Response('mock');}};`});
  aiOptions.workers.push(...mockAI.workers);mf=new Miniflare(aiOptions);
  await (await mf.getWorker('unity-ai-agents')).scheduled({cron:'40 22 * * *',scheduledTime:Date.now()});
  const aiLogin=await post('/api/login',{token}),aiSession=await aiLogin.json(),aiHeaders={cookie:aiLogin.headers.get('set-cookie').split(';')[0],'x-csrf-token':aiSession.csrf};
