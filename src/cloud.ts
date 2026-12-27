@@ -51,6 +51,7 @@ export class CloudStore implements StateStore {
 }
 const Auth=z.object({epoch:z.string().default(''),sessions:z.array(z.object({hash:z.string(),csrf:z.string(),expires:z.number()})).max(100),minute:z.number(),logins:z.number(),calls:z.number(),day:z.string(),daily:z.number()});
 const EVENT_ANNOUNCEMENT_CHANNEL_KEY='unity-event-announcement-channel-v1';
+const EVENT_DEADLINE_WATCH_KEY='unity-event-deadline-watch-v1';
 const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
 const equal=(a:string,b:string)=>timingSafeEqual(Buffer.from(digest(a),'hex'),Buffer.from(digest(b),'hex'));
 export type CloudEnv={AI?:AIPort;DISCORD_PUBLIC_KEY?:string;UNITY_ANALYTICS_READ_TOKEN?:string;UNITY_GITHUB_TOKEN?:string;DISCORD_BOT_TOKEN?:string;UNITY_ADMIN_TOKEN?:string;UNITY_PUBLIC_ORIGIN?:string;UNITY_FREE_CLOUD_CONFIRMED?:string};
@@ -128,7 +129,7 @@ export class CloudConsole {
   if(path==='/_internal/discord-ops'){
    if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
    try{
-    const input=z.object({action:z.enum(['overview','inquiry_create','inquiry_list','inquiry_update','event_create','event_list','event_step','event_metrics','event_channel_set','event_announcement_status','event_ops_digest','event_retro_save','event_reminder_draft','task_list','task_detail','task_priority']),category:z.string().max(30).optional(),caseId:z.string().max(8).optional(),status:z.string().max(20).optional(),title:z.string().max(100).optional(),date:z.string().max(10).optional(),activity:z.string().max(20).optional(),eventId:z.string().max(8).optional(),stepId:z.string().max(20).optional(),channelId:z.string().max(20).optional(),taskId:z.string().max(36).optional(),priority:z.coerce.number().int().min(1).max(3).optional(),applications:z.coerce.number().int().min(0).max(1000).optional(),attended:z.coerce.number().int().min(0).max(1000).optional(),satisfaction:z.coerce.number().int().min(1).max(5).optional()}).strict().parse(await readBody(req));
+    const input=z.object({action:z.enum(['overview','inquiry_create','inquiry_list','inquiry_update','event_create','event_list','event_step','event_metrics','event_channel_set','event_announcement_status','event_ops_digest','event_deadline_digest','event_retro_save','event_reminder_draft','task_list','task_detail','task_priority']),category:z.string().max(30).optional(),caseId:z.string().max(8).optional(),status:z.string().max(20).optional(),title:z.string().max(100).optional(),date:z.string().max(10).optional(),activity:z.string().max(20).optional(),eventId:z.string().max(8).optional(),stepId:z.string().max(20).optional(),channelId:z.string().max(20).optional(),taskId:z.string().max(36).optional(),priority:z.coerce.number().int().min(1).max(3).optional(),applications:z.coerce.number().int().min(0).max(1000).optional(),attended:z.coerce.number().int().min(0).max(1000).optional(),satisfaction:z.coerce.number().int().min(1).max(5).optional()}).strict().parse(await readBody(req));
     if(input.action==='event_announcement_status'){
      const channelId=await this.storage.get<string>(EVENT_ANNOUNCEMENT_CHANNEL_KEY);
      return json(await readWeeklyAnnouncementStatus(this.storage,typeof channelId==='string'&&/^\d{17,20}$/.test(channelId)));
@@ -162,6 +163,10 @@ export class CloudConsole {
      return json(updated);
     }
     if(input.action==='event_ops_digest')return json(await readEventOperationsDigest(this.storage));
+    if(input.action==='event_deadline_digest'){
+     const digest=await readEventOperationsDigest(this.storage),last=await this.storage.get<{day:string;scannedAt:string;pending:number}> (EVENT_DEADLINE_WATCH_KEY);
+     return json({...digest,lastScanAt:last?.scannedAt??null,lastScanDay:last?.day??null});
+    }
     if(input.action==='event_reminder_draft')return json(await buildEventReminderDraft(this.storage,input.eventId??''));
     if(input.action==='event_retro_save')return json(await saveEventRetrospective(this.storage,{eventId:input.eventId??'',applications:input.applications??-1,attended:input.attended??-1,satisfaction:input.satisfaction??-1}));
     if(input.action==='overview')return json(await operationsOverview(this.storage));
@@ -173,6 +178,17 @@ export class CloudConsole {
     if(input.action==='event_step')return json(await updateEventStep(this.storage,input.eventId??'',input.stepId??'',input.status??''));
     const state=await this.store.read();return json(await readEventMetrics(state.analytics?.snapshot??null));
    }catch(error){const code=error instanceof Error?error.message:'discord_ops_failed';const status=code==='task_priority_locked'?409:code.endsWith('_missing')?404:code.endsWith('_invalid')?400:503;return json({error:status===503?'discord_ops_unavailable':code},status);}
+  }
+  if(path==='/_internal/event-deadline-watch'){
+   if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
+   const now=new Date(),day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+   const previous=await this.storage.get<{day:string;scannedAt:string;pending:number}>(EVENT_DEADLINE_WATCH_KEY);
+   if(previous?.day===day)return json({status:'already_processed',day,scannedAt:previous.scannedAt,pending:previous.pending});
+   try{
+    const digest=await readEventOperationsDigest(this.storage,now),record={day,scannedAt:now.toISOString(),pending:digest.pending,items:digest.items.slice(0,20)};
+    await this.storage.put(EVENT_DEADLINE_WATCH_KEY,record);
+    return json({status:'scanned',...record});
+   }catch{return json({error:'event_deadline_watch_failed'},503);}
   }
   if(path==='/_internal/weekly-event-announcement'){
    if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
