@@ -1,3 +1,9 @@
+## Operations command center and task queue (2026-12-28 JST・実装中)
+- Adds an above-the-fold action center with open, overdue, human-review, and failed counts, plus direct navigation to task, approval, diagnostics, and integration views.
+- Adds a prioritized attention list using existing fixed-text guidance; shortcuts only navigate and do not execute operations.
+- Adds task keyword / ID search and status filters while preserving the existing latest-50 display limit and all task actions.
+- No new APIs, state fields, personal data, external writes, permissions, or paid services. Verification pending.
+
 ## Operations workspace visual redesign (2026-12-28 JST・PR #92 merged / Worker deployed)
 - Replaces the plain top-header + horizontal tab strip with a workspace shell: grouped navigation, contextual page heading, persistent runtime status, and a focused content canvas.
 - Establishes a warm ivory / deep forest / muted sage / champagne palette with restrained borders, editorial type hierarchy, and responsive desktop-sidebar / iPhone horizontal navigation.
