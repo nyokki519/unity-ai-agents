@@ -116,7 +116,7 @@ describe('cloud console security and persistence',()=>{
    expect(await first.json()).toMatchObject({status:'scanned',day:'2026-12-27',pending:1,items:[{title:'Unity Cafe',daysUntil:1}]});
    const second=await app.fetch(req('/_internal/event-deadline-watch',{},auth));
    expect(await second.json()).toMatchObject({status:'already_processed',day:'2026-12-27',pending:1});
-   const digest=await app.fetch(req('/_internal/discord-ops',{action:'event_deadline_digest},auth));
+   const digest=await app.fetch(req('/_internal/discord-ops',{action:'event_deadline_digest'},auth));
    expect(await digest.json()).toMatchObject({pending:1,lastScanDay:'2026-12-27',items:[{title:'Unity Cafe'}]});
   }finally{vi.useRealTimers();}
  });
