@@ -392,7 +392,16 @@ describe('Discord HTTP interactions',()=>{
   const ids=payload.data.components[0].components.filter((child:any)=>child.type===1).flatMap((row:any)=>row.components).map((button:any)=>button.custom_id);
   expect(ids).toEqual(['unity_start:events','unity_start:flow','unity_start:channels','unity_start:faq','unity_start:intro']);
  });
- it('explains the official event signup journey without implying Discord signup',async()=>{\n  const f=await fixture();\n  const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{custom_id:'unity_start:flow'}}),f.publicKey,f.now);\n  const payload=await response.json();\n  expect(payload).toMatchObject({type:7,data:{flags:32768}});\n  expect(payload.data.components[0].components[0].content).toContain('公式ページから申し込む');\n  expect(payload.data.components[0].components[0].content).toContain('Discordでの発言だけでは申込・参加確定になりません');\n  expect(payload.data.components[0].components[1].components[0]).toMatchObject({label:'最初の案内に戻る',custom_id:'unity_start:home'});\n });\n it('lets ordinary Unity members navigate the private start guide without manager permissions',async()=>{
+ it('explains the official event signup journey without implying Discord signup',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{custom_id:'unity_start:flow'}}),f.publicKey,f.now);
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:7,data:{flags:32768}});
+  expect(payload.data.components[0].components[0].content).toContain('公式ページから申し込む');
+  expect(payload.data.components[0].components[0].content).toContain('Discordでの発言だけでは申込・参加確定になりません');
+  expect(payload.data.components[0].components[1].components[0]).toMatchObject({label:'最初の案内に戻る',custom_id:'unity_start:home'});
+ });
+ it('lets ordinary Unity members navigate the private start guide without manager permissions',async()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{custom_id:'unity_start:channels'}}),f.publicKey,f.now);
   const payload=await response.json();
