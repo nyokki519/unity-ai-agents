@@ -16,9 +16,17 @@ export class UnityConsole {
 export default {
  async scheduled(event:{cron?:string},env:Env):Promise<void>{
   if(env.UNITY_FREE_CLOUD_CONFIRMED!=='true'||(env.UNITY_ADMIN_TOKEN?.length??0)<32||!env.UNITY_PUBLIC_ORIGIN?.startsWith('https://'))return;
-  const eventAnnouncement=event.cron==='0 0 * * 1',weekly=event.cron==='30 23 * * SUN',watchdog=event.cron==='15 23 * * *',deadlineWatch=event.cron==='0 22 * * *',path=eventAnnouncement?'/_internal/weekly-event-announcement':weekly?'/_internal/weekly-report':watchdog?'/_internal/daily-watchdog':deadlineWatch?'/_internal/event-deadline-watch':'/_internal/daily';
-  const req=new Request(env.UNITY_PUBLIC_ORIGIN+path,{method:'POST',headers:{Origin:env.UNITY_PUBLIC_ORIGIN,Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN}});
-  const response=await env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1')).fetch(req);if(!response.ok)throw new Error(eventAnnouncement?'weekly_event_announcement_failed':weekly?'weekly_report_failed':watchdog?'daily_watchdog_failed':deadlineWatch?'event_deadline_watch_failed':'daily_run_failed');
+  const eventAnnouncement=event.cron==='0 0 * * 1',weekly=event.cron==='30 23 * * SUN',watchdog=event.cron==='15 23 * * *',daily=event.cron==='40 22 * * *',path=eventAnnouncement?'/_internal/weekly-event-announcement':weekly?'/_internal/weekly-report':watchdog?'/_internal/daily-watchdog':'/_internal/daily';
+  const consoleObject=env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1'));
+  const headers={Origin:env.UNITY_PUBLIC_ORIGIN,Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN};
+  const req=new Request(env.UNITY_PUBLIC_ORIGIN+path,{method:'POST',headers});
+  const response=await consoleObject.fetch(req);
+  if(!response.ok)throw new Error(eventAnnouncement?'weekly_event_announcement_failed':weekly?'weekly_report_failed':watchdog?'daily_watchdog_failed':'daily_run_failed');
+  if(daily){
+   const deadlineRequest=new Request(env.UNITY_PUBLIC_ORIGIN+'/_internal/event-deadline-watch',{method:'POST',headers});
+   const deadlineResponse=await consoleObject.fetch(deadlineRequest);
+   if(!deadlineResponse.ok)throw new Error('event_deadline_watch_failed');
+  }
  },
  async fetch(request:Request,env:Env,ctx?:{waitUntil(promise:Promise<unknown>):void}):Promise<Response>{
   const url=new URL(request.url);
