@@ -1,4 +1,10 @@
-## Discord participant onboarding UX phase 2 (2026-12-27 JST・実装)\n- Adds a dedicated 「参加の流れ」 button and concise four-step guide from event discovery to official signup and attendance.\n- Makes the official signup boundary explicit: Discord messages do not create applications or confirm attendance; event-specific conditions remain on the official page.\n- Keeps self-introduction optional, low-pressure, private, and within the Unity guild. Adds regression coverage for navigation and signup wording.\n- No new commands, member data, DMs, role changes, public posts, storage, permissions, secrets, paid services, or external integrations.\n\n## Discord operations command discovery (2026-12-27 JST・実装)
+## Discord participant onboarding UX phase 2 (2026-12-27 JST・実装)
+- Adds a dedicated 「参加の流れ」 button and concise four-step guide from event discovery to official signup and attendance.
+- Makes the official signup boundary explicit: Discord messages do not create applications or confirm attendance; event-specific conditions remain on the official page.
+- Keeps self-introduction optional, low-pressure, private, and within the Unity guild. Adds regression coverage for navigation and signup wording.
+- No new commands, member data, DMs, role changes, public posts, storage, permissions, secrets, paid services, or external integrations.
+
+## Discord operations command discovery (2026-12-27 JST・実装)
 - Promote `/ops-panel` as the first recommended entry point in both `/help` and manager-only `/ops-help`; describe its button navigation so operators do not need to memorize individual commands.
 - Add the previously omitted `/event-ops-digest` and `/event-reminder-draft` entries to both help surfaces.
 - Add regression coverage for command discoverability and manager-only access. No command registration changes, permissions, secrets, storage, external messages, or paid services.
