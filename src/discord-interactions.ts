@@ -341,7 +341,7 @@ export async function handleDiscordInteraction(
    if(customId.startsWith('unity_ops:inquiry_status:')){
     const parts=customId.split(':'),caseId=parts[2]??'',status=parts[3]??'';if(!caseId||!['in_progress','follow_up','resolved'].includes(status))throw new Error('inquiry_update_invalid');
     await services.operations?.('inquiry_update',{caseId,status});const content=await opsPanelContent('inquiries',services),rows=await opsPanelExtraRows('inquiries',services);
-    return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'案件 '+caseId+' の状態を更新しました。\n\n'+content,components:opsPanelComponents(rows,view),allowed_mentions:{parse:[]} }});
+    return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'案件 '+caseId+' の状態を更新しました。\n\n'+content,components:opsPanelComponents(rows,'inquiries'),allowed_mentions:{parse:[]} }});
    }
    if(customId.startsWith('unity_ops:deadline:')){
     const eventId=customId.slice('unity_ops:deadline:'.length);
