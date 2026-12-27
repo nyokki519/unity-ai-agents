@@ -64,4 +64,15 @@ describe('Discord Worker route integration',()=>{
   expect(calls[0]!.method).toBe('POST');
  });
 
+ it('routes the daily 07:00 JST deadline scan cron to the protected Durable Object endpoint',async()=>{
+  const calls:Request[]=[];
+  const forward=vi.fn(async(request:Request)=>{calls.push(request);return new Response(JSON.stringify({status:'scanned'}));});
+  const env={UNITY_FREE_CLOUD_CONFIRMED:'true',UNITY_ADMIN_TOKEN:'x'.repeat(40),UNITY_PUBLIC_ORIGIN:'https://unity.example',CONSOLE:{idFromName:vi.fn(()=> 'fixed'),get:vi.fn(()=>({fetch:forward}))}} as never;
+  await worker.scheduled({cron:'0 22 * * *'},env);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]!.url).toBe('https://unity.example/_internal/event-deadline-watch');
+  expect(calls[0]!.method).toBe('POST');
+  expect(calls[0]!.headers.get('Authorization')).toBe('Bearer '+'x'.repeat(40));
+ });
+
 });
