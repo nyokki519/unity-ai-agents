@@ -384,19 +384,22 @@ describe('Discord HTTP interactions',()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',data:{name:'start'}}),f.publicKey,f.now);
   const payload=await response.json();
-  expect(payload).toMatchObject({type:4,data:{flags:64}});
-  expect(payload.data.content).toContain('初参加・ひとり参加も歓迎');
-  expect(payload.data.content).toContain('自己紹介や発言は任意');
-  expect(payload.data.content).toContain('Discordでの発言だけでは申込・参加確定になりません');
-  const ids=payload.data.components.flatMap((row:any)=>row.components??[]).map((button:any)=>button.custom_id);
+  expect(payload).toMatchObject({type:4,data:{flags:32832}});
+  expect(payload.data.components[0].type).toBe(17);
+  expect(payload.data.components[0].components[0].type).toBe(10);
+  expect(payload.data.content).toBeUndefined();
+  expect(payload.data.components[0].components).toContainEqual(expect.objectContaining({type:1,components:expect.any(Array)}));
+  const ids=payload.data.components[0].components.filter((child:any)=>child.type===1).flatMap((row:any)=>row.components).map((button:any)=>button.custom_id);
   expect(ids).toEqual(['unity_start:events','unity_start:channels','unity_start:faq','unity_start:intro']);
  });
  it('lets ordinary Unity members navigate the private start guide without manager permissions',async()=>{
   const f=await fixture();
   const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{custom_id:'unity_start:channels'}}),f.publicKey,f.now);
   const payload=await response.json();
-  expect(payload).toMatchObject({type:7,data:{content:expect.stringContaining('#カフェ・グルメ')}});
-  expect(payload.data.components[0].components[0]).toMatchObject({label:'最初の案内に戻る',custom_id:'unity_start:home'});
+  expect(payload).toMatchObject({type:7,data:{flags:32768}});
+  expect(payload.data.components[0].type).toBe(17);
+  expect(payload.data.components[0].components[0].content).toContain('#カフェ・グルメ');
+  expect(payload.data.components[0].components[1].components[0]).toMatchObject({label:'最初の案内に戻る',custom_id:'unity_start:home'});
  });
  it('shows only fresh official events in the participant start guide and preserves the signup link',async()=>{
   const f=await fixture(),observedAt=new Date(f.now*1000).toISOString();let calls=0;
@@ -404,14 +407,17 @@ describe('Discord HTTP interactions',()=>{
    operations:async(action)=>{calls++;expect(action).toBe('event_list');return {sourceSyncStatus:'complete',sourceObservedAt:observedAt,sourceUpdatedAt:observedAt,sourceEvents:[{title:'Unity カフェ会',startsAt:'2026-12-26T15:00:00+09:00',status:'open'}]};}
   });
   const payload=await response.json();
-  expect(payload.data.content).toContain('Unity カフェ会');
-  expect(payload.data.components[0].components[0]).toMatchObject({style:5,url:'https://tunagate.com/circle/93279'});
+  expect(payload.data.components[0].type).toBe(17);
+  expect(payload.data.components[0].components[0].content).toContain('Unity カフェ会');
+  expect(payload.data.components[0].components[1].components[0]).toMatchObject({style:5,url:'https://tunagate.com/circle/93279'});
   expect(payload.data.allowed_mentions).toEqual({parse:[]});expect(calls).toBe(1);
  });
  it('keeps participant start buttons inside the Unity guild',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'111111111111111111',member:{permissions:'32'},data:{custom_id:'unity_start:events'}}),f.publicKey,f.now,{operations:async()=>{calls++;return {};}});
-  expect((await response.json()).data.content).toContain('Unityサーバー内');
+  const payload=await response.json();
+  expect(payload.data.components[0].type).toBe(17);
+  expect(payload.data.components[0].components[0].content).toContain('Unityサーバー内');
   expect(calls).toBe(0);
  });
  it('posts an optional public conversation prompt without mentions',async()=>{
