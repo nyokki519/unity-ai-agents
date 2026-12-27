@@ -6,12 +6,19 @@ interface Env extends CloudEnv {
  CONSOLE:{idFromName(name:string):unknown;get(id:unknown):{fetch(req:Request):Promise<Response>}};
  ASSETS:{fetch(req:Request):Promise<Response>};
  DISCORD_PUBLIC_KEY?:string;
+ UNITY_ANALYTICS_WRITE_TOKEN?:string;
 }
 /** One object per installation; no user-controlled namespace/object selection. */
 export class UnityConsole {
  private console:CloudConsole;
  constructor(private ctx:Context,env:CloudEnv){this.console=new CloudConsole(ctx.storage,env);}
  fetch(request:Request){if(['/_internal/daily','/_internal/weekly-report'].includes(new URL(request.url).pathname))return this.console.fetch(request);return this.ctx.blockConcurrencyWhile(()=>this.console.fetch(request));}
+}
+async function recordDiscordCommandUsage(command:string,token:string|undefined):Promise<void>{
+ if(!token||token.length<32)return;
+ try{
+  await fetch('https://unity-analytics.vercel.app/api/agent/discord-usage',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({command}),redirect:'error',signal:AbortSignal.timeout(2500)});
+ }catch{ /* Aggregate telemetry must never affect the Discord response; never log payloads or secrets. */ }
 }
 async function fetchUpcomingEvents():Promise<DiscordUpcomingEvent[]>{
  const response=await fetch('https://unity-analytics.vercel.app/api/public/registration-events',{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(5000)});
@@ -57,6 +64,7 @@ export default {
    ai:env.AI,
    freeConfirmed:env.UNITY_FREE_CLOUD_CONFIRMED==='true',
    upcomingEvents:fetchUpcomingEvents,
+   recordCommandUsage:command=>recordDiscordCommandUsage(command,env.UNITY_ANALYTICS_WRITE_TOKEN),
    agentStatus:async()=>{
     if(!env.UNITY_ADMIN_TOKEN||!env.UNITY_PUBLIC_ORIGIN||env.UNITY_FREE_CLOUD_CONFIRMED!=='true')throw new Error('status_not_configured');
     const origin=env.UNITY_PUBLIC_ORIGIN;
