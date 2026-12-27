@@ -1,1 +1,83 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Unity AI Agents</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head><body><header><span class="eyebrow">UNITY · OPERATIONS INTELLIGENCE</span><h1>Unity AI Agents</h1><p>運営タスク管理・追加課金0円</p></header><main><section id="login" class="card"><h2>管理者ログイン</h2><p>管理者トークンでログインしてください。秘密情報・個人情報は指示に入力しないでください。</p><form id="login-form"><label>管理者トークン<input id="token" type="password" autocomplete="off" required maxlength="512"></label><button>ログイン</button></form></section><section id="workspace" hidden><div class="toolbar"><span id="mode"></span><button id="stop" class="danger">緊急停止</button><button id="logout">ログアウト</button></div><nav id="tabs" aria-label="管理画面（スマートフォンでは横にスクロール）"></nav><section id="content" aria-live="polite"></section></section><p id="notice" role="status"></p></main><footer>日次の全体集計は無料AIで提案。個別指示は手動引継ぎです。重要操作は自動実行しません。</footer></body></html>
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#24382f">
+  <title>Unity Operations</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand-lockup" href="/" aria-label="Unity Operations ホーム">
+      <span class="brand-mark" aria-hidden="true">U</span>
+      <span class="brand-copy">
+        <span class="eyebrow">UNITY · COMMUNITY OPERATIONS</span>
+        <span class="brand-title">Unity Operations</span>
+      </span>
+    </a>
+    <p class="site-tagline">コミュニティ運営を、静かに、確実に。</p>
+  </header>
+
+  <main class="app-frame">
+    <section id="login" class="login-panel">
+      <div class="login-intro">
+        <span class="section-kicker">PRIVATE WORKSPACE</span>
+        <h1>おかえりなさい。</h1>
+        <p>運営コンソールにアクセスするには、管理者トークンでログインしてください。</p>
+      </div>
+      <form id="login-form">
+        <label for="token">管理者トークン</label>
+        <input id="token" type="password" autocomplete="off" required maxlength="512" placeholder="管理者トークンを入力">
+        <button class="button-primary" type="submit">ワークスペースを開く <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="security-note">秘密情報・個人情報は指示や確認結果に入力しないでください。</p>
+    </section>
+
+    <section id="workspace" class="workspace" hidden>
+      <aside class="workspace-sidebar">
+        <div class="sidebar-heading">
+          <span class="section-kicker">WORKSPACE</span>
+          <strong>運営コンソール</strong>
+        </div>
+        <nav id="tabs" aria-label="運営メニュー"></nav>
+        <div class="sidebar-foot">
+          <span class="sidebar-foot-mark">U</span>
+          <span>UNITY<br><small>COMMUNITY</small></span>
+        </div>
+      </aside>
+
+      <div class="workspace-main">
+        <div class="toolbar">
+          <div class="toolbar-status">
+            <span class="status-indicator" aria-hidden="true"></span>
+            <span id="mode"></span>
+          </div>
+          <div class="toolbar-actions">
+            <button id="stop" class="danger" type="button">緊急停止</button>
+            <button id="logout" class="button-quiet" type="button">ログアウト</button>
+          </div>
+        </div>
+
+        <div class="page-heading">
+          <div>
+            <span id="page-kicker" class="section-kicker">OVERVIEW</span>
+            <h1 id="page-title">ダッシュボード</h1>
+            <p id="page-description">今日の運営状況と、次に確認すること。</p>
+          </div>
+          <span class="workspace-stamp">PRIVATE<br>OPERATIONS</span>
+        </div>
+
+        <section id="content" aria-live="polite"></section>
+      </div>
+    </section>
+    <p id="notice" role="status" aria-live="polite"></p>
+  </main>
+
+  <footer class="site-footer">
+    <span>UNITY OPERATIONS</span>
+    <span>無料枠内で運用 · 重要操作は人の確認を経て実行</span>
+  </footer>
+</body>
+</html>
