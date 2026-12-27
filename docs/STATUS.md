@@ -3,7 +3,7 @@
 - Establishes a warm ivory / deep forest / muted sage / champagne palette with restrained borders, editorial type hierarchy, and responsive desktop-sidebar / iPhone horizontal navigation.
 - Keeps all existing routes, API calls, permissions, state model, and operational controls intact. This phase changes presentation and navigation only.
 - Verification status: source-level navigation and layout changes are in progress; 390px/1280px browser inspection and full CI are pending.
-- The Discord UI remains native Components V2; do not promise custom fonts, CSS, or arbitrary colors inside Discord.
+- Extends native Discord Components V2 containers with the supported Unity forest-green accent and a separator before action rows; preserves existing custom IDs, permissions, and native controls. Do not promise custom fonts or CSS inside Discord.
 
 ## Discord participant onboarding UX phase 2 (2026-12-27 JST・実装)
 - Adds a dedicated 「参加の流れ」 button and concise four-step guide from event discovery to official signup and attendance.
