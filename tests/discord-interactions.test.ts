@@ -3,6 +3,15 @@ import {handleDiscordInteraction} from '../src/discord-interactions.js';
 
 const encoder=new TextEncoder();
 const hex=(bytes:ArrayBuffer)=>[...new Uint8Array(bytes)].map(value=>value.toString(16).padStart(2,'0')).join('');
+function responseText(payload:any):string{
+ const parts:string[]=[];if(typeof payload?.data?.content==='string')parts.push(payload.data.content);
+ const visit=(items:unknown)=>{if(!Array.isArray(items))return;for(const item of items){if(!item||typeof item!=='object')continue;const node=item as Record<string,unknown>;if(node.type===10&&typeof node.content==='string')parts.push(node.content);if(Array.isArray(node.components))visit(node.components);}};
+ visit(payload?.data?.components);return parts.join('\\n');
+}
+function responseButtons(payload:any):any[]{
+ const found:any[]=[];const visit=(items:unknown)=>{if(!Array.isArray(items))return;for(const item of items){if(!item||typeof item!=='object')continue;const node=item as Record<string,unknown>;if(node.type===2)found.push(node);if(Array.isArray(node.components))visit(node.components);}};visit(payload?.data?.components);return found;
+}
+
 async function fixture(){
  const pair=await crypto.subtle.generateKey({name:'Ed25519'},true,['sign','verify']);
  const publicKey=hex(await crypto.subtle.exportKey('raw',pair.publicKey));
@@ -496,8 +505,8 @@ describe('Discord HTTP interactions',()=>{
   const services={operations:async(action:string)=>action==='event_list'?{items:[{id:'AB12CD34',title:'Unity Cafe',date:'2027-01-10',progress:1,totalSteps:6,steps:[]}],sourceEvents:[]}:{}};
   const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:events'}}),f.publicKey,f.now,services);
   const payload=await response.json();expect(payload.type).toBe(7);
-  expect(payload.data.content).toContain('Unity Cafe');
-  const ids=payload.data.components.flatMap((row:any)=>row.components??[]).map((button:any)=>button.custom_id);
+  expect(responseText(payload)).toContain('Unity Cafe');
+  const ids=responseButtons(payload).map((button:any)=>button.custom_id);
   expect(ids).toContain('unity_ops:event_new');expect(ids).toContain('unity_ops:event:AB12CD34');
  });
  it('offers clear in-progress/completed/not-started controls for event checklist items',async()=>{
@@ -509,16 +518,16 @@ describe('Discord HTTP interactions',()=>{
    return {};
   }};
   const open=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:event:AB12CD34'}}),f.publicKey,f.now,services);
-  const opened=await open.json();expect(opened.data.content).toContain('会場確認');expect(opened.data.content).toContain('実際に確認・対応できた項目だけ');
-  const controls=opened.data.components.flatMap((row:any)=>row.components??[]);
+  const opened=await open.json();expect(responseText(opened)).toContain('会場確認');expect(responseText(opened)).toContain('実際に確認・対応できた項目だけ');
+  const controls=responseButtons(opened);
   expect(controls.map((button:any)=>button.label)).toContain('1 対応中');
   expect(controls.map((button:any)=>button.label)).toContain('1 完了');
   const progress=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:step:AB12CD34:venue:in_progress'}}),f.publicKey,f.now,services);
   expect(updates[0]).toEqual({action:'event_step',input:{eventId:'AB12CD34',stepId:'venue',status:'in_progress'}});
-  expect((await progress.json()).data.content).toContain('進行中');
+  expect(responseText(await progress.json())).toContain('進行中');
   const done=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:step:AB12CD34:venue:done'}}),f.publicKey,f.now,services);
   expect(updates[1]).toEqual({action:'event_step',input:{eventId:'AB12CD34',stepId:'venue',status:'done'}});
-  expect((await done.json()).data.content).toContain('1/1');
+  expect(responseText(await done.json())).toContain('1/1');
  });
  it('updates an inquiry status from the private dashboard',async()=>{
   const f=await fixture();let updated:unknown;
@@ -529,7 +538,7 @@ describe('Discord HTTP interactions',()=>{
   }};
   const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:inquiry_status:AB12CD34:in_progress'}}),f.publicKey,f.now,services);
   const payload=await response.json();expect(updated).toEqual({action:'inquiry_update',input:{caseId:'AB12CD34',status:'in_progress'}});
-  expect(payload.data.content).toContain('AB12CD34 の状態を更新しました');
+  expect(responseText(payload)).toContain('AB12CD34 の状態を更新しました');
  });
  it('opens a modal and creates an event board from its submitted fields',async()=>{
   const f=await fixture();let received:unknown;
@@ -552,7 +561,7 @@ describe('Discord HTTP interactions',()=>{
   }};
   const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:task_priority:12345678-1234-1234-1234-123456789012:1'}}),f.publicKey,f.now,services);
   const payload=await response.json();expect(changed).toEqual({action:'task_priority',input:{taskId:'12345678-1234-1234-1234-123456789012',priority:'1'}});
-  expect(payload.data.content).toContain('優先順位を P1 に更新しました');expect(payload.data.content).toContain('local.report');
+  expect(responseText(payload)).toContain('優先順位を P1 に更新しました');expect(responseText(payload)).toContain('local.report');
  });
 
 });
