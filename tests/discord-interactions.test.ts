@@ -196,7 +196,17 @@ describe('Discord HTTP interactions',()=>{
   expect(response.status).toBe(200);
   const payload=await response.json();
   expect(payload).toMatchObject({type:4,data:{flags:64}});
-  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/agent-status','/start','/weekend','/event-channel-setup','/icebreaker','/ops-help','/event-checklist','/event-retro','/inquiry-log','/inquiry-queue','/inquiry-update','/event-create','/event-board','/event-step','/event-metrics','/announcement-status','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
+  for(const command of ['/help','/about','/faq','/channels','/contact','/ask','/ops-panel','/agent-status','/start','/weekend','/event-channel-setup','/icebreaker','/ops-help','/event-checklist','/event-retro','/event-ops-digest','/event-reminder-draft','/inquiry-log','/inquiry-queue','/inquiry-update','/event-create','/event-board','/event-step','/event-metrics','/announcement-status','/intro','/guide','/rules','/ping','/serverid']) expect(payload.data.content).toContain(command);
+ });
+ it('puts the button-driven operations dashboard first in manager help',async()=>{
+  const f=await fixture();
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{name:'ops-help'}}),f.publicKey,f.now);
+  const payload=await response.json();
+  expect(payload).toMatchObject({type:4,data:{flags:64}});
+  expect(payload.data.content).toContain('/ops-panel');
+  expect(payload.data.content).toContain('ボタンで概要・イベント・問い合わせ・Analytics・システムを確認');
+  expect(payload.data.content).toContain('/event-ops-digest');
+  expect(payload.data.content).toContain('/event-reminder-draft');
  });
  it('keeps inquiry and event operations commands manager-only',async()=>{
   const f=await fixture();

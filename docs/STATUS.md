@@ -1,3 +1,8 @@
+## Discord operations command discovery (2026-12-27 JST・実装)
+- Promote `/ops-panel` as the first recommended entry point in both `/help` and manager-only `/ops-help`; describe its button navigation so operators do not need to memorize individual commands.
+- Add the previously omitted `/event-ops-digest` and `/event-reminder-draft` entries to both help surfaces.
+- Add regression coverage for command discoverability and manager-only access. No command registration changes, permissions, secrets, storage, external messages, or paid services.
+
 ## Discord participant start navigation (2026-12-26 JST・実装中)
 - Turns /start into a private button-driven guide for upcoming official events, channel guide, FAQ, and optional self-introduction template.
 - Buttons update the ephemeral guide in place; each subpage has a return-to-start button.
