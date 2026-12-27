@@ -61,7 +61,7 @@ describe('Discord HTTP interactions',()=>{
   const selected=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:metrics'}}),f.publicKey,f.now,{operations:async(action)=>{calls++;expect(action).toBe('event_metrics');return {available:false};}});
   expect((await selected.json()).data.flags).toBe(32768);expect(calls).toBe(2);
  });
-\n it('denies dashboard buttons to non-managers without reading operations data',async()=>{
+ it('denies dashboard buttons to non-managers without reading operations data',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'0'},data:{custom_id:'unity_ops:home'}}),f.publicKey,f.now,{operations:async()=>{calls++;return {};}});
   expect((await response.json()).data.content).toContain('運営メンバーのみ');expect(calls).toBe(0);
