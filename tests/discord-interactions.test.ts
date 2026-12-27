@@ -399,7 +399,8 @@ describe('Discord HTTP interactions',()=>{
   expect(payload).toMatchObject({type:7,data:{flags:32768}});
   expect(payload.data.components[0].components[0].content).toContain('公式ページから申し込む');
   expect(payload.data.components[0].components[0].content).toContain('Discordでの発言だけでは申込・参加確定になりません');
-  expect(payload.data.components[0].components[1].components[0]).toMatchObject({label:'最初の案内に戻る',custom_id:'unity_start:home'});
+  expect(payload.data.components[0].components[1]).toMatchObject({type:14,divider:true,spacing:1});
+  expect(payload.data.components[0].components[2].components[0]).toMatchObject({label:'最初の案内に戻る',custom_id:'unity_start:home'});
  });
  it('lets ordinary Unity members navigate the private start guide without manager permissions',async()=>{
   const f=await fixture();
