@@ -415,7 +415,9 @@ describe('Discord HTTP interactions',()=>{
  it('keeps participant start buttons inside the Unity guild',async()=>{
   const f=await fixture();let calls=0;
   const response=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'111111111111111111',member:{permissions:'32'},data:{custom_id:'unity_start:events'}}),f.publicKey,f.now,{operations:async()=>{calls++;return {};}});
-  expect((await response.json()).data.content).toContain('Unityサーバー内');
+  const payload=await response.json();
+  expect(payload.data.components[0].type).toBe(17);
+  expect(payload.data.components[0].components[0].content).toContain('Unityサーバー内');
   expect(calls).toBe(0);
  });
  it('posts an optional public conversation prompt without mentions',async()=>{
