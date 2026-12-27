@@ -564,4 +564,20 @@ describe('Discord HTTP interactions',()=>{
   expect(responseText(payload)).toContain('優先順位を P1 に更新しました');expect(responseText(payload)).toContain('local.report');
  });
 
+ it('shows scheduled event deadline checks and opens a manual reminder draft',async()=>{
+  const f=await fixture();const calls:string[]=[];
+  const services={operations:async(action:string,input?:Record<string,string>)=>{
+   calls.push(action);
+   if(action==='event_deadline_digest')return {pending:1,lastScanAt:'2026-12-27T13:00:00.000Z',items:[{id:'AB12CD34',title:'Unity Cafe',date:'2026-12-28',daysUntil:1,remaining:[{id:'venue',label:'会場確認',status:'todo'}]}]};
+   if(action==='event_reminder_draft')return {content:'📢 Unity Cafe 開催前のご案内'};
+   return {};
+  }};
+  const view=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:deadlines'}}),f.publicKey,f.now,services);
+  const panel=await view.json();expect(panel.data.flags).toBe(32768);expect(responseText(panel)).toContain('Unity Cafe');expect(responseText(panel)).toContain('開催まで1日');
+  expect(responseButtons(panel).map((button:any)=>button.custom_id)).toContain('unity_ops:deadline:AB12CD34');
+  const draft=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops:deadline:AB12CD34'}}),f.publicKey,f.now,services);
+  expect(responseText(await draft.json())).toContain('Unity Cafe 開催前のご案内');
+  expect(calls).toEqual(['event_deadline_digest','event_deadline_digest','event_reminder_draft']);
+ });
+
 });
