@@ -1,6 +1,23 @@
 'use strict';
 let csrf='',state=null,tab='ダッシュボード',busy=false,dashboardDetailsOpen=false,monthlyDetailsOpen=false,selectedReportMonth='';
 const tabs=['ダッシュボード','システム診断','エージェント','タスク','効果測定','実行履歴','承認待ち','連携状況','監査ログ','設定'];
+const tabGroups=[
+ {label:'OVERVIEW',items:['ダッシュボード','システム診断','効果測定']},
+ {label:'OPERATIONS',items:['タスク','エージェント','承認待ち']},
+ {label:'RECORDS',items:['実行履歴','連携状況','監査ログ','設定']}
+];
+const pageMeta={
+ 'ダッシュボード':['OVERVIEW','今日の運営状況と、次に確認すること。'],
+ 'システム診断':['SYSTEM HEALTH','接続状態、定期処理、障害の兆候を確認。'],
+ 'エージェント':['AGENT DIRECTORY','役割、利用できる機能、権限の境界。'],
+ 'タスク':['WORK QUEUE','指示、進行状況、人の確認が必要な作業。'],
+ '効果測定':['MEASUREMENT','施策の前後差を、根拠とともに記録。'],
+ '実行履歴':['ACTIVITY LOG','処理の履歴と、実行結果を確認。'],
+ '承認待ち':['APPROVALS','重要操作の対象と内容を確認。'],
+ '連携状況':['INTEGRATIONS','接続先の状態と、読み取り範囲を確認。'],
+ '監査ログ':['AUDIT TRAIL','操作・エラーの記録を確認。'],
+ '設定':['POLICY & SETTINGS','安全設定、利用状況、固定ポリシー。']
+};
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const labels={queued:'実行待ち',running:'実行中',awaiting_inference:'ChatGPT / Codex引継ぎ待ち',awaiting_approval:'重要操作・承認待ち',blocked:'未対応 / 保留',paused:'中断',succeeded:'完了',failed:'失敗',held:'判断待ち',interrupted:'中断',approved:'承認記録済み',consumed:'トークン使用済み',expired:'期限切れ',rejected:'却下済み'};
@@ -218,8 +235,8 @@ function renderSystemDiagnostics(){
 }
 
 function render(){
- $('mode').textContent=state.stopped?'緊急停止中':state.usage.mode==='cloud_rules_only'?'クラウド・ルール実行':'ローカル・ルール実行';$('stop').textContent=state.stopped?'停止を解除':'緊急停止';
- const nav=$('tabs'),navScroll=nav.scrollLeft;nav.replaceChildren();for(const title of tabs){const b=el('button',title);b.setAttribute('aria-current',String(tab===title));b.addEventListener('click',()=>{tab=title;render();nav.querySelector('[aria-current=true]')?.focus({preventScroll:true});});nav.append(b);}nav.scrollLeft=navScroll;
+ $('mode').textContent=state.stopped?'緊急停止中':state.usage.mode==='cloud_rules_only'?'クラウド・ルール実行':'ローカル・ルール実行';$('mode').dataset.state=state.stopped?'stopped':'active';$('stop').textContent=state.stopped?'停止を解除':'緊急停止';
+ const nav=$('tabs'),navScroll=nav.scrollLeft;nav.replaceChildren();let navIndex=0;for(const group of tabGroups){const section=el('div',undefined,'nav-group');section.append(el('span',group.label,'nav-group-label'));for(const title of group.items){navIndex++;const b=el('button',undefined);b.type='button';b.setAttribute('aria-current',String(tab===title));b.append(el('span',String(navIndex).padStart(2,'0'),'nav-index'),el('span',title));b.addEventListener('click',()=>{tab=title;render();nav.querySelector('[aria-current=true]')?.focus({preventScroll:true});});section.append(b);}nav.append(section);}nav.scrollLeft=navScroll;const meta=pageMeta[tab]||['WORKSPACE','Unityの運営状況を確認。'];$('page-kicker').textContent=meta[0];$('page-title').textContent=tab;$('page-description').textContent=meta[1];
  $('content').replaceChildren();
  if(tab==='ダッシュボード'){
   if(state.operationsDigest)renderDigest(state.operationsDigest);
