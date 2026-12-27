@@ -182,12 +182,15 @@ export class CloudConsole {
   if(path==='/_internal/event-deadline-watch'){
    if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN!))return json({error:'unauthorized'},401);
    const now=new Date(),day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
-   const previous=await this.storage.get<{day:string;scannedAt:string;pending:number}>(EVENT_DEADLINE_WATCH_KEY);
-   if(previous?.day===day)return json({status:'already_processed',day,scannedAt:previous.scannedAt,pending:previous.pending});
    try{
     const digest=await readEventOperationsDigest(this.storage,now),record={day,scannedAt:now.toISOString(),pending:digest.pending,items:digest.items.slice(0,20)};
-    await this.storage.put(EVENT_DEADLINE_WATCH_KEY,record);
-    return json({status:'scanned',...record});
+    const outcome=await this.storage.transaction(async storage=>{
+     const previous=await storage.get<{day:string;scannedAt:string;pending:number}>(EVENT_DEADLINE_WATCH_KEY);
+     if(previous?.day===day)return {status:'already_processed',day,scannedAt:previous.scannedAt,pending:previous.pending};
+     await storage.put(EVENT_DEADLINE_WATCH_KEY,record);
+     return {status:'scanned',...record};
+    });
+    return json(outcome);
    }catch{return json({error:'event_deadline_watch_failed'},503);}
   }
   if(path==='/_internal/weekly-event-announcement'){
