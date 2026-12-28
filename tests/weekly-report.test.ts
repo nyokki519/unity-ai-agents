@@ -46,7 +46,7 @@ it('uses a complete Analytics snapshot even when downstream daily task planning 
   posted=String(JSON.parse(String(init?.body)).content);return new Response(JSON.stringify({id:'987654321098765432'}),{status:200});
  }) as typeof fetch;
  const result=await runWeeklyReport(f.store,f.storage,undefined,'test-discord-bot-token-1234567890',new Date('2026-12-28T00:30:00.000Z'));
- expect(result).toMatchObject({status:'posted',aiStatus:'not_run'});
+ expect(result).toMatchObject({status:'posted',aiStatus:'unavailable'});
  expect(posted).toContain('イベント：3件');
  expect(posted).toContain('予約合計');
  expect(posted).not.toContain('今週の完全なAnalytics集計を確認できませんでした');
