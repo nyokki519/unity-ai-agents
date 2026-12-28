@@ -33,6 +33,12 @@ it('surfaces emergency stop and failed tasks without attempting recovery',()=>{
  expect(JSON.stringify(result)).not.toContain('private task text');
 });
 
+it('explains GitHub permission and edge failures using safe stored diagnostic metadata',()=>{
+ const state=emptyState();state.github={lastAttemptAt:now.toISOString(),lastSuccessAt:null,error:'github_http_403',lease:null,leaseUntil:null,snapshot:null,diagnostic:{stage:'http',tokenConfigured:true,httpReason:'token_permission',responseSource:'github_api',responseServer:'github',responseContentType:'json',githubRequestIdPresent:true,cfRayPresent:false,cfMitigated:false,cfErrorCode:null,edgeReason:null,endpoint:'repository',errorName:null,causeCode:null,httpStatus:403,requestId:'AB12',rateLimitRemaining:4999,retryAfterSeconds:null,observedAt:now.toISOString()}};
+ const result=systemDiagnostics(state,null,true,false,now),github=result.items.find(x=>x.key==='github')!;
+ expect(github.cause).toContain('権限');
+ expect(JSON.stringify(result)).not.toContain('AB12');
+});
 it('does not count completed tasks as stagnant and keeps counts consistent',()=>{
  const state=emptyState();
  const base={repository:'nyokki519/unity-ai-agents' as const,fingerprint:'a'.repeat(64),priority:2 as const,dependencies:[],steps:[{id:'00000000-0000-4000-8000-000000000002',agent:'Auditor' as const,action:'local.audit' as const,status:'pending' as const}],attempts:0,retryAt:null,lease:null,leaseUntil:null,handoff:null,error:null};
@@ -41,4 +47,5 @@ it('does not count completed tasks as stagnant and keeps counts consistent',()=>
  const result=systemDiagnostics(state,null,false,false,now);
  const tasks=result.items.find(x=>x.key==='tasks')!;
  expect(tasks.summary).toContain('未完了 44件 / 失敗 0件 / 停滞・要確認 44件');
+ expect(tasks.cause).toContain('queued 44');
 });

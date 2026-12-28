@@ -39,6 +39,18 @@ it('never sends a report while the emergency stop is active',async()=>{
  expect(calls).toBe(0);
 });
 
+it('uses a complete Analytics snapshot even when downstream daily task planning was partial',async()=>{
+ const f=fixture();f.state.operationsHistory[0]!.status='partial';let posted='';
+ globalThis.fetch=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
+  if(String(input).includes('/guilds/'))return new Response(JSON.stringify([{id:'123456789012345678',name:'モデレーション記録',type:0,guild_id:'1585593468904931341',permission_overwrites:[{id:'1585593468904931341',type:0,allow:'0',deny:'1024'}]}]),{status:200});
+  posted=String(JSON.parse(String(init?.body)).content);return new Response(JSON.stringify({id:'987654321098765432'}),{status:200});
+ }) as typeof fetch;
+ const result=await runWeeklyReport(f.store,f.storage,undefined,'test-discord-bot-token-1234567890',new Date('2026-12-28T00:30:00.000Z'));
+ expect(result).toMatchObject({status:'posted',aiStatus:'unavailable'});
+ expect(posted).toContain('イベント：3件');
+ expect(posted).toContain('予約合計');
+ expect(posted).not.toContain('今週の完全なAnalytics集計を確認できませんでした');
+});
 it('reads the latest saved weekly report without rerunning AI or posting',async()=>{
  const f=fixture();f.data.set('unity-weekly-2026-12-21',{week:{start:'2026-12-21',end:'2026-12-27'},status:'posted',startedAt:'2026-12-28T00:30:00.000Z',content:'週次レポート @everyone <@123456789012345678>',messageId:'987654321098765432',aiStatus:'succeeded',updatedAt:'2026-12-28T00:35:00.000Z'});
  const report=await readLatestWeeklyReport(f.storage,new Date('2026-12-28T00:40:00.000Z'));
