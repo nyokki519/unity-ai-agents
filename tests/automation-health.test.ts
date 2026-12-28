@@ -12,4 +12,14 @@ it('diagnoses overdue schedules including previously successful runs',()=>{const
 it('flags stale unfinished executions instead of claiming success',()=>{const s=ready(),d=daily();d.status='running';d.finishedAt=null;s.freeAI!.status='running';s.freeAI!.finishedAt=null;const codes=automationHealth(s,d,true,now).issues.map(x=>x.code);expect(codes).toContain('daily_stalled');expect(codes).toContain('ai_stalled');});
 it('gives fixed safe instructions for each AI failure and preserves input state',()=>{for(const reason of ['provider_error','timeout','invalid_output'] as const){const s=ready();s.freeAI!.status='failed';s.freeAI!.reason=reason;const before=structuredClone(s);const r=automationHealth(s,daily(),true,now);expect(r.level).toBe('attention');expect(r.issues.find(x=>x.code==='ai_failed')!.check.length).toBeGreaterThan(10);expect(s).toEqual(before);}});
 it('treats intentional stop separately and does not diagnose it as a schedule outage',()=>{const s=ready();s.stopped=true;const r=automationHealth(s,null,true,now);expect(r.level).toBe('stopped');expect(r.issues.map(x=>x.code)).toEqual(['stopped']);});
+it('reports blocked follow-up separately without downgrading Analytics collection',()=>{
+ const s=ready(),d=daily();d.followupStatus='blocked';
+ const r=automationHealth(s,d,true,now);
+ expect(d.status).toBe('success');
+ expect(r.issues.map(x=>x.code)).toContain('daily_followup_attention');
+});
+it('does not flag an idempotently completed follow-up as an error',()=>{
+ const d=daily();d.followupStatus='already_processed';
+ expect(automationHealth(ready(),d,true,now).issues.map(x=>x.code)).not.toContain('daily_followup_attention');
+});
 it('reports completion only for valid current records and catches missing binding or future times',()=>{expect(automationHealth(ready(),daily(),true,now).level).toBe('recorded');expect(automationHealth(ready(),daily(),false,now).issues.map(x=>x.code)).toContain('ai_not_configured');const d=daily();d.startedAt=new Date(+now+1000).toISOString();expect(automationHealth(ready(),d,true,now).issues.map(x=>x.code)).toContain('clock');});
