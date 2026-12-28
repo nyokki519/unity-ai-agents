@@ -30,7 +30,23 @@ export function systemDiagnostics(
  else if(analyticsAge>36||a.snapshot.syncStatus!=='complete')add({key:'analytics',name:'Unity Analytics',status:'warning',summary:'取得データが古いか、部分取得です。',cause:analyticsAge>36?'最終成功から36時間を超えています。':'直近スナップショットの同期状態がcompleteではありません。',action:'連携状況タブで取得日時・同期状態・取得できたイベント数を確認してください。欠損を0として扱わないでください。'});
  else add({key:'analytics',name:'Unity Analytics',status:'healthy',summary:'36時間以内の完全な読み取り記録があります。',cause:'保存済みスナップショットと成功日時に問題は検出されていません。',action:'追加対応は不要です。'});
  const g=state.github,githubAge=ageHours(g?.lastSuccessAt,now);
- if(g?.error)add({key:'github',name:'GitHub',status:'warning',summary:'直近の読み取り処理でエラーが記録されています。',cause:'保存済みの読み取りエラーがあります。詳細コードや応答本文は表示しません。',action:'連携状況タブで読み取り確認を実行してください。GitHubの権限・API制限・リポジトリ接続を確認します。'});
+ if(g?.error){
+  const d=g.diagnostic;
+  const cause=d?.responseSource==='edge_or_proxy'?'GitHub APIではなくCloudflare等の中継層から拒否応答が返っています。':
+   d?.httpReason==='token_permission'?'GitHub APIが認証情報またはリポジトリ読取権限を拒否しました。':
+   d?.httpReason==='rate_limit'?'GitHub APIの通常レート制限に達しています。':
+   d?.httpReason==='secondary_rate_limit'?'GitHub APIの二次レート制限に達しています。':
+   d?.httpReason==='sso_required'?'GitHub組織のSSO認可が必要です。':
+   d?.httpReason==='ip_restriction'?'GitHub組織のIP許可制限に該当しています。':
+   d?.httpReason==='repository_access'?'対象リポジトリが見つからないか、現在の接続から参照できません。':
+   d?.causeCode?'GitHubへの通信でネットワーク/TLSエラーが発生しました（'+d.causeCode+'）。':
+   '保存済みの読み取りエラーがあります。応答本文や秘密情報は表示しません。';
+  const action=d?.httpReason==='rate_limit'||d?.httpReason==='secondary_rate_limit'?'API制限の解除時刻を待ってから、連携状況タブで読み取り確認を実行してください。':
+   d?.httpReason==='sso_required'?'GitHub側で対象組織へのSSO認可を確認してから、連携状況タブで読み取り確認を実行してください。':
+   d?.responseSource==='edge_or_proxy'?'Cloudflare Access/WAF・中継プロキシの拒否履歴を確認してください。GitHub側の権限変更だけでは解消しない可能性があります。':
+   '連携状況タブで読み取り確認を実行し、GitHubの接続先・専用キー・最小読取権限を確認してください。';
+  add({key:'github',name:'GitHub',status:'warning',summary:'直近の読み取り処理でエラーが記録されています。',cause,action});
+ }
  else if(!g?.snapshot||githubAge===null)add({key:'github',name:'GitHub',status:'unknown',summary:'GitHubの実データ取得は未確認です。',cause:'成功記録または有効な取得日時がありません。',action:'連携状況タブからGitHubの読み取り確認を実行してください。'});
  else if(githubAge>24)add({key:'github',name:'GitHub',status:'warning',summary:'GitHubの保存済み状態が24時間以上更新されていません。',cause:'最終成功から24時間を超えています。',action:'連携状況タブで読み取り確認を実行してください。'});
  else add({key:'github',name:'GitHub',status:'healthy',summary:'24時間以内の読み取り記録があります。',cause:'保存済みスナップショットと成功日時に問題は検出されていません。',action:'追加対応は不要です。'});
@@ -43,7 +59,7 @@ export function systemDiagnostics(
  const failed=taskSummary.failed;
  const active=taskSummary.open-failed;
  const stale=taskSummary.stagnation.items.length;
- add({key:'tasks',name:'タスクキュー',status:failed||stale?'warning':'healthy',summary:'未完了 '+active+'件 / 失敗 '+failed+'件 / 停滞・要確認 '+stale+'件。',cause:failed||stale?'失敗または一定時間更新されていないタスクがあります。':'失敗・停滞の基準に該当するタスクはありません。',action:failed||stale?'タスクタブで対象を確認し、原因を読んでから個別に対応してください。自動再実行はしません。':'追加対応は不要です。'});
+ add({key:'tasks',name:'タスクキュー',status:failed||stale?'warning':'healthy',summary:'未完了 '+active+'件 / 失敗 '+failed+'件 / 停滞・要確認 '+stale+'件。',cause:failed||stale?'状態内訳: queued '+taskSummary.counts.queued+' / running '+taskSummary.counts.running+' / AI待ち '+taskSummary.counts.awaiting_inference+' / 承認待ち '+taskSummary.counts.awaiting_approval+' / blocked '+taskSummary.counts.blocked+' / paused '+taskSummary.counts.paused+' / failed '+failed+'。停滞判定は状態別の更新期限に基づきます。'+(taskSummary.oldestOpen?'最古の未完了タスクは約'+taskSummary.oldestOpen.ageHours+'時間経過。':''):'失敗・停滞の基準に該当するタスクはありません。',action:failed||stale?'タスクタブで状態別に絞り込み、対象ごとに原因を確認してください。自動再実行・一括リセットは行いません。':'追加対応は不要です。'});
  const warnings=items.filter(x=>x.status==='warning').length,critical=items.some(x=>x.status==='critical'),unknown=items.some(x=>x.status==='unknown');
  return {generatedAt:now.toISOString(),overall:critical?'critical':warnings?'warning':unknown?'unknown':'healthy',items,disclaimer:'読み取り専用の推定診断です。外部サービスへの実通信やDiscordコマンド実行、保存容量・無料枠残量の保証は行いません。異常原因を断定せず、設定変更・自動修復・通知は実行しません。'};
 }
