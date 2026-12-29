@@ -4,6 +4,9 @@ on:
     branches:
       - chore/dependency-audit-96
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
 permissions:
   contents: read
 jobs:
