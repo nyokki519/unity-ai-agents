@@ -71,11 +71,11 @@ it('fails closed on an unknown cron instead of running the daily job',async()=>{
  expect(forward).not.toHaveBeenCalled();
 });
 
-it('routes the Tuesday announcement retry cron to the announcement endpoint',async()=>{
+it('retries the weekly announcement from the daily cron on Tuesday JST without a fifth cron trigger',async()=>{
  const calls:Request[]=[];
  const forward=vi.fn(async(request:Request)=>{calls.push(request);return new Response(JSON.stringify({status:'already_processed_or_in_progress'}));});
  const env={UNITY_FREE_CLOUD_CONFIRMED:'true',UNITY_ADMIN_TOKEN:'x'.repeat(40),UNITY_PUBLIC_ORIGIN:'https://unity.example',CONSOLE:{idFromName:vi.fn(()=> 'fixed'),get:vi.fn(()=>({fetch:forward}))}} as never;
- await worker.scheduled({cron:'0 0 * * 2'},env);
- expect(calls).toHaveLength(1);
- expect(calls[0]!.url).toBe('https://unity.example/_internal/weekly-event-announcement');
+ // 2026-12-28 22:40 UTC is Tuesday 07:40 JST.
+ await worker.scheduled({cron:'40 22 * * *',scheduledTime:Date.UTC(2026,11,28,22,40)},env);
+ expect(calls.map(c=>c.url)).toEqual(['https://unity.example/_internal/daily','https://unity.example/_internal/event-deadline-watch','https://unity.example/_internal/weekly-event-announcement']);
 });
