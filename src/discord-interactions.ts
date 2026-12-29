@@ -221,6 +221,16 @@ function jsonV2(data: unknown, status = 200): Response {
  if(!isRecord(data)||!isRecord(data.data)||typeof data.data.content!=='string')return json(data,status);
  const message=data.data,content=(message.content as string).slice(0,4000);
  const legacyRows=Array.isArray(message.components)?message.components:[];
+ const isOpsPanel=legacyRows.some(row=>isRecord(row)&&row.type===1&&Array.isArray(row.components)&&row.components.some(component=>isRecord(component)&&typeof component.custom_id==='string'&&component.custom_id.startsWith('unity_ops:')));
+ if(!isOpsPanel){
+  const children:Record<string,unknown>[]=[{type:10,content}];
+  const actionRows=legacyRows.filter(row=>isRecord(row)&&row.type===1&&Array.isArray(row.components));
+  if(actionRows.length)children.push({type:14,divider:true,spacing:1});
+  for(const row of actionRows)children.push(row as Record<string,unknown>);
+  const flags=(typeof message.flags==='number'?message.flags:0)|32768;
+  const {content:_content,components:_components,flags:_flags,...rest}=message;
+  return json({...data,data:{...rest,flags,components:[{type:17,accent_color:0x24382f,components:children}]}},status);
+ }
  const lines=content.split('\n');
  const heading=(lines.shift()??'**Unity 運営パネル**').slice(0,300);
  const summary:string[]=[];
