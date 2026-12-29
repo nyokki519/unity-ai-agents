@@ -239,15 +239,15 @@ function jsonV2(data: unknown, status = 200): Response {
  const detail=lines.join('\n').trim().slice(0,3200)||'この画面の詳細情報はありません。';
  const menu={type:25,groups:[
   {label:'画面を開く',components:[
-   {type:26,label:'概要',description:'運営状況のサマリー',custom_id:'unity_ops:home'},
-   {type:26,label:'イベント',description:'イベント準備と公式日程',custom_id:'unity_ops:events'},
-   {type:26,label:'問い合わせ',description:'匿名案件の対応状況',custom_id:'unity_ops:inquiries'},
-   {type:26,label:'Analytics',description:'個人を特定しない集計',custom_id:'unity_ops:metrics'}
+   {type:26,label:'概要',description:'運営状況のサマリー',custom_id:'unity_ops_menu:home'},
+   {type:26,label:'イベント',description:'イベント準備と公式日程',custom_id:'unity_ops_menu:events'},
+   {type:26,label:'問い合わせ',description:'匿名案件の対応状況',custom_id:'unity_ops_menu:inquiries'},
+   {type:26,label:'Analytics',description:'個人を特定しない集計',custom_id:'unity_ops_menu:metrics'}
   ]},
   {label:'管理・診断',components:[
-   {type:26,label:'システム',description:'連携状態と障害履歴',custom_id:'unity_ops:system'},
-   {type:26,label:'運営タスク',description:'未完了タスクと優先順位',custom_id:'unity_ops:tasks'},
-   {type:26,label:'期限チェック',description:'イベント準備の期限確認',custom_id:'unity_ops:deadlines'}
+   {type:26,label:'システム',description:'連携状態と障害履歴',custom_id:'unity_ops_menu:system'},
+   {type:26,label:'運営タスク',description:'未完了タスクと優先順位',custom_id:'unity_ops_menu:tasks'},
+   {type:26,label:'期限チェック',description:'イベント準備の期限確認',custom_id:'unity_ops_menu:deadlines'}
   ]}
  ]};
  const children:Record<string,unknown>[]=[
@@ -386,7 +386,7 @@ export async function handleDiscordInteraction(
     await services.operations?.('task_priority',{taskId,priority:String(priority)});const result=await opsTaskDetail(taskId,services);
     return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'優先順位を P'+priority+' に更新しました。\n\n'+result.content,components:result.components,allowed_mentions:{parse:[]} }});
    }
-   const view=customId.startsWith('unity_ops:')?customId.slice('unity_ops:'.length):'';
+   const view=customId.startsWith('unity_ops_menu:')?customId.slice('unity_ops_menu:'.length):customId.startsWith('unity_ops:')?customId.slice('unity_ops:'.length):'';
    if(!['home','events','inquiries','metrics','system','tasks','deadlines'].includes(view))return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content:'この操作は利用できません。',components:[]}});
    const content=await opsPanelContent(view,services),rows=await opsPanelExtraRows(view,services);
    return jsonV2({type:DISCORD_UPDATE_MESSAGE_RESPONSE_TYPE,data:{content,components:opsPanelComponents(rows,view),allowed_mentions:{parse:[]}}});
