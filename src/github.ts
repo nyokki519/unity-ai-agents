@@ -65,12 +65,12 @@ export class GitHubReader{
   try{
    const repo=z.object({full_name:z.literal(REPOSITORY),private:z.boolean()}).parse(await this.get('repository',''));if(repo.private)throw new Error('github_repository_not_public');
    const rawIssues=z.array(issueSchema).max(100).parse(await this.get('issues','/issues?state=open&per_page=100&sort=updated&direction=desc'));
-   const rawRuns=z.object({workflow_runs:z.array(runSchema).max(20)}).parse(await this.get('workflow_runs','/actions/runs?status=completed&per_page=20'));
+   const rawRuns=z.object({workflow_runs:z.array(runSchema).max(100)}).parse(await this.get('workflow_runs','/actions/runs?status=completed&per_page=100'));
    const issues=rawIssues.filter(x=>!x.pull_request).map(x=>({number:x.number,title:title(x.title),updatedAt:x.updated_at,comments:x.comments,assigned:x.assignees.length>0,labelCount:x.labels.length})),findings:GitHubSnapshotData['findings']=[];
    for(const issue of issues){const days=Math.max(0,Math.floor((this.clock().getTime()-Date.parse(issue.updatedAt))/86400000));if(days>=7)findings.push({key:'issue:'+issue.number,kind:'stalled_issue',priority:2,number:issue.number,summary:`Issue #${issue.number}: 最終更新から${days}日。担当・次の作業を確認。`});else if(!issue.assigned||!issue.labelCount)findings.push({key:'issue:'+issue.number,kind:'untriaged_issue',priority:3,number:issue.number,summary:`Issue #${issue.number}: 担当または分類が未設定。対応状況を確認。`});}
    const seen=new Set<string>();for(const run of [...rawRuns.workflow_runs].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))){const key=JSON.stringify([run.workflow_id,run.head_branch]);if(seen.has(key))continue;seen.add(key);if(['failure','timed_out','action_required','startup_failure'].includes(run.conclusion??''))findings.push({key:'ci:'+run.id,kind:'ci_failure',priority:1,number:run.id,summary:`CI run #${run.id}: ${run.conclusion}。実行ログを読み取り確認。`});}
    findings.sort((a,b)=>a.priority-b.priority||a.key.localeCompare(b.key));
-   return GitHubSnapshot.parse({repository:REPOSITORY,observedAt:this.clock().toISOString(),issues,findings,workflowRunsRead:rawRuns.workflow_runs.length,truncated:rawIssues.length===100||rawRuns.workflow_runs.length===20,rateLimitRemaining:this.remaining});
+   return GitHubSnapshot.parse({repository:REPOSITORY,observedAt:this.clock().toISOString(),issues,findings,workflowRunsRead:rawRuns.workflow_runs.length,truncated:rawIssues.length===100||rawRuns.workflow_runs.length===100,rateLimitRemaining:this.remaining});
   }catch(error){if(error instanceof z.ZodError){this.record('schema',this.endpoint,error);throw new Error('github_schema_invalid');}throw error;}
  }
 }
