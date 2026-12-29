@@ -12,5 +12,6 @@
   "observability": {"enabled": false},
   "triggers": {"crons": ["40 22 * * *", "15 23 * * *", "30 23 * * SUN", "0 0 * * 1"]},
   "ai": {"binding": "AI"},
+  "previews": {"ai": {"binding": "AI"}},
   "keep_vars": true
 }
