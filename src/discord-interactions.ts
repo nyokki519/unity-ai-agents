@@ -98,13 +98,10 @@ function participantStartButtons(home=false){
 }
 
 function opsPanelComponents(extraRows:Record<string,unknown>[]=[] ,active='home'){
- const button=(label:string,view:string)=>({type:2,style:active===view?1:2,label,custom_id:'unity_ops:'+view});
- return [
-  {type:1,components:[button('ホーム','home'),button('イベント','events'),button('問い合わせ','inquiries'),button('分析','metrics')]},
-  {type:1,components:[button('タスク','tasks'),button('期限','deadlines'),button('システム','system')]},
-  ...extraRows
- ];
+ const button=(label:string,view:string,style=2)=>({type:2,style:active===view?1:style,label,custom_id:'unity_ops:'+view});
+ return [{type:1,components:[button('運営タスク','tasks'),button('期限チェック','deadlines')]},...extraRows];
 }
+
 function opsButtonRows(buttons:Record<string,unknown>[]):Record<string,unknown>[] {
  const rows:Record<string,unknown>[]=[];
  for(let i=0;i<buttons.length;i+=5)rows.push({type:1,components:buttons.slice(i,i+5)});
@@ -219,18 +216,39 @@ function json(data: unknown, status = 200): Response {
  return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Strict-Transport-Security':'max-age=31536000','Referrer-Policy':'no-referrer'}});
 }
 
-/** Render operator dashboard messages with Discord Components V2 while retaining the existing button custom IDs. */
+/** Render operator screens as compact Components V2 cards. Existing custom IDs stay stable. */
 function jsonV2(data: unknown, status = 200): Response {
  if(!isRecord(data)||!isRecord(data.data)||typeof data.data.content!=='string')return json(data,status);
- const message=data.data,content=message.content as string;
+ const message=data.data,content=(message.content as string).slice(0,4000);
  const legacyRows=Array.isArray(message.components)?message.components:[];
- const children:Record<string,unknown>[]=[{type:10,content:content.slice(0,4000)}];
- const actionRows=legacyRows.filter(row=>isRecord(row)&&row.type===1&&Array.isArray(row.components));
- if(actionRows.length)children.push({type:14,divider:true,spacing:1});
- for(const row of actionRows)children.push(row as Record<string,unknown>);
+ const lines=content.split('\n');
+ const heading=(lines.shift()??'**Unity 運営パネル**').slice(0,300);
+ const summary:string[]=[];
+ while(summary.length<2){const line=lines[0];if(line===undefined||line.trim()==='')break;summary.push(line.slice(0,300));lines.shift();}
+ while(lines[0]?.trim()==='')lines.shift();
+ const detail=lines.join('\n').trim().slice(0,3200)||'この画面の詳細情報はありません。';
+ const menu={type:25,groups:[
+  {label:'画面を開く',components:[
+   {type:26,label:'概要',description:'運営状況のサマリー',custom_id:'unity_ops:home'},
+   {type:26,label:'イベント',description:'イベント準備と公式日程',custom_id:'unity_ops:events'},
+   {type:26,label:'問い合わせ',description:'匿名案件の対応状況',custom_id:'unity_ops:inquiries'},
+   {type:26,label:'Analytics',description:'個人を特定しない集計',custom_id:'unity_ops:metrics'}
+  ]},
+  {label:'管理・診断',components:[
+   {type:26,label:'システム',description:'連携状態と障害履歴',custom_id:'unity_ops:system'},
+   {type:26,label:'運営タスク',description:'未完了タスクと優先順位',custom_id:'unity_ops:tasks'},
+   {type:26,label:'期限チェック',description:'イベント準備の期限確認',custom_id:'unity_ops:deadlines'}
+  ]}
+ ]};
+ const children:Record<string,unknown>[]=[
+  {type:9,components:[{type:10,content:heading},...summary.map(text=>({type:10,content:text}))],accessory:menu},
+  {type:14,divider:true,spacing:1},
+  {type:24,items:[{label:'詳細・補足',description:'必要な情報だけ開いて確認できます',expanded:false,components:[{type:10,content:detail}]}]}
+ ];
+ for(const row of legacyRows){if(isRecord(row)&&row.type===1&&Array.isArray(row.components))children.push(row);}
  const flags=(typeof message.flags==='number'?message.flags:0)|32768;
  const {content:_content,components:_components,flags:_flags,...rest}=message;
- return json({...data,data:{...rest,flags,components:[{type:17,accent_color:0x24382f,components:children}]}},status);
+ return json({...data,data:{...rest,flags,components:[{type:17,components:children}]}},status);
 }
 
 function fromHex(value: string): Uint8Array {
