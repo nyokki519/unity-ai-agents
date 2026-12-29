@@ -223,8 +223,8 @@ function jsonV2(data: unknown, status = 200): Response {
  const lines=content.split('\n');
  const heading=(lines.shift()??'**Unity 運営パネル**').slice(0,300);
  const summary:string[]=[];
- while(lines.length&&summary.length<2&&lines[0].trim()!=='')summary.push(lines.shift()!.slice(0,300));
- while(lines.length&&lines[0].trim()==='')lines.shift();
+ while(summary.length<2){const line=lines[0];if(line===undefined||line.trim()==='')break;summary.push(line.slice(0,300));lines.shift();}
+ while(lines[0]?.trim()==='')lines.shift();
  const detail=lines.join('\n').trim().slice(0,3200)||'この画面の詳細情報はありません。';
  const menu={type:25,groups:[
   {label:'画面を開く',components:[
