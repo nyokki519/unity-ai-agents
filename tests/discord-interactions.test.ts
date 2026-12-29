@@ -57,7 +57,7 @@ describe('Discord HTTP interactions',()=>{
   expect(menu).toMatchObject({type:25,groups:[{label:'画面を開く'},{label:'管理・診断'}]});
   const ids=menu.groups.flatMap((group:any)=>group.components.map((item:any)=>item.custom_id));
   expect(ids).toEqual(['unity_ops_menu:home','unity_ops_menu:events','unity_ops_menu:inquiries','unity_ops_menu:metrics','unity_ops_menu:system','unity_ops_menu:tasks','unity_ops_menu:deadlines']);
-  expect(ids.every(id=>!responseButtons(payload).some(button=>button.custom_id===id))).toBe(true);
+  expect(ids.every((id:string)=>!responseButtons(payload).some(button=>button.custom_id===id))).toBe(true);
   const selected=await handleDiscordInteraction(await f.signedRequest({type:3,application_id:'1585587756849958944',guild_id:'1585593468904931341',member:{permissions:'32'},data:{custom_id:'unity_ops_menu:metrics'}}),f.publicKey,f.now,{operations:async(action)=>{calls++;expect(action).toBe('event_metrics');return {available:false};}});
   expect((await selected.json()).data.flags).toBe(32768);expect(calls).toBe(2);
  });
