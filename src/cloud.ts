@@ -21,6 +21,7 @@ import {readImprovementRoadmap,addRoadmapRecommendation,updateRoadmapItem} from 
 import {runAutonomousOperations} from './autonomous-operations.js';
 import {createInquiry,listInquiries,updateInquiry,createEventPlan,listEventPlans,updateEventStep,readEventMetrics,operationsOverview} from './discord-operations.js';
 import {buildWeeklyEventAnnouncement,claimWeeklyAnnouncement,finishWeeklyAnnouncement,readWeeklyAnnouncementStatus} from './weekly-event-announcement.js';
+import {fetchDiscord,notifyOperationsFailure} from './discord-delivery.js';
 import {readEventOperationsDigest,saveEventRetrospective,buildEventReminderDraft} from './event-operations.js';
 
 export interface StoragePort {
@@ -204,19 +205,20 @@ export class CloudConsole {
    if(!claimed)return json({status:'already_processed_or_in_progress',weekKey:announcement.weekKey});
    try{
     const headers={Authorization:'Bot '+this.env.DISCORD_BOT_TOKEN,Accept:'application/json'};
-    const channelResponse=await fetch('https://discord.com/api/v10/channels/'+channelId,{headers,signal:AbortSignal.timeout(10000)});
+    const channelResponse=await fetchDiscord('https://discord.com/api/v10/channels/'+channelId,{headers});
     if(!channelResponse.ok)throw new Error('discord_channel_lookup_failed');
     const channel=await channelResponse.json() as Record<string,unknown>;
     if(channel.id!==channelId||channel.guild_id!=='1585593468904931341'||channel.name!=='イベント情報'||(channel.type!==0&&channel.type!==5))throw new Error('event_announcement_channel_rejected');
     const nonce='unity-'+announcement.weekKey.replace(/-/g,'');
-    const posted=await fetch('https://discord.com/api/v10/channels/'+channelId+'/messages',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({content:announcement.content,components:announcement.components,allowed_mentions:{parse:[]},nonce,enforce_nonce:true}),signal:AbortSignal.timeout(10000)});
+    const posted=await fetchDiscord('https://discord.com/api/v10/channels/'+channelId+'/messages',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({content:announcement.content,components:announcement.components,allowed_mentions:{parse:[]},nonce,enforce_nonce:true})});
     if(!posted.ok)throw new Error('discord_announcement_post_failed');
     const message=await posted.json() as {id?:unknown};
     if(typeof message.id!=='string'||!/^\d{17,20}$/.test(message.id))throw new Error('discord_announcement_response_invalid');
     await finishWeeklyAnnouncement(this.storage,announcement.weekKey,{status:'sent',messageId:message.id});
     return json({status:'published',weekKey:announcement.weekKey,eventCount:announcement.eventCount});
-   }catch{
+   }catch(error){
     await finishWeeklyAnnouncement(this.storage,announcement.weekKey,{status:'failed'});
+    await notifyOperationsFailure(this.env.DISCORD_BOT_TOKEN??'','weekly-event-announcement',error instanceof Error?error.message:'weekly_event_announcement_failed');
     return json({error:'weekly_event_announcement_failed',weekKey:announcement.weekKey},503);
    }
   }

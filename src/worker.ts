@@ -1,5 +1,6 @@
 import {CloudConsole,type CloudEnv,type StoragePort} from './cloud.js';
 import {handleDiscordInteraction} from './discord-interactions.js';
+import {fetchDiscord} from './discord-delivery.js';
 import type {DiscordAgentStatus,DiscordApprovalQueue,DiscordIncidentSummary,DiscordWeeklyReport} from './discord-interactions.js';
 interface Context {storage:StoragePort;blockConcurrencyWhile<T>(fn:()=>Promise<T>):Promise<T>}
 interface Env extends CloudEnv {
@@ -15,8 +16,10 @@ export class UnityConsole {
 }
 export default {
  async scheduled(event:{cron?:string},env:Env):Promise<void>{
+  const knownCrons=['40 22 * * *','15 23 * * *','30 23 * * SUN','0 0 * * 1','0 0 * * 2'];
+  if(!event.cron||!knownCrons.includes(event.cron))throw new Error('unknown_cron_schedule');
   if(env.UNITY_FREE_CLOUD_CONFIRMED!=='true'||(env.UNITY_ADMIN_TOKEN?.length??0)<32||!env.UNITY_PUBLIC_ORIGIN?.startsWith('https://'))return;
-  const eventAnnouncement=event.cron==='0 0 * * 1',weekly=event.cron==='30 23 * * SUN',watchdog=event.cron==='15 23 * * *',daily=event.cron==='40 22 * * *',path=eventAnnouncement?'/_internal/weekly-event-announcement':weekly?'/_internal/weekly-report':watchdog?'/_internal/daily-watchdog':'/_internal/daily';
+  const eventAnnouncement=event.cron==='0 0 * * 1'||event.cron==='0 0 * * 2',weekly=event.cron==='30 23 * * SUN',watchdog=event.cron==='15 23 * * *',daily=event.cron==='40 22 * * *',path=eventAnnouncement?'/_internal/weekly-event-announcement':weekly?'/_internal/weekly-report':watchdog?'/_internal/daily-watchdog':'/_internal/daily';
   const consoleObject=env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1'));
   const headers={Origin:env.UNITY_PUBLIC_ORIGIN,Authorization:'Bearer '+env.UNITY_ADMIN_TOKEN};
   const req=new Request(env.UNITY_PUBLIC_ORIGIN+path,{method:'POST',headers});
@@ -87,7 +90,7 @@ export default {
     const result=await response.json() as {allowed?:unknown};return result.allowed===true;
    },
    completeAsk:async(token,applicationId,content)=>{
-    const response=await fetch('https://discord.com/api/v10/webhooks/'+applicationId+'/'+token+'/messages/@original',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,allowed_mentions:{parse:[]}})});
+    const response=await fetchDiscord('https://discord.com/api/v10/webhooks/'+applicationId+'/'+token+'/messages/@original',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,allowed_mentions:{parse:[]}})},{attempts:2});
     if(!response.ok)throw new Error('discord_followup_failed');
    }
   });

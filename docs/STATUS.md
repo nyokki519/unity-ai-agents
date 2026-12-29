@@ -1,3 +1,11 @@
+## Reliability hardening: deploy gate, retries, timeouts, observability (2026-12-30 JST・PR pending)
+- Deploy workflow now runs `npm test` + `npm run typecheck` after `npm ci`; a failing suite blocks the Worker deploy (timeout raised 8→15 min).
+- `wrangler.jsonc` observability enabled so cron failures/exceptions leave logs; code still logs no tokens, instruction bodies, or raw exceptions (fixed error codes only).
+- New `src/discord-delivery.ts`: Discord fetch with 10s AbortController timeout, bounded retries (429/5xx/transport), Discord `retry_after` honored (capped 15s). Applied to weekly announcement, weekly report, daily operations alert, and /ask follow-up. Message posts keep enforce_nonce so retries cannot double-post.
+- Weekly announcement/report failures now post a fixed-text notice to the private #bot・障害通知 channel (deduplicated per job/JST day); announcement also gets a Tuesday 09:00 JST retry cron (`0 0 * * 2`) that reclaims a failed week and no-ops when already sent.
+- Unknown cron expressions fail closed (`unknown_cron_schedule`) instead of running the daily job.
+- No new secrets, permissions, paid services, participant data, or external writes beyond existing Discord channels. Verification: focused tests + full suite/typecheck (see PR).
+
 ## Operations command center and task queue (2026-12-28 JST・PR #93 merged / Worker deployed)
 - Adds an above-the-fold action center with open, overdue, human-review, and failed task counts, plus direct navigation to task, approval, diagnostics, and integration views.
 - Surfaces up to three fixed-text attention items; shortcuts navigate only and do not execute operations.
