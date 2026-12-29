@@ -1,3 +1,8 @@
+## GitHub CI履歴取得上限の整合修正（2026-12-29 JST・検証待ち）
+- GitHub読み取りは最大3 GETのまま、完了済みworkflow runの取得上限を20件から100件へ拡張。schema上限と`truncated`判定も100件に統一。
+- 20件ちょうどで「取得上限」と誤表示される状態を解消し、100件取得時のみ未網羅の可能性を表示する。
+- `tests/github.test.ts`に通常件数で未切詰めとなる確認と、100件到達時の切詰め確認を追加。CI検証はPRで実施。
+
 ## Operations command center and task queue (2026-12-28 JST・PR #93 merged / Worker deployed)
 - Adds an above-the-fold action center with open, overdue, human-review, and failed task counts, plus direct navigation to task, approval, diagnostics, and integration views.
 - Surfaces up to three fixed-text attention items; shortcuts navigate only and do not execute operations.
