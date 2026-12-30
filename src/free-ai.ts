@@ -4,7 +4,7 @@ import {AIReport} from './free-ai-model.js';
 import type {StateData} from './model.js';
 export const FREE_MODEL='@cf/meta/llama-3.1-8b-instruct-fp8-fast';
 export type AIPort={run(model:string,input:{messages:{role:string;content:string}[];max_tokens:number;temperature:number;stream:false}):Promise<unknown>};
-function eligible(s:StateData,now:number){const a=s.analytics,p=a?.snapshot;const fresh=(t:string|null|undefined)=>!!t&&Number.isFinite(Date.parse(t))&&Date.parse(t)<=now&&now-Date.parse(t)<=36*3600000;return !s.stopped&&!!p&&!a.error&&p.syncStatus==='complete'&&fresh(a.lastSuccessAt)&&fresh(p.observedAt)&&fresh(p.sourceUpdatedAt);}
+function eligible(s:StateData,now:number){const a=s.analytics,p=a?.snapshot;const fresh=(t:string|null|undefined)=>!!t&&Number.isFinite(Date.parse(t))&&Date.parse(t)<=now&&now-Date.parse(t)<=36*3600000;return !s.stopped&&!!p&&!a.error&&p.syncStatus==='complete'&&fresh(a.lastSuccessAt)&&fresh(p.observedAt);}
 /** Restricted projection: no names/IDs/finding text/task instructions/credentials. */
 function data(s:StateData){const p=s.analytics!.snapshot!;return {observedAt:p.observedAt,sourceUpdatedAt:p.sourceUpdatedAt,period:p.period,events:p.events,pastEvents:p.pastEvents,upcomingEvents:p.upcomingEvents,bookings:p.bookings,attendance:p.attendance,pageviews:p.pageviews,comparison:compareAnalytics(s.analytics),unavailable:['revenue','repeatRate','satisfaction','announcementHistory','applicationFlow','similarEventComparison']};}
 export async function runFreeAI(store:StateStore,ai:AIPort|undefined,freeConfirmed:boolean,timeoutMs=25000){
