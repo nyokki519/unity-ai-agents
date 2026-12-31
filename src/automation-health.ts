@@ -20,7 +20,7 @@ export function automationHealth(s:Pick<StateData,'stopped'|'freeAI'|'analytics'
   else if(d.status==='not_configured')add('daily_not_configured','attention','前回の定期処理は読取り設定が不足していました。','Workerの専用読取りキーの登録状態と連携状況を確認してください。');
   else if(['stopped','cooldown'].includes(d.status))add('daily_skipped','waiting','前回の定期処理は停止または取得間隔により見送りました。','停止状態と直近の手動取得日時を確認してください。次の定期処理も同じ制限を守ります。');
   else if(!d.finishedAt)add('daily_inconsistent','attention','完了状態に終了日時がありません。','保存記録を確認し、正常完了とは扱わないでください。');
-  if(d.followupStatus&&!['completed','already_processed'].includes(d.followupStatus))add('daily_followup_attention','attention','Analytics取得後の確認タスク作成に保留があります。','後続処理の状態: '+d.followupStatus+'。Analyticsの読み取り成功とは分けて確認してください。タスクの一括再実行は行いません。');
+  if(d.followupStatus&&!['completed','already_processed','backlog_held'].includes(d.followupStatus))add('daily_followup_attention','attention','Analytics取得後の確認タスク作成に保留があります。','後続処理の状態: '+d.followupStatus+'。Analyticsの読み取り成功とは分けて確認してください。タスクの一括再実行は行いません。');
  }
  const a=s.freeAI;
  if(!aiConfigured)add('ai_not_configured','attention','無料AIの接続設定がありません。','AI bindingの登録状態を確認してください。有料サービスへは切り替えません。');
