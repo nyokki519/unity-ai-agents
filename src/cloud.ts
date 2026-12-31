@@ -19,10 +19,10 @@ import {recordSystemIncidents,recordIncidentResponse,readSystemIncidents} from '
 import {buildIncidentInsights,buildIncidentRecommendations} from './incident-insights.js';
 import {readImprovementRoadmap,addRoadmapRecommendation,updateRoadmapItem} from './improvement-roadmap.js';
 import {runAutonomousOperations} from './autonomous-operations.js';
-import {createInquiry,listInquiries,updateInquiry,createEventPlan,listEventPlans,updateEventStep,readEventMetrics,operationsOverview} from './discord-operations.js';
+import {createInquiry,listInquiries,updateInquiry,createEventPlan,listEventPlans,updateEventStep,readEventMetrics,operationsOverview,syncEventPlansFromAnalytics} from './discord-operations.js';
 import {buildWeeklyEventAnnouncement,claimWeeklyAnnouncement,finishWeeklyAnnouncement,readWeeklyAnnouncementStatus} from './weekly-event-announcement.js';
 import {fetchDiscord,notifyOperationsFailure} from './discord-delivery.js';
-import {readEventOperationsDigest,saveEventRetrospective,buildEventReminderDraft} from './event-operations.js';
+import {readEventOperationsDigest,saveEventRetrospective,buildEventReminderDraft,runEventReminders} from './event-operations.js';
 
 export interface StoragePort {
  get<T>(key:string):Promise<T|undefined>;
@@ -66,6 +66,17 @@ async function readBody(req:Request){
 export class CloudConsole {
  private store:CloudStore;private engine:Engine;
  constructor(private storage:StoragePort,private env:CloudEnv){this.store=new CloudStore(storage);this.engine=new Engine(this.store);}
+ private async syncEventBoardsAndReminders(){
+  const state=await this.store.read().catch(()=>null);
+  const eventBoards=await syncEventPlansFromAnalytics(this.storage,state?.analytics?.snapshot??null).catch(()=>({status:'failed',created:0,updated:0,unchanged:0}));
+  const channelId=await this.storage.get<string>(EVENT_ANNOUNCEMENT_CHANNEL_KEY).catch(()=>undefined);
+  const eventReminders=await runEventReminders(this.storage,this.env.DISCORD_BOT_TOKEN??'',typeof channelId==='string'?channelId:undefined).catch(async error=>{
+   await notifyOperationsFailure(this.env.DISCORD_BOT_TOKEN??'','event-reminders',error instanceof Error?error.message:'event_reminders_failed');
+   return {status:'failed',posted:0,failed:1,skipped:0};
+  });
+  if(eventReminders.failed>0&&eventReminders.status!=='failed')await notifyOperationsFailure(this.env.DISCORD_BOT_TOKEN??'','event-reminders','discord_reminder_post_failed');
+  return {eventBoards,eventReminders};
+ }
  async fetch(req:Request):Promise<Response>{
   const json=(data:unknown,status=200,extra:Record<string,string>={})=>Response.json(data,{status,headers:{...headers,...extra}});
   if((this.env.UNITY_ADMIN_TOKEN?.length??0)<32||this.env.UNITY_FREE_CLOUD_CONFIRMED!=='true')return json({error:'cloud_configuration_required'},503);
@@ -163,7 +174,7 @@ export class CloudConsole {
      });
      return json(updated);
     }
-    if(input.action==='event_ops_digest')return json(await readEventOperationsDigest(this.storage));
+    if(input.action==='event_ops_digest'){const state=await this.store.read();await syncEventPlansFromAnalytics(this.storage,state.analytics?.snapshot??null).catch(()=>null);return json(await readEventOperationsDigest(this.storage));}
     if(input.action==='event_deadline_digest'){
      const digest=await readEventOperationsDigest(this.storage),last=await this.storage.get<{day:string;scannedAt:string;pending:number}> (EVENT_DEADLINE_WATCH_KEY);
      return json({...digest,lastScanAt:last?.scannedAt??null,lastScanDay:last?.day??null});
@@ -175,7 +186,7 @@ export class CloudConsole {
     if(input.action==='inquiry_list')return json(await listInquiries(this.storage));
     if(input.action==='inquiry_update')return json(await updateInquiry(this.storage,input.caseId??'',input.status??''));
     if(input.action==='event_create')return json(await createEventPlan(this.storage,{title:input.title??'',date:input.date??'',activity:input.activity??''}),201);
-    if(input.action==='event_list'){const state=await this.store.read();return json(await listEventPlans(this.storage,state.analytics?.snapshot??null));}
+    if(input.action==='event_list'){const state=await this.store.read();await syncEventPlansFromAnalytics(this.storage,state.analytics?.snapshot??null).catch(()=>null);return json(await listEventPlans(this.storage,state.analytics?.snapshot??null));}
     if(input.action==='event_step')return json(await updateEventStep(this.storage,input.eventId??'',input.stepId??'',input.status??''));
     const state=await this.store.read();return json(await readEventMetrics(state.analytics?.snapshot??null));
    }catch(error){const code=error instanceof Error?error.message:'discord_ops_failed';const status=code==='task_priority_locked'?409:code.endsWith('_missing')?404:code.endsWith('_invalid')?400:503;return json({error:status===503?'discord_ops_unavailable':code},status);}
@@ -222,8 +233,8 @@ export class CloudConsole {
     return json({error:'weekly_event_announcement_failed',weekKey:announcement.weekKey},503);
    }
   }
-  if(path==='/_internal/daily'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{const previous=await this.storage.get(DAILY_KEY);if(previous)await recordOperationDay(this.store,DailyRecord.parse(previous)).catch(()=>null);const daily=await runDaily(this.store,this.storage,this.env.UNITY_ANALYTICS_READ_TOKEN??'');if(['success','partial'].includes(daily.status))await runFreeAI(this.store,this.env.AI,this.env.UNITY_FREE_CLOUD_CONFIRMED==='true');const github=await syncGitHub(this.store,new GitHubReader((input,init)=>fetch(input,init),()=>new Date(),this.env.UNITY_GITHUB_TOKEN??'')).then(value=>({status:value.status})).catch(()=>({status:'failed'}));const history=await recordOperationDay(this.store,daily).catch(()=>({status:'blocked'}));const discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===origin;const alert=await runOperationsAlert(this.store,this.storage,daily,this.env.DISCORD_BOT_TOKEN??'',!!this.env.AI,discordReady).then(value=>value).catch(()=>({status:'failed'}));const operations=await runAutonomousOperations(this.store,this.storage,daily,!!this.env.AI,discordReady).catch(()=>({status:'failed',created:0,blocked:1}));return json({...daily,history,github,alert,operations});}catch{return json({error:'daily_run_failed'},503);}}
-  if(path==='/_internal/daily-watchdog'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{const value=await this.storage.get(DAILY_KEY),daily=value?DailyRecord.parse(value):null;const discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===origin;const alert=await runOperationsAlert(this.store,this.storage,daily,this.env.DISCORD_BOT_TOKEN??'',!!this.env.AI,discordReady).then(result=>result).catch(()=>({status:'failed'}));const operations=await runAutonomousOperations(this.store,this.storage,daily,!!this.env.AI,discordReady).catch(()=>({status:'failed',created:0,blocked:1}));return json({status:'watchdog_checked',alert,operations});}catch{return json({error:'watchdog_failed'},503);}}
+  if(path==='/_internal/daily'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{const previous=await this.storage.get(DAILY_KEY);if(previous)await recordOperationDay(this.store,DailyRecord.parse(previous)).catch(()=>null);const daily=await runDaily(this.store,this.storage,this.env.UNITY_ANALYTICS_READ_TOKEN??'');if(['success','partial'].includes(daily.status))await runFreeAI(this.store,this.env.AI,this.env.UNITY_FREE_CLOUD_CONFIRMED==='true');const github=await syncGitHub(this.store,new GitHubReader((input,init)=>fetch(input,init),()=>new Date(),this.env.UNITY_GITHUB_TOKEN??'')).then(value=>({status:value.status})).catch(()=>({status:'failed'}));const history=await recordOperationDay(this.store,daily).catch(()=>({status:'blocked'}));const discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===origin;const eventAutomation=await this.syncEventBoardsAndReminders();const alert=await runOperationsAlert(this.store,this.storage,daily,this.env.DISCORD_BOT_TOKEN??'',!!this.env.AI,discordReady).then(value=>value).catch(()=>({status:'failed'}));const operations=await runAutonomousOperations(this.store,this.storage,daily,!!this.env.AI,discordReady).catch(()=>({status:'failed',created:0,blocked:1}));return json({...daily,history,github,alert,operations,...eventAutomation});}catch{return json({error:'daily_run_failed'},503);}}
+  if(path==='/_internal/daily-watchdog'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{const value=await this.storage.get(DAILY_KEY),daily=value?DailyRecord.parse(value):null;const discordReady=/^[0-9a-f]{64}$/i.test(this.env.DISCORD_PUBLIC_KEY??'')&&!!this.env.AI&&this.env.UNITY_FREE_CLOUD_CONFIRMED==='true'&&(this.env.UNITY_ADMIN_TOKEN?.length??0)>=32&&this.env.UNITY_PUBLIC_ORIGIN===origin;const eventAutomation=await this.syncEventBoardsAndReminders();const alert=await runOperationsAlert(this.store,this.storage,daily,this.env.DISCORD_BOT_TOKEN??'',!!this.env.AI,discordReady).then(result=>result).catch(()=>({status:'failed'}));const operations=await runAutonomousOperations(this.store,this.storage,daily,!!this.env.AI,discordReady).catch(()=>({status:'failed',created:0,blocked:1}));return json({status:'watchdog_checked',alert,operations,...eventAutomation});}catch{return json({error:'watchdog_failed'},503);}}
   if(path==='/_internal/weekly-report'){if(req.method!=='POST'||!equal(req.headers.get('Authorization')??'','Bearer '+this.env.UNITY_ADMIN_TOKEN))return json({error:'unauthorized'},401);try{return json(await runWeeklyReport(this.store,this.storage,this.env.AI,this.env.DISCORD_BOT_TOKEN??''));}catch{return json({error:'weekly_report_failed'},503);}}
   if(path==='/api/health'&&req.method==='GET')return json({status:'cloud_ready'});
   try{
