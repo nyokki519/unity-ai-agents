@@ -11,6 +11,7 @@ export async function createAnalyticsTasks(store:StateStore){
   if(s.stopped)return {status:'stopped' as const};
   if(!a?.snapshot||a.error||!a.lastSuccessAt||Date.now()-Date.parse(a.lastSuccessAt)>3600000)return {status:'no_data' as const};
   if(a.tasksProcessedAt===a.lastSuccessAt)return {status:'already_processed' as const};
+  if(s.tasks.filter(task=>!['succeeded','failed'].includes(task.status)).length>=20)return {status:'backlog_held' as const};
   a.tasksProcessedAt=a.lastSuccessAt;
   const findings=a.snapshot.findings.filter(f=>!s.requests.some(r=>r.key===requestKey(f.key))).slice(0,3);
   return {status:'claimed' as const,findings,analytics:structuredClone(a),observedAt:a.snapshot.observedAt,successAt:a.lastSuccessAt,stopCount:s.safety.stopCount};

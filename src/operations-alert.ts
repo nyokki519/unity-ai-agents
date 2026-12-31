@@ -15,7 +15,7 @@ export async function runOperationsAlert(store:StateStore,storage:StoragePort,da
  const diagnostics=systemDiagnostics(state,daily,aiConfigured,discordReady,now);
  const issues=diagnostics.items.filter(x=>x.status==='critical'||x.status==='warning');
  const eventOps=await readEventOperationsDigest(storage,now).catch(()=>({items:[]} as {items:never[]}));
- const eventReminders=eventOps.items.filter(x=>['overdue','today','1_day','3_days'].includes(String((x as {due?:string}).due))).slice(0,8);
+ const eventReminders=eventOps.items.filter(x=>{const e=x as {due?:string;daysUntil?:number};return ['today','1_day','3_days'].includes(String(e.due))||(e.due==='overdue'&&typeof e.daysUntil==='number'&&e.daysUntil>=-3);}).slice(0,8);
  const claim=await storage.transaction(async s=>{
   const old=await s.get<RecordValue>(key);
   if(old?.status==='posted'||old?.status==='no_alert')return {mode:'done' as const,record:old};

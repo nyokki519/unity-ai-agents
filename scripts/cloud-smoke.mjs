@@ -6,8 +6,9 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 const directory=await mkdtemp(join(tmpdir(),'unity-cloud-smoke-')),origin='https://agents.example.com',token=randomBytes(32).toString('hex');
-let redirectUpstream=false,upstreamCalls=0;
+let redirectUpstream=false,upstreamCalls=0,githubCalls=0;
 const options={outboundService:async request=>{
+ if(request.url.startsWith('https://api.github.com/repos/nyokki519/unity-ai-agents')){githubCalls++;if(request.url.endsWith('/unity-ai-agents'))return Response.json({full_name:'nyokki519/unity-ai-agents',private:false});if(request.url.includes('/issues?'))return Response.json([]);if(request.url.includes('/actions/runs?'))return Response.json({workflow_runs:[]});assert.fail('unexpected GitHub URL '+request.url);}
  upstreamCalls++;assert.equal(request.url,'https://unity-analytics.vercel.app/api/agent/summary');
  assert.equal(request.headers.get('Authorization'),'Bearer smoke-read-key');
  if(redirectUpstream)return new Response(null,{status:302,headers:{Location:'https://untrusted.test/'}});
@@ -33,13 +34,13 @@ try{
  const redirectLogin=await post('/api/login',{token}),redirectSession=await redirectLogin.json();
  const redirectHeaders={cookie:redirectLogin.headers.get('set-cookie').split(';')[0],'x-csrf-token':redirectSession.csrf};
  const redirectResult=await (await post('/api/analytics/sync',{},redirectHeaders)).json();assert.equal(redirectResult.error,'analytics_http_302');assert.equal(upstreamCalls,1,'must not follow redirect or forward credentials');
- await mf.dispose();redirectUpstream=false;upstreamCalls=0;mf=new Miniflare(convertV4MiniflareOptions({...options,resourcePersistencePath:join(directory,'daily-test')}));
+ await mf.dispose();redirectUpstream=false;upstreamCalls=0;githubCalls=0;mf=new Miniflare(convertV4MiniflareOptions({...options,resourcePersistencePath:join(directory,'daily-test')}));
  assert.equal((await post('/_internal/daily',{}, {Authorization:'Bearer '+token})).status,404,'internal cron path must be unreachable through public Worker');
- await (await mf.getWorker()).scheduled({cron:'40 22 * * *',scheduledTime:Date.now()});assert.equal(upstreamCalls,1);
+ await (await mf.getWorker()).scheduled({cron:'40 22 * * *',scheduledTime:Date.now()});assert.equal(upstreamCalls,1);assert.equal(githubCalls,3);
  const dailyLogin=await post('/api/login',{token}),dailySession=await dailyLogin.json(),dailyHeaders={cookie:dailyLogin.headers.get('set-cookie').split(';')[0],'x-csrf-token':dailySession.csrf};
  state=await (await mf.dispatchFetch(origin+'/api/state',{headers:dailyHeaders})).json();assert.equal(state.automation.lastRun.status,'success');assert.equal(state.automation.lastRun.created,1);assert.equal(state.tasks[0].status,'awaiting_inference');
- await mf.dispose();mf=new Miniflare(convertV4MiniflareOptions({...options,resourcePersistencePath:join(directory,'daily-test')}));await (await mf.getWorker()).scheduled({cron:'40 22 * * *',scheduledTime:Date.now()});assert.equal(upstreamCalls,1,'persisted daily claim must survive restart');
- await mf.dispose();upstreamCalls=0;
+ await mf.dispose();mf=new Miniflare(convertV4MiniflareOptions({...options,resourcePersistencePath:join(directory,'daily-test')}));await (await mf.getWorker()).scheduled({cron:'40 22 * * *',scheduledTime:Date.now()});assert.equal(upstreamCalls,1,'persisted daily claim must survive restart');assert.equal(githubCalls,3,'persisted daily claim must not resync GitHub');
+ await mf.dispose();upstreamCalls=0;githubCalls=0;
  const aiOptions=convertV4MiniflareOptions({...options,resourcePersistencePath:join(directory,'ai-test'),serviceBindings:{...options.serviceBindings,AI:{name:'ai-mock',entrypoint:'FakeAI'}}});
  const mockAI=convertV4MiniflareOptions({name:'ai-mock',modules:true,compatibilityDate:'2026-10-18',script:`import {WorkerEntrypoint} from 'cloudflare:workers';export class FakeAI extends WorkerEntrypoint {async run(model,input){await new Promise(r=>setTimeout(r,500));if(model!=='@cf/meta/llama-3.1-8b-instruct-fp8-fast'||input.max_tokens!==1024||JSON.stringify(input).includes('private'))throw new Error('unsafe_input');return {response:JSON.stringify({summary:'確認を優先',proposals:[{action:'告知状況を確認',reason:'参照情報が未取得',effect:'判断材料を整理',effort:'low',risk:'原因は未確認',verification:'確認日時を記録'}],unverified:['施策効果は未確認']})};}}export default {fetch(){return new Response('mock');}};`});
  aiOptions.workers.push(...mockAI.workers);mf=new Miniflare(aiOptions);
@@ -47,7 +48,7 @@ try{
  const aiLogin=await post('/api/login',{token}),aiSession=await aiLogin.json(),aiHeaders={cookie:aiLogin.headers.get('set-cookie').split(';')[0],'x-csrf-token':aiSession.csrf};
  state=await (await mf.dispatchFetch(origin+'/api/state',{headers:aiHeaders})).json();assert.equal(state.freeAI.status,'succeeded',JSON.stringify(state.freeAI));assert.equal(state.automation.health.level,'recorded');assert.equal(state.monthlyOperations.recordedDays,1);assert.equal(state.monthlyOperations.reports[0].ai.succeeded,1);assert.equal(state.usage.aiCalls,1);assert.equal(state.usage.paidApiCalls,0);assert.equal(state.tasks[0].status,'awaiting_inference');
  await mf.dispose();mf=new Miniflare(aiOptions);await (await mf.getWorker('unity-ai-agents')).scheduled({cron:'40 22 * * *',scheduledTime:Date.now()});
- state=await (await mf.dispatchFetch(origin+'/api/state',{headers:aiHeaders})).json();assert.equal(state.usage.aiCalls,1,'AI claim must survive restart');assert.equal(state.freeAI.result.proposals.length,1);assert.equal(state.monthlyOperations.recordedDays,1,'history must not duplicate on replay');assert.equal(upstreamCalls,1);
+ state=await (await mf.dispatchFetch(origin+'/api/state',{headers:aiHeaders})).json();assert.equal(state.usage.aiCalls,1,'AI claim must survive restart');assert.equal(state.freeAI.result.proposals.length,1);assert.equal(state.monthlyOperations.recordedDays,1,'history must not duplicate on replay');assert.equal(upstreamCalls,1);assert.equal(githubCalls,3);
  await mf.dispose();mf=new Miniflare({...aiOptions,resourcePersistencePath:join(directory,'ai-stop-test')});
  const stopLogin=await post('/api/login',{token}),stopSession=await stopLogin.json(),stopHeaders={cookie:stopLogin.headers.get('set-cookie').split(';')[0],'x-csrf-token':stopSession.csrf};
  const pendingAI=(await mf.getWorker('unity-ai-agents')).scheduled({cron:'40 22 * * *',scheduledTime:Date.now()});let observedRunning=false;
