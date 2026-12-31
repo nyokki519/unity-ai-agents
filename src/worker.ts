@@ -1,5 +1,6 @@
 import {CloudConsole,type CloudEnv,type StoragePort} from './cloud.js';
 import {handleDiscordInteraction} from './discord-interactions.js';
+import {fetchDiscord} from './discord-delivery.js';
 import type {DiscordAgentStatus,DiscordApprovalQueue,DiscordIncidentSummary,DiscordWeeklyReport} from './discord-interactions.js';
 interface Context {storage:StoragePort;blockConcurrencyWhile<T>(fn:()=>Promise<T>):Promise<T>}
 interface Env extends CloudEnv {
@@ -14,7 +15,9 @@ export class UnityConsole {
  fetch(request:Request){if(['/_internal/daily','/_internal/weekly-report','/_internal/weekly-event-announcement','/_internal/event-deadline-watch'].includes(new URL(request.url).pathname))return this.console.fetch(request);return this.ctx.blockConcurrencyWhile(()=>this.console.fetch(request));}
 }
 export default {
- async scheduled(event:{cron?:string},env:Env):Promise<void>{
+ async scheduled(event:{cron?:string;scheduledTime?:number},env:Env):Promise<void>{
+  const knownCrons=['40 22 * * *','15 23 * * *','30 23 * * SUN','0 0 * * 1'];
+  if(!event.cron||!knownCrons.includes(event.cron))throw new Error('unknown_cron_schedule');
   if(env.UNITY_FREE_CLOUD_CONFIRMED!=='true'||(env.UNITY_ADMIN_TOKEN?.length??0)<32||!env.UNITY_PUBLIC_ORIGIN?.startsWith('https://'))return;
   const eventAnnouncement=event.cron==='0 0 * * 1',weekly=event.cron==='30 23 * * SUN',watchdog=event.cron==='15 23 * * *',daily=event.cron==='40 22 * * *',path=eventAnnouncement?'/_internal/weekly-event-announcement':weekly?'/_internal/weekly-report':watchdog?'/_internal/daily-watchdog':'/_internal/daily';
   const consoleObject=env.CONSOLE.get(env.CONSOLE.idFromName('unity-console-v1'));
@@ -26,6 +29,9 @@ export default {
    const deadlineRequest=new Request(env.UNITY_PUBLIC_ORIGIN+'/_internal/event-deadline-watch',{method:'POST',headers});
    const deadlineResponse=await consoleObject.fetch(deadlineRequest);
    if(!deadlineResponse.ok)throw new Error('event_deadline_watch_failed');
+   // Tuesday 07:40 JST: retry a failed Monday announcement from the existing daily cron,
+   // avoiding a fifth cron trigger (Workers Free allows 5 cron triggers per account).
+   if(new Date((event.scheduledTime??Date.now())+9*60*60*1000).getUTCDay()===2){const retryRequest=new Request(env.UNITY_PUBLIC_ORIGIN+'/_internal/weekly-event-announcement',{method:'POST',headers});const retryResponse=await consoleObject.fetch(retryRequest);if(!retryResponse.ok)throw new Error('weekly_event_announcement_failed');}
   }
  },
  async fetch(request:Request,env:Env,ctx?:{waitUntil(promise:Promise<unknown>):void}):Promise<Response>{
@@ -87,7 +93,7 @@ export default {
     const result=await response.json() as {allowed?:unknown};return result.allowed===true;
    },
    completeAsk:async(token,applicationId,content)=>{
-    const response=await fetch('https://discord.com/api/v10/webhooks/'+applicationId+'/'+token+'/messages/@original',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,allowed_mentions:{parse:[]}})});
+    const response=await fetchDiscord('https://discord.com/api/v10/webhooks/'+applicationId+'/'+token+'/messages/@original',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,allowed_mentions:{parse:[]}})},{attempts:2});
     if(!response.ok)throw new Error('discord_followup_failed');
    }
   });

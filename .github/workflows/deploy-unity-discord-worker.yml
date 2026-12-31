@@ -22,7 +22,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - name: Check deployment credentials
         id: credentials
@@ -53,6 +53,10 @@ jobs:
 
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run tests before deploy
+        run: npm test
+      - name: Typecheck before deploy
+        run: npm run typecheck
 
       - name: Verify read-only Analytics access
         env:

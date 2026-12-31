@@ -4,6 +4,7 @@ import type {StateStore} from './state-store.js';
 import type {StoragePort} from './cloud.js';
 import {systemDiagnostics} from './system-diagnostics.js';
 import {readEventOperationsDigest} from './event-operations.js';
+import {fetchDiscord} from './discord-delivery.js';
 const GUILD_ID='1585593468904931341',CHANNEL_NAME='bot・障害通知',PREFIX='unity-ops-alert-';
 type RecordValue={day:string;status:'running'|'prepared'|'posted'|'no_alert';startedAt:string;updatedAt:string;content?:string;messageId?:string};
 const jstDay=(now:Date)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
@@ -29,7 +30,7 @@ export async function runOperationsAlert(store:StateStore,storage:StoragePort,da
  if(claim.mode==='busy')return {status:'in_progress',day};
  if(claim.mode==='none')return {status:'no_alert',day};
  const record=claim.record;if(!record.content)return {status:'content_missing',day};
- const channelResponse=await fetch('https://discord.com/api/v10/guilds/'+GUILD_ID+'/channels',{headers:{Authorization:'Bot '+botToken}});
+ const channelResponse=await fetchDiscord('https://discord.com/api/v10/guilds/'+GUILD_ID+'/channels',{headers:{Authorization:'Bot '+botToken}});
  if(!channelResponse.ok)throw new Error('discord_channel_lookup_failed');
  const channels=await channelResponse.json() as Array<{id:string;name:string;type:number;guild_id?:string;parent_id?:string|null;permission_overwrites?:Array<{id:string;type:number;allow:string;deny:string}>}>;
  const matches=channels.filter(c=>c.name===CHANNEL_NAME&&c.type===0&&(!c.guild_id||c.guild_id===GUILD_ID));
@@ -39,7 +40,7 @@ export async function runOperationsAlert(store:StateStore,storage:StoragePort,da
  const everyone=direct??parent?.permission_overwrites?.find(o=>o.type===0&&o.id===GUILD_ID);
  if(!everyone||((BigInt(everyone.deny)&1024n)===0n)||((BigInt(everyone.allow)&1024n)!==0n))throw new Error('discord_alert_channel_not_private');
  const nonce='unityops'+day.replaceAll('-','');
- const response=await fetch('https://discord.com/api/v10/channels/'+channel.id+'/messages',{method:'POST',headers:{Authorization:'Bot '+botToken,'Content-Type':'application/json'},body:JSON.stringify({content:record.content,nonce,enforce_nonce:true,allowed_mentions:{parse:[]}})});
+ const response=await fetchDiscord('https://discord.com/api/v10/channels/'+channel.id+'/messages',{method:'POST',headers:{Authorization:'Bot '+botToken,'Content-Type':'application/json'},body:JSON.stringify({content:record.content,nonce,enforce_nonce:true,allowed_mentions:{parse:[]}})});
  if(!response.ok)throw new Error('discord_alert_post_failed');
  const message=await response.json() as {id?:string};
  if(!message.id)throw new Error('discord_alert_confirmation_missing');

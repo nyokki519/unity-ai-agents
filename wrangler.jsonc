@@ -9,8 +9,9 @@
   "assets": {"directory": "./public", "binding": "ASSETS", "run_worker_first": true},
   "durable_objects": {"bindings": [{"name": "CONSOLE", "class_name": "UnityConsole"}]},
   "migrations": [{"tag": "v1", "new_sqlite_classes": ["UnityConsole"]}],
-  "observability": {"enabled": false},
+  "observability": {"enabled": true},
   "triggers": {"crons": ["40 22 * * *", "15 23 * * *", "30 23 * * SUN", "0 0 * * 1"]},
   "ai": {"binding": "AI"},
+  "previews": {"ai": {"binding": "AI"}},
   "keep_vars": true
 }

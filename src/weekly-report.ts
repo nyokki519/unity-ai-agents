@@ -3,6 +3,7 @@ import type {AIPort} from './free-ai.js';
 import type {StateStore} from './state-store.js';
 import type {StoragePort} from './cloud.js';
 import type {OperationDayData} from './operations-history-model.js';
+import {fetchDiscord,notifyOperationsFailure} from './discord-delivery.js';
 
 const GUILD_ID='1585593468904931341';
 const CHANNEL_NAME='モデレーション記録';
@@ -70,7 +71,8 @@ export async function runWeeklyReport(store:StateStore,storage:StoragePort,ai:AI
   await storage.transaction(async s=>{await s.put(key,record);});
  }
  if(!botToken||botToken.length<20)return {status:'discord_not_configured',week};
- const channelResponse=await fetch(`https://discord.com/api/v10/guilds/${GUILD_ID}/channels`,{headers:{Authorization:'Bot '+botToken}});
+ try{
+ const channelResponse=await fetchDiscord(`https://discord.com/api/v10/guilds/${GUILD_ID}/channels`,{headers:{Authorization:'Bot '+botToken}});
  if(!channelResponse.ok)throw new Error('discord_channel_lookup_failed');
  const channels=await channelResponse.json() as Array<{id:string;name:string;type:number;guild_id?:string;parent_id?:string|null;permission_overwrites?:Array<{id:string;type:number;allow:string;deny:string}>}>;
  const matches=channels.filter(c=>c.name===CHANNEL_NAME&&c.type===0&&(!c.guild_id||c.guild_id===GUILD_ID));
@@ -81,11 +83,14 @@ export async function runWeeklyReport(store:StateStore,storage:StoragePort,ai:AI
  const everyone=direct??parent?.permission_overwrites?.find(o=>o.type===0&&o.id===GUILD_ID);
  if(!everyone||((BigInt(everyone.deny)&1024n)===0n)||((BigInt(everyone.allow)&1024n)!==0n))throw new Error('discord_target_channel_not_private');
  const nonce='unityweekly'+week.start.replaceAll('-','');
- const post=()=>fetch(`https://discord.com/api/v10/channels/${channel.id}/messages`,{method:'POST',headers:{Authorization:'Bot '+botToken,'Content-Type':'application/json'},body:JSON.stringify({content:record.content,nonce,enforce_nonce:true,allowed_mentions:{parse:[]}})});
- let sent=await post();if(!sent.ok&&[429,500,502,503,504].includes(sent.status)){await new Promise(r=>setTimeout(r,1500));sent=await post();}
+ const sent=await fetchDiscord(`https://discord.com/api/v10/channels/${channel.id}/messages`,{method:'POST',headers:{Authorization:'Bot '+botToken,'Content-Type':'application/json'},body:JSON.stringify({content:record.content,nonce,enforce_nonce:true,allowed_mentions:{parse:[]}})});
  if(!sent.ok)throw new Error('discord_weekly_post_failed');
  const message=await sent.json() as {id?:string};
  record={...record,status:'posted',messageId:message.id,updatedAt:new Date().toISOString()};
  await storage.transaction(async s=>{await s.put(key,record);});
+ }catch(error){
+  await notifyOperationsFailure(botToken,'weekly-report',error instanceof Error?error.message:'weekly_report_failed',now);
+  throw error;
+ }
  return {status:'posted',week,aiStatus:record.aiStatus};
 }
