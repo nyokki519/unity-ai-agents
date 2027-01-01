@@ -520,3 +520,9 @@ api.github.comの許可は反映され、gh api userでnyokki519を確認した�
 - データ鮮度確認: 完全同期かつ取得・元データ更新とも36時間以内で、鮮度findingが消えたら解消。
 - 同一findingキーの重複は最新1件へ集約。30日超の同種タスクが3件以上ある場合は最新1件へ集約。
 - Analytics同期成功後のタスク生成前に実行し、backlog_held判定より前に滞留を解消する。解消理由はタスク結果と監査 `task_auto_resolved` に記録。
+
+## Unity MIX Discord連携（2027-01-01 JST）
+- `/mix` コマンド: Unityサーバー内で実行すると、共有シークレット認証付きで Unity MIX（Unity-Web）の `POST /api/discord/rooms` を呼び、空の待合室を作成してルームコードと参加リンクをチャンネルへ投稿する。最初に入った人がホストになる。
+- 結果投稿: Discord経由で作られた部屋が終了（FINAL）すると、Unity MIX側がグループ集計のみ（個人の回答・名前なし、メンションなし）を `DISCORD_RESULT_WEBHOOK_URL` のチャンネルへ1回だけ投稿する。
+- 有効化に必要な運営設定（未実施）: ①同じ32文字以上のシークレットを Render の `DISCORD_BRIDGE_SECRET` と Worker Secret `UNITY_MIX_BRIDGE_SECRET` に設定、②結果投稿先チャンネルのWebhookを作成し Render の `DISCORD_RESULT_WEBHOOK_URL` に設定、③コマンド登録ワークフロー（`.github/workflows/register-discord-commands.yml`）の managed 一覧へ `{ name: 'mix', description: 'Unity MIXの部屋を作って招待を投稿する', type: 1 }` を追加して実行。
+- シークレット未設定の間は `/mix` は「準備中」と案内し、結果投稿も行われない（fail-closed）。

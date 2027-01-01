@@ -7,6 +7,8 @@ interface Env extends CloudEnv {
  CONSOLE:{idFromName(name:string):unknown;get(id:unknown):{fetch(req:Request):Promise<Response>}};
  ASSETS:{fetch(req:Request):Promise<Response>};
  DISCORD_PUBLIC_KEY?:string;
+ UNITY_MIX_BRIDGE_SECRET?:string;
+ UNITY_MIX_URL?:string;
 }
 /** One object per installation; no user-controlled namespace/object selection. */
 export class UnityConsole {
@@ -82,6 +84,16 @@ export default {
      throw new Error(code);
     }
     return await response.json() as Record<string,unknown>;
+   },
+   createMixRoom:async()=>{
+    const secret=env.UNITY_MIX_BRIDGE_SECRET??'';
+    const base=(env.UNITY_MIX_URL??'https://unity-mix.onrender.com').replace(/\/$/,'');
+    if(secret.length<32||!/^https:\/\/[^\s]+$/.test(base))throw new Error('mix_bridge_not_configured');
+    const response=await fetch(base+'/api/discord/rooms',{method:'POST',headers:{'Content-Type':'application/json','x-unity-discord-key':secret},body:JSON.stringify({settings:{rounds:6}}),signal:AbortSignal.timeout(15000)});
+    if(!response.ok)throw new Error('mix_room_create_failed');
+    const room=await response.json() as {code?:unknown;joinUrl?:unknown};
+    if(typeof room.code!=='string'||typeof room.joinUrl!=='string'||new URL(room.joinUrl).origin!==new URL(base).origin)throw new Error('mix_room_invalid');
+    return {code:room.code,joinUrl:room.joinUrl};
    },
    waitUntil:ctx?promise=>ctx.waitUntil(promise):undefined,
    claimAsk:async (interactionId,userId)=>{

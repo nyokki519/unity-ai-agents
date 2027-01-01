@@ -598,4 +598,25 @@ describe('Discord HTTP interactions',()=>{
   expect(calls).toEqual(['event_deadline_digest','event_deadline_digest','event_reminder_draft']);
  });
 
+
+ it('creates a Unity MIX room invite via /mix and posts it publicly',async()=>{
+  const f=await fixture(),tasks:Promise<unknown>[]=[],replies:string[]=[];
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'1585593468904931341',token:'opaque-token',data:{name:'mix'}}),f.publicKey,f.now,{
+   createMixRoom:async()=>({code:'1234',joinUrl:'https://unity-mix.onrender.com/?room=1234'}),
+   completeAsk:async(_token,_app,content)=>{replies.push(content);},waitUntil:promise=>{tasks.push(promise);}
+  });
+  expect(await response.json()).toEqual({type:5});
+  await Promise.all(tasks);
+  expect(replies[0]).toContain('ルームコード：**1234**');
+  expect(replies[0]).toContain('https://unity-mix.onrender.com/?room=1234');
+ });
+ it('rejects /mix outside the Unity guild without creating a room',async()=>{
+  const f=await fixture();let calls=0;
+  const response=await handleDiscordInteraction(await f.signedRequest({type:2,application_id:'1585587756849958944',guild_id:'111111111111111111',token:'opaque-token',data:{name:'mix'}}),f.publicKey,f.now,{
+   createMixRoom:async()=>{calls++;return {code:'1234',joinUrl:'https://unity-mix.onrender.com/?room=1234'};},
+   completeAsk:async()=>{},waitUntil:()=>{}
+  });
+  expect(calls).toBe(0);
+  expect(await response.json()).toMatchObject({type:4,data:{flags:64}});
+ });
 });
