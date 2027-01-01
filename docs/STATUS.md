@@ -1,3 +1,8 @@
+## Event board auto-generation + reminder auto-posting (2026-12-31 JST)
+- Preparation boards are auto-generated/updated from the official Analytics snapshot (fresh + complete only, next 60 days, max 30) during the daily run, watchdog, event list, and ops digest. Checklist progress is preserved, legacy manual boards with the same date+title are adopted instead of duplicated, and cancelled source events are marked and excluded from reminder digests (never deleted).
+- One pre-event reminder per event is auto-posted within 36 hours of start to the operator-configured, re-verified #イベント情報 channel only. No DMs, no mentions (allowed_mentions parse=[]), durable claim + enforce_nonce deduplication, bounded retries via daily/watchdog runs (max 6 attempts), failure notice to the private operations channel, and the reminder checklist step is marked done after a confirmed post. A step already marked done by an operator is never posted.
+- No new secrets, permissions, paid services, or participant data. Verification: 282 tests / typecheck / build / Wrangler dry-run / cloud smoke.
+
 ## Reliability hardening: deploy gate, retries, timeouts, observability (2026-12-30 JST・PR pending)
 - Deploy workflow now runs `npm test` + `npm run typecheck` after `npm ci`; a failing suite blocks the Worker deploy (timeout raised 8→15 min).
 - `wrangler.jsonc` observability enabled so cron failures/exceptions leave logs; code still logs no tokens, instruction bodies, or raw exceptions (fixed error codes only).
