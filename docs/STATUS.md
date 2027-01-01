@@ -512,3 +512,11 @@ api.github.comの許可は反映され、gh api userでnyokki519を確認した�
 - Tracks priority, title/reason/next step, status (planned/in progress/completed/deferred), optional date, and completion timestamp. Duplicate adds are idempotent; 100-item cap fails closed without pruning; no free-text notes.
 - Authenticated and CSRF-protected API; no task creation/execution, notifications, Analytics/Discord writes, external writes, AI calls, paid services, secret or permission changes.
 - Dashboard location: reload the admin page, open **システム診断**, then use **改善ロードマップ**.
+
+## Analyticsタスク条件付き自動解消（2027-01-01 JST）
+- 自動生成Analytics確認タスク（`analytics-finding-*` かつ指示文の確認番号一致）のみ対象。手動タスク、paused／承認待ち／実行中／失敗は触らない。一括削除はしない。
+- 予約確認: 開催日時経過、中止／完了、または鮮度基準内の詳細で予約率50%以上に回復したら解消。
+- 実参加確認: 実参加データ取得で解消。未取得でも開催から14日の猶予経過で解消し、実参加数は未確認として記録（0人扱いしない）。
+- データ鮮度確認: 完全同期かつ取得・元データ更新とも36時間以内で、鮮度findingが消えたら解消。
+- 同一findingキーの重複は最新1件へ集約。30日超の同種タスクが3件以上ある場合は最新1件へ集約。
+- Analytics同期成功後のタスク生成前に実行し、backlog_held判定より前に滞留を解消する。解消理由はタスク結果と監査 `task_auto_resolved` に記録。
