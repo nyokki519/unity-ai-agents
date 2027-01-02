@@ -32,7 +32,8 @@ jobs:
           const existing = await existingResponse.json();
           if (!Array.isArray(existing)) throw new Error('Discord returned an unexpected command list.');
           const managed = [
-            { name: 'ping', description: 'Unity Botの接続状態を確認する', type: 1 },
+            { name: 'ping', description: 'Unity Botの接続状態を確認する', type: 1 },            
+          { name: 'mix', description: 'Unity MIXの部屋を作って招待を投稿する', type: 1 },
             { name: 'intro', description: '自己紹介テンプレートを表示する', type: 1 },
             { name: 'guide', description: 'Unity Discordの使い方を案内する', type: 1 },
             { name: 'help', description: 'Unity Botのコマンド一覧と使い方を表示する', type: 1 },
